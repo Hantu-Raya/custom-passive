@@ -41,7 +41,7 @@ src/pages/index.astro (imports src/styles/global.css)
 
 ## Template gate and build flow
 
-- Startup gate: the user uploads or links the required template (currently `templete_11_30.7z`). The browser checks its SHA-256 against `REQUIRED_GAMEBANANA_TEMPLATE.sha256` and caches success for 12 hours under `custom-passive:template-verification:v1`. The gate and build-panel links open `downloadPageUrl`, not the mod page.
+- Startup gate: the user uploads or links the required template (currently `templete_12_11.7z`). The browser checks its SHA-256 against `REQUIRED_GAMEBANANA_TEMPLATE.sha256` and caches success for 12 hours under `custom-passive:template-verification:v1`. The gate and build-panel links open `downloadPageUrl`, not the mod page.
 - Build: the selected preset names a public binary template in `public/templates/gamebanana/**/scripts/abilities.vdata_c.template`.
   1. `loadTemplateBytes()` fetches `${import.meta.env.BASE_URL}${templatePath}` and verifies its SHA-256. Preset templates download only when the user clicks Build.
   2. `source2PassiveFlags.js` scans the Binary KV3 bytes; `assertCompletePassiveFlagOffsets()` rejects incomplete templates.
@@ -80,7 +80,7 @@ Never copy a GameBanana filter or template VData into `public/templates/`: newer
 
 The nested `custom-passive/` directory is a gitignored stale copy; do not edit or grep it as source.
 
-Generators assume these local paths. `DEADLOCK_MODS_REPO` replaces the mods checkout (default `F:/Users/FoxOS_User/Desktop/Deadlock-mods-collection`; on 2026-11-06 it was `D:/Deadlock-mods-collection`) and `DEADLOCK_CITADEL` the game's `citadel` folder (default `G:/SteamLibrary/steamapps/common/Deadlock/game/citadel`; on 2026-11-06 it was `F:/SteamLibrary/...`). The e2e specs take the template archive from `CUSTOM_PASSIVE_TEMPLATE_ARCHIVE`. If `sr2compiler` exits with "You must install or update .NET" (it targets .NET 9), set `DOTNET_ROLL_FORWARD=Major`.
+Generators assume these local paths. `DEADLOCK_MODS_REPO` replaces the mods checkout (default `F:/Users/FoxOS_User/Desktop/Deadlock-mods-collection`; on 2026-11-06 and 2026-12-11 it was `D:/Deadlock-mods-collection`) and `DEADLOCK_CITADEL` the game's `citadel` folder (default `G:/SteamLibrary/steamapps/common/Deadlock/game/citadel`; on 2026-11-06 and 2026-12-11 it was `F:/SteamLibrary/...`). The e2e specs take the template archive from `CUSTOM_PASSIVE_TEMPLATE_ARCHIVE`; without it they look under the default `G:` citadel and every template-dependent spec fails with ENOENT. If `sr2compiler` exits with "You must install or update .NET" (it targets .NET 9), set `DOTNET_ROLL_FORWARD=Major`.
 
 - `<mods>/abilities/scripts/abilities.vdata`, `abilities2.vdata`, `passive.py`, `active.py`, `active_no_behavior.py`, `inject_stock_external_refs.py`
 - `<mods>/sr2compiler/New folder.exe`, `<mods>/.tmp/source2viewer-cli/Source2Viewer-CLI.exe`, `<mods>/vpk cli/vpkeditcli.exe`

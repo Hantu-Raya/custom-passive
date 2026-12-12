@@ -1,10 +1,12 @@
-// The removals a user has picked, shared by the Shop's build prompt and the Removal page.
+// The removals a user has picked, shared by the Shop's build question and the Removal page.
 export const REMOVAL_SELECTION_KEY = 'custom-passive:removal-edits:v1';
 
-export function loadRemovalSelection(knownIds) {
+// Ids from earlier page versions map through `aliases` to the removal that covers them now.
+export function loadRemovalSelection(knownIds, aliases = {}) {
   try {
     const saved = JSON.parse(globalThis.localStorage?.getItem(REMOVAL_SELECTION_KEY) || '[]');
-    return Array.isArray(saved) ? saved.filter((id) => knownIds.has(id)) : [];
+    if (!Array.isArray(saved)) return [];
+    return [...new Set(saved.map((id) => aliases[id] || id).filter((id) => knownIds.has(id)))];
   } catch {
     return [];
   }
@@ -18,7 +20,17 @@ export function saveRemovalSelection(ids) {
   }
 }
 
-// "Yes" in the Shop's prompt: keep earlier picks and add the removals it offered.
-export function addRemovalsToSelection(ids, knownIds) {
-  saveRemovalSelection([...loadRemovalSelection(knownIds), ...ids.filter((id) => knownIds.has(id))]);
+// "Yes" in the Shop's question: keep the picks saved last time on Removal (even none);
+// only when nothing was ever saved, pick every removal it offered. Returns the picks Removal will open with.
+export function pickRemovalsForYes(offeredIds, knownIds, aliases = {}) {
+  let saved = null;
+  try {
+    saved = globalThis.localStorage?.getItem(REMOVAL_SELECTION_KEY) ?? null;
+  } catch {
+    saved = null;
+  }
+  if (saved !== null) return loadRemovalSelection(knownIds, aliases);
+  const all = offeredIds.filter((id) => knownIds.has(id));
+  saveRemovalSelection(all);
+  return all;
 }

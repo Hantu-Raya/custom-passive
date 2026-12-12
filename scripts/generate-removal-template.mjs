@@ -27,11 +27,19 @@ const PAK_IMAGES = Object.freeze([
 const GAME_FONTS = Object.freeze(['reaver-bold.otf', 'retaildemo-regular.otf', 'retaildemo-semibold.otf', 'retaildemo-bold.otf', 'jost-regular.ttf', 'jost-medium.ttf']);
 const VPK_MEMBER = 'scripts/npc_units.vdata_c';
 const TEMPLATE_PATH = 'templates/removal/scripts/npc_units.vdata_c.template';
-const GENERATED_PATH = 'src/data/trooperTracerRemoval.generated.js';
+const GENERATED_PATH = 'src/data/trooperRemoval.generated.js';
 // Lane troopers ("minions"). Jungle neutral_trooper_* records are not lane troopers.
 const TROOPER_RECORD = /^trooper_/;
-const TRACER_KEY = 'm_szBulletTravelTracerParticle';
-const EXPECTED_RECORDS = Object.freeze(['trooper_base', 'trooper_zipline_container', 'trooper_normal', 'trooper_medic', 'trooper_melee']);
+const ALL_TROOPERS = Object.freeze(['trooper_base', 'trooper_zipline_container', 'trooper_normal', 'trooper_medic', 'trooper_melee']);
+// One row per removable effect: where its particle string sits in a trooper record, and which records
+// must have it. A game update that adds or drops a trooper record fails here instead of shipping a partial edit.
+// Each trooper record sets these keys itself, so blanking them never falls back to weapon_base.
+const EFFECTS = Object.freeze([
+  { id: 'tracers', match: (p) => p.length === 4 && p[1] === 'm_mapWeaponInfos' && p[3] === 'm_szBulletTravelTracerParticle', records: ALL_TROOPERS, perRecord: 2 },
+  { id: 'muzzleFlash', match: (p) => p.length === 4 && p[1] === 'm_mapWeaponInfos' && p[3] === 'm_szMuzzleFlashEffectName', records: ALL_TROOPERS, perRecord: 2 },
+  // Only the melee trooper swings; trooper_base and weapon_base define no swing to inherit.
+  { id: 'meleeSwing', match: (p) => p.length === 2 && p[1] === 'm_MeleeSwingParticle', records: Object.freeze(['trooper_melee']), perRecord: 1 }
+]);
 
 function fail(message) {
   console.error(message);
@@ -67,38 +75,57 @@ async function main() {
   const stock = new Uint8Array(await readFile(extracted));
   const template = uncompressSource2Resource(stock, { decompressLz4: decompressLz4Block });
 
-  const slots = [];
+  const effects = Object.fromEntries(EFFECTS.map((effect) => [effect.id, []]));
   walkBinaryKv3Strings(template, (node) => {
-    const [record, mapKey, weapon, key] = node.path;
-    if (node.path.length !== 4 || !TROOPER_RECORD.test(record) || mapKey !== 'm_mapWeaponInfos' || key !== TRACER_KEY) return;
-    if (node.type !== KV3_TYPE.STRING) fail(`${node.path.join('/')} is type ${node.type}, expected string`);
-    slots.push({ record, weapon, offset: node.slotOffset, stringId: node.stringId, value: node.value });
+    if (!TROOPER_RECORD.test(node.path[0])) return;
+    for (const effect of EFFECTS) {
+      if (!effect.match(node.path)) continue;
+      if (node.type !== KV3_TYPE.STRING) fail(`${node.path.join('/')} is type ${node.type}, expected string`);
+      // Already empty in stock (e.g. m_MeleeSwingParticle on the ranged troopers): nothing to remove.
+      if (node.value === '') continue;
+      effects[effect.id].push({
+        record: node.path[0],
+        weapon: node.path.length === 4 ? node.path[2] : null,
+        offset: node.slotOffset,
+        stringId: node.stringId,
+        value: node.value
+      });
+    }
   });
 
-  const records = [...new Set(slots.map((slot) => slot.record))];
-  const missing = EXPECTED_RECORDS.filter((record) => !records.includes(record));
-  if (missing.length > 0) fail(`Stock npc_units.vdata_c has no tracer for: ${missing.join(', ')}`);
-  const unexpected = records.filter((record) => !EXPECTED_RECORDS.includes(record));
-  if (unexpected.length > 0) fail(`New trooper records need review before shipping: ${unexpected.join(', ')}`);
-  if (slots.some((slot) => slot.value === '')) fail('A trooper tracer is already empty in the stock file');
+  for (const effect of EFFECTS) {
+    const slots = effects[effect.id];
+    const records = [...new Set(slots.map((slot) => slot.record))];
+    const missing = effect.records.filter((record) => !records.includes(record));
+    if (missing.length > 0) fail(`Stock npc_units.vdata_c has no ${effect.id} for: ${missing.join(', ')}`);
+    const unexpected = records.filter((record) => !effect.records.includes(record));
+    if (unexpected.length > 0) fail(`New trooper records with ${effect.id} need review before shipping: ${unexpected.join(', ')}`);
+    if (slots.length !== effect.records.length * effect.perRecord) fail(`${effect.id}: ${slots.length} slots, expected ${effect.records.length * effect.perRecord}`);
+  }
 
   await mkdir(path.dirname(`public/${TEMPLATE_PATH}`), { recursive: true });
   await writeFile(`public/${TEMPLATE_PATH}`, template);
   const source = [
-    'export const TROOPER_TRACER_REMOVAL = Object.freeze({',
+    'export const TROOPER_REMOVAL = Object.freeze({',
     `  vpkPath: ${JSON.stringify(VPK_MEMBER)},`,
     `  templatePath: ${JSON.stringify(TEMPLATE_PATH)},`,
     `  templateSha256: ${JSON.stringify(createHash('sha256').update(template).digest('hex'))},`,
     `  stockSha256: ${JSON.stringify(createHash('sha256').update(stock).digest('hex'))},`,
-    '  slots: Object.freeze([',
-    slots.map((slot) => `    Object.freeze(${JSON.stringify(slot)})`).join(',\n'),
-    '  ])',
+    '  effects: Object.freeze({',
+    EFFECTS.map((effect) => [
+      `    ${effect.id}: Object.freeze([`,
+      effects[effect.id].map((slot) => `      Object.freeze(${JSON.stringify(slot)})`).join(',\n'),
+      '    ])'
+    ].join('\n')).join(',\n'),
+    '  })',
     '});',
     ''
   ].join('\n');
   await writeFile(GENERATED_PATH, source);
-  for (const slot of slots) console.log(`${slot.record}/${slot.weapon}: ${slot.value} @${slot.offset}`);
-  console.log(`Generated ${slots.length} trooper tracer slots and ${template.byteLength} template bytes.`);
+  for (const effect of EFFECTS) {
+    for (const slot of effects[effect.id]) console.log(`${effect.id}: ${slot.record}${slot.weapon ? `/${slot.weapon}` : ''} ${slot.value} @${slot.offset}`);
+  }
+  console.log(`Generated ${EFFECTS.map((effect) => `${effects[effect.id].length} ${effect.id}`).join(', ')} slots and ${template.byteLength} template bytes.`);
   await extractStyleAssets();
 }
 

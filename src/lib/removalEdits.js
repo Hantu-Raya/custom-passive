@@ -1,29 +1,51 @@
 // /removal: patch selected removals into stock vdata templates and add the
 // results to a VPK the user already built on the main page.
-import { TROOPER_TRACER_REMOVAL } from '../data/trooperTracerRemoval.generated.js';
+import { TROOPER_REMOVAL } from '../data/trooperRemoval.generated.js';
 import { KV3_EMPTY_STRING_ID } from './source2Kv3Walker.js';
 import { readVpk } from './vpkReader.js';
 
 const ABILITIES_PATH = 'scripts/abilities.vdata_c';
 
-// One entry per selectable removal. Removals that share a target file are
-// applied to one copy of its template, in this order.
+const NPC_UNITS_TARGET = Object.freeze({
+  vpkPath: TROOPER_REMOVAL.vpkPath,
+  templatePath: TROOPER_REMOVAL.templatePath,
+  templateSha256: TROOPER_REMOVAL.templateSha256
+});
+
+const TROOPER_SLOTS = Object.freeze([
+  ...TROOPER_REMOVAL.effects.tracers,
+  ...TROOPER_REMOVAL.effects.muzzleFlash,
+  ...TROOPER_REMOVAL.effects.meleeSwing
+]);
+
+// One entry per card. Removals that share a target file are applied to one copy of its template, in this order.
+// Every player-facing field (title, question, summary, scope, changes, note) avoids file, key and record names.
 export const REMOVAL_EDITS = Object.freeze([
   Object.freeze({
-    id: 'trooper-tracers',
-    title: 'Trooper tracers',
-    summary: 'Troopers shoot without a bullet trail.',
-    scope: 'Rifle and lob shots, all 5 trooper types',
+    id: 'trooper-effects',
+    title: 'Trooper effects',
+    question: 'Remove trooper effects?',
+    summary: 'Troopers fire and swing without the bullet trail, muzzle flash and swing effect.',
+    scope: 'Every lane trooper',
     icon: 'assets/removal/images/npcs/trooper_psd.webp',
-    target: Object.freeze({
-      vpkPath: TROOPER_TRACER_REMOVAL.vpkPath,
-      templatePath: TROOPER_TRACER_REMOVAL.templatePath,
-      templateSha256: TROOPER_TRACER_REMOVAL.templateSha256
-    }),
-    changes: TROOPER_TRACER_REMOVAL.slots.map((slot) => `${slot.record} ${slot.weapon}`),
-    patch: (bytes) => blankStringSlots(bytes, TROOPER_TRACER_REMOVAL.slots)
+    changes: Object.freeze([
+      Object.freeze({ label: 'Bullet trail', text: 'Trooper shots leave no bullet trail, for their rifle shots and their lobbed shots. Every lane trooper: regular, medic, melee and the ones arriving by zipline.' }),
+      Object.freeze({ label: 'Muzzle flash', text: 'No flash at the gun when a trooper fires, for rifle shots and lobbed shots. Every lane trooper.' }),
+      Object.freeze({ label: 'Melee swing', text: 'Melee troopers attack without the swing effect. The other troopers have no swing to remove.' })
+    ]),
+    note: 'Only the look changes. Damage, range and timing stay the same, and heroes, guardians, walkers and jungle creatures are untouched.',
+    target: NPC_UNITS_TARGET,
+    slots: TROOPER_SLOTS,
+    patch: (bytes) => blankStringSlots(bytes, TROOPER_SLOTS)
   })
 ]);
+
+// Ids saved by earlier versions of the page, mapped to the removal that now covers them.
+export const REMOVAL_ID_ALIASES = Object.freeze({
+  'trooper-tracers': 'trooper-effects',
+  'trooper-muzzle-flash': 'trooper-effects',
+  'trooper-melee-swing': 'trooper-effects'
+});
 
 const EDIT_BY_ID = new Map(REMOVAL_EDITS.map((edit) => [edit.id, edit]));
 
@@ -59,16 +81,16 @@ export function loadRemovalTemplate(target) {
 export function blankStringSlots(bytes, slots) {
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
   for (const slot of slots) {
-    if (!Number.isInteger(slot.offset) || slot.offset < 0 || slot.offset + 4 > bytes.byteLength) throw new Error(`Invalid string offset for ${slot.record}/${slot.weapon}`);
+    if (!Number.isInteger(slot.offset) || slot.offset < 0 || slot.offset + 4 > bytes.byteLength) throw new Error(`Invalid string offset for ${slot.record}${slot.weapon ? `/${slot.weapon}` : ''}`);
     const current = view.getInt32(slot.offset, true);
-    if (current !== slot.stringId) throw new Error(`Template string for ${slot.record}/${slot.weapon} is ${current}, expected ${slot.stringId}`);
+    if (current !== slot.stringId) throw new Error(`Template string for ${slot.record}${slot.weapon ? `/${slot.weapon}` : ''} is ${current}, expected ${slot.stringId}`);
     view.setInt32(slot.offset, KV3_EMPTY_STRING_ID, true);
   }
   return bytes;
 }
 
 // Returns an uncompressed copy with each trooper tracer set to the empty string.
-export function buildTracerRemovalVdata({ templateBytes, slots = TROOPER_TRACER_REMOVAL.slots }) {
+export function buildTracerRemovalVdata({ templateBytes, slots = TROOPER_REMOVAL.effects.tracers }) {
   if (!templateBytes || templateBytes.byteLength === 0) throw new Error('Missing npc_units.vdata_c template');
   return blankStringSlots(new Uint8Array(templateBytes), slots);
 }

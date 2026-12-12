@@ -16,7 +16,7 @@ Hosted app: <https://hantu-raya.github.io/custom-passive/>
 - Writes a browser-generated `.7z` archive containing one VPK with `scripts/abilities.vdata_c`.
 - Serves generated shop and item art as pruned WebP assets for lower bandwidth.
 - Keeps archive processing local. There is no server-side upload or build step.
-- Adds removals to a finished build on `/custom-passive/removal/` (trooper bullet tracers first). Build & Download asks first; Yes carries the build there without a re-upload, and the result keeps the Shop's file name.
+- Adds removals to a finished build on `/custom-passive/removal/` (trooper bullet trail, muzzle flash and melee swing so far). Build & Download asks first; Yes carries the build there without a re-upload, and the result keeps the Shop's file name.
 
 ## Supported inputs
 

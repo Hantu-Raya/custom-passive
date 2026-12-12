@@ -1,7 +1,9 @@
 ---
 import RemovalPage from '../components/RemovalPage.jsx';
-// supportFooter.css first: removal.css places the strip in its column.
+// Order matters: supportFooter.css, then global.css (the Shop's sheet, for the shared template gate),
+// then removal.css, which overrides both for this page.
 import '../styles/supportFooter.css';
+import '../styles/global.css';
 import '../styles/removal.css';
 import '../styles/pageSwitch.css';
 
@@ -28,6 +30,11 @@ const removalAssets = `${base}assets/removal/`;
       @font-face { font-family: Retail; src: url("${removalAssets}fonts/retaildemo-bold.otf") format("opentype"); font-weight: 700; font-display: swap; }
       @font-face { font-family: Jost; src: url("${removalAssets}fonts/jost-regular.ttf") format("truetype"); font-weight: 400; font-display: swap; }
       @font-face { font-family: Jost; src: url("${removalAssets}fonts/jost-medium.ttf") format("truetype"); font-weight: 500 700; font-display: swap; }
+      /* The template gate's faces, as on the Shop. */
+      @font-face { font-family: VALVEPulp; src: url("${shopFonts}valvepulp-bold.ttf") format("truetype"); font-weight: 700; font-display: swap; }
+      @font-face { font-family: Radiance; src: url("${shopFonts}radiance-regular.otf") format("opentype"); font-weight: 400; font-display: swap; }
+      @font-face { font-family: Radiance; src: url("${shopFonts}radiance-bold.otf") format("opentype"); font-weight: 700; font-display: swap; }
+      @font-face { font-family: Radiance; src: url("${shopFonts}radiance-semibold.otf") format("opentype"); font-weight: 600; font-display: swap; unicode-range: U+0000-005E, U+0060-10FFFF; }
       :root {
         --rm-paper: url("${removalAssets}images/textures/paper_tile_1k_02_dark_psd.webp");
         --page-switch-brush: url("${removalAssets}images/main_menu/nav_bg_01.svg");

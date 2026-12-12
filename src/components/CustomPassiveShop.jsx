@@ -5,10 +5,18 @@ import { SHOP_FILTER_TREE, SHOP_FILTER_UI } from '../data/shopFilters.generated.
 import { filterItems, filterSlug, flattenFilters } from '../lib/shopFilterSelection.js';
 import { downloadBytes } from '../lib/download.js';
 import { saveLastBuild } from '../lib/buildHandoff.js';
-import { REMOVAL_EDITS } from '../lib/removalEdits.js';
-import { addRemovalsToSelection } from '../lib/removalSelection.js';
+import { REMOVAL_EDITS, REMOVAL_ID_ALIASES } from '../lib/removalEdits.js';
+import { pickRemovalsForYes } from '../lib/removalSelection.js';
 import PageSwitch from './PageSwitch.jsx';
 import CatalogSupportFooter from './SupportFooter.jsx';
+import TemplateGate, { WEB_CHECK_STATES, WebRefreshButton, isWebCheckBusy } from './TemplateGate.jsx';
+import {
+  TemplateMismatchError,
+  isRequiredTemplateSha256,
+  loadStoredTemplateVerification,
+  loadStoredTemplateVerificationExpiry,
+  storeTemplateVerification
+} from '../lib/templateVerification.js';
 import { buildCompressedCustomPassivePackage, loadTemplateBytes, sha256Hex } from '../lib/packageBuilder.js';
 import { assertCompletePassiveFlagOffsets, readPassiveFlagTemplate } from '../lib/source2PassiveFlags.js';
 import { PRESET_TEMPLATE_IDS, PRESET_TEMPLATES, REQUIRED_GAMEBANANA_TEMPLATE, getPresetTemplate } from '../lib/presetTemplates.js';
@@ -17,8 +25,6 @@ import { createLatestPopularRequest, createPopularItemsClient, getPopularItems, 
 import { WEB_VERSION, fetchDeployedWebVersion, formatBatch, formatBuildDate, formatTimeLeft, isNewerWebVersion } from '../lib/webVersion.js';
 
 const STORAGE_KEY = 'custom-passive:selected-items:v2';
-const TEMPLATE_VERIFICATION_STORAGE_KEY = 'custom-passive:template-verification:v1';
-const TEMPLATE_VERIFICATION_TTL_MS = 12 * 60 * 60 * 1000;
 const SHOP_IMAGE_BASE = `${import.meta.env.BASE_URL}assets/deadlock/panorama/images/shop/`;
 const SHOP_ASSET_BASE = `${SHOP_IMAGE_BASE}catalog/`;
 const TAB_ICONS = Object.freeze({
@@ -274,40 +280,6 @@ function createDefaultSelection() {
   return new Set(getPresetTemplate(PRESET_TEMPLATE_IDS.PASSIVE_ONLY).presetItemIds);
 }
 
-function isRequiredTemplateSha256(hash) {
-  return hash === REQUIRED_GAMEBANANA_TEMPLATE.sha256;
-}
-
-class TemplateMismatchError extends Error {}
-
-function loadStoredTemplateVerificationExpiry() {
-  if (typeof window === 'undefined') return null;
-  const raw = window.localStorage.getItem(TEMPLATE_VERIFICATION_STORAGE_KEY);
-  if (!raw) return null;
-  try {
-    const parsed = JSON.parse(raw);
-    const expiresAt = Number(parsed?.expiresAt);
-    if (parsed?.sha256 === REQUIRED_GAMEBANANA_TEMPLATE.sha256 && Number.isFinite(expiresAt) && expiresAt > Date.now()) return expiresAt;
-  } catch {
-    // Bad localStorage data should behave like an expired verification.
-  }
-  window.localStorage.removeItem(TEMPLATE_VERIFICATION_STORAGE_KEY);
-  return null;
-}
-
-function loadStoredTemplateVerification() {
-  return loadStoredTemplateVerificationExpiry() !== null;
-}
-
-function storeTemplateVerification() {
-  if (typeof window === 'undefined') return null;
-  const expiresAt = Date.now() + TEMPLATE_VERIFICATION_TTL_MS;
-  window.localStorage.setItem(TEMPLATE_VERIFICATION_STORAGE_KEY, JSON.stringify({
-    sha256: REQUIRED_GAMEBANANA_TEMPLATE.sha256,
-    expiresAt
-  }));
-  return expiresAt;
-}
 
 function loadStoredSelection() {
   if (typeof window === 'undefined') return createDefaultSelection();
@@ -727,37 +699,6 @@ function ActiveFilters({ activeFilterIds, onRemove, onClear }) {
 }
 
 
-const WEB_CHECK_STATES = Object.freeze({
-  idle: { tone: 'idle', label: 'Not checked yet' },
-  checking: { tone: 'idle', label: 'Checking…' },
-  current: { tone: 'ok', label: 'Up to date' },
-  outdated: { tone: 'update', label: 'Newer version available' },
-  reloading: { tone: 'update', label: 'Update found, reloading…' },
-  error: { tone: 'warn', label: 'Check failed' }
-});
-
-function isWebCheckBusy(webCheck) {
-  return webCheck.status === 'checking' || webCheck.status === 'reloading';
-}
-
-function WebRefreshButton({ webCheck, onRefresh, class: className, testId }) {
-  const isChecking = isWebCheckBusy(webCheck);
-  const isUpdate = webCheck.status === 'outdated';
-  return (
-    <button
-      type="button"
-      class={`${className}${isUpdate ? ' is-update' : ''}`}
-      data-testid={testId}
-      onClick={onRefresh}
-      disabled={isChecking}
-      aria-busy={isChecking}
-      title={isUpdate ? 'Load the newer web version; your selection is kept' : 'Check for a newer web version and recheck the template'}
-    >
-      <span class="verification-refresh-icon" aria-hidden="true">↻</span>
-      <span class="verification-refresh-label">{isChecking ? 'Checking' : isUpdate ? 'Update' : 'Refresh'}</span>
-    </button>
-  );
-}
 
 function VerificationPanel({ templateExpiresAt, now, webCheck, onRefresh }) {
   const templateTimeLeft = templateExpiresAt ? templateExpiresAt - now : 0;
@@ -798,7 +739,10 @@ function VerificationPanel({ templateExpiresAt, now, webCheck, onRefresh }) {
 function BuildRemovalPrompt({ onYes, onNo, onCancel }) {
   const noRef = useRef(null);
   useEffect(() => { noRef.current?.focus(); }, []);
-  const title = REMOVAL_EDITS.length === 1 ? `Remove ${REMOVAL_EDITS[0].title.toLowerCase()}?` : 'Add removals to this build?';
+  const title = REMOVAL_EDITS.length === 1 ? REMOVAL_EDITS[0].question : 'Add removals to this build?';
+  // "Bullet trail, muzzle flash and melee swing."
+  const labels = REMOVAL_EDITS.flatMap((edit) => edit.changes.map((change) => change.label.toLowerCase()));
+  const offered = labels.length > 1 ? `${labels.slice(0, -1).join(', ')} and ${labels.at(-1)}` : labels[0];
   return (
     <div
       class="build-removal-prompt"
@@ -808,12 +752,12 @@ function BuildRemovalPrompt({ onYes, onNo, onCancel }) {
       onKeyDown={(event) => { if (event.key === 'Escape') onCancel(); }}
     >
       <div class="build-removal-prompt-icons" aria-hidden="true">
-        {REMOVAL_EDITS.map((edit) => <img key={edit.id} src={`${import.meta.env.BASE_URL}${edit.icon}`} alt="" width="44" height="44" />)}
+        {[...new Set(REMOVAL_EDITS.map((edit) => edit.icon))].map((icon) => <img key={icon} src={`${import.meta.env.BASE_URL}${icon}`} alt="" width="44" height="44" />)}
       </div>
       <div class="build-removal-prompt-body">
         <p class="build-removal-prompt-title" id="build-removal-prompt-title">{title}</p>
         <p class="build-removal-prompt-text">
-          {REMOVAL_EDITS.length === 1 ? `${REMOVAL_EDITS[0].summary} ` : ''}Yes takes this build to Removal; No downloads it as is.
+          {offered.charAt(0).toUpperCase()}{offered.slice(1)}. Yes takes this build to Removal; No downloads it as is.
         </p>
         <div class="build-removal-prompt-actions">
           <button type="button" class="build-removal-prompt-yes" data-testid="build-prompt-yes" onClick={onYes}>Yes</button>
@@ -963,119 +907,6 @@ function BuildDownloadPanel({
   );
 }
 
-function TemplateGate({
-  presetTemplateId,
-  selectedPresetTemplate,
-  onPresetTemplateChange,
-  onTemplateFile,
-  webCheck,
-  onRefresh,
-  status
-}) {
-  const webState = WEB_CHECK_STATES[webCheck.status];
-  return (
-    <div class="template-gate-backdrop" data-testid="template-gate">
-      <section class="template-gate-dialog" role="dialog" aria-modal="true" aria-labelledby="template-gate-heading">
-        <header class="template-gate-heading">
-          <h2 id="template-gate-heading">Template required</h2>
-        </header>
-        <div class="template-gate-body">
-          <div class="template-gate-row preset-template-panel">
-            <div class="preset-template-header">
-              <label for="template-gate-preset">Template type</label>
-              <p class="template-gate-hint">Choose your preset.</p>
-            </div>
-            <div class="preset-template-select-wrap">
-              <select
-                id="template-gate-preset"
-                data-testid="template-gate-preset"
-                value={presetTemplateId}
-                title={selectedPresetTemplate.label}
-                onInput={(event) => onPresetTemplateChange(event.currentTarget.value)}
-                onChange={(event) => onPresetTemplateChange(event.currentTarget.value)}
-              >
-                {PRESET_TEMPLATES.map((preset) => (
-                  <option key={preset.id} value={preset.id}>{preset.label}</option>
-                ))}
-              </select>
-              <span aria-hidden="true">↓</span>
-            </div>
-          </div>
-          <dl class="template-gate-details">
-            <div class="template-gate-row">
-              <dt>Required archive</dt>
-              <dd>{REQUIRED_GAMEBANANA_TEMPLATE.fileName}</dd>
-            </div>
-            <div class="template-gate-row">
-              <dt>SHA-256</dt>
-              <dd class="template-gate-sha">{REQUIRED_GAMEBANANA_TEMPLATE.sha256}</dd>
-            </div>
-            <div class="template-gate-row">
-              <dt>Preset selected</dt>
-              <dd>{selectedPresetTemplate.presetItemIds.length} item{selectedPresetTemplate.presetItemIds.length === 1 ? '' : 's'}</dd>
-            </div>
-          </dl>
-          <div class="template-gate-row">
-            <div class="template-gate-row-label">
-              <strong>GameBanana template</strong>
-              <p class="template-gate-hint">Get the required archive.</p>
-            </div>
-            <a
-              class="gamebanana-template-link"
-              data-testid="template-gate-link"
-              href={REQUIRED_GAMEBANANA_TEMPLATE.downloadPageUrl}
-              target="_blank"
-              rel="noreferrer"
-            >
-              Open GameBanana page
-            </a>
-          </div>
-          <div class="template-gate-row">
-            <div class="template-gate-row-label">
-              <strong>Link template</strong>
-              <p class="template-gate-hint">Files stay local.</p>
-            </div>
-            <label
-              class="template-gate-dropzone"
-              for="template-gate-file"
-              onDragOver={(event) => event.preventDefault()}
-              onDrop={(event) => {
-                event.preventDefault();
-                const file = event.dataTransfer?.files?.[0];
-                if (file) onTemplateFile(file);
-              }}
-            >
-              <span>Choose archive</span>
-              <em>or drop it here</em>
-              <input
-                id="template-gate-file"
-                class="template-gate-file"
-                data-testid="template-gate-file"
-                type="file"
-                accept=".7z,application/x-7z-compressed"
-                onChange={(event) => {
-                  const file = event.currentTarget.files?.[0];
-                  if (file) onTemplateFile(file);
-                  event.currentTarget.value = '';
-                }}
-              />
-            </label>
-          </div>
-          <div class="template-gate-row" data-testid="template-gate-web-version">
-            <div class="template-gate-row-label">
-              <strong>Web version</strong>
-              <p class={`template-gate-hint verification-state is-${webState.tone}`} data-testid="template-gate-web-state" title={webCheck.error || `Build ${WEB_VERSION.commit}, ${formatBuildDate(WEB_VERSION.builtAt)}`}>
-                {`Batch ${formatBatch(WEB_VERSION.batch)}`}<em>{webState.label}</em>
-              </p>
-            </div>
-            <WebRefreshButton class="template-gate-refresh" testId="template-gate-refresh" webCheck={webCheck} onRefresh={onRefresh} />
-          </div>
-          <p class="template-gate-status" data-testid="template-gate-status" aria-live="polite">{status}</p>
-        </div>
-      </section>
-    </div>
-  );
-}
 
 function TierSection({ category, tier, slots, selectedIds, predictedHoverItemId, relatedHoverIds, onToggle }) {
   const visibleCount = countVisibleSlots(slots);
@@ -1638,7 +1469,7 @@ export default function CustomPassiveShop() {
       if (carryToRemoval) {
         // Removal makes the final .7z, so this path skips the archive and the download.
         if (await saveLastBuild(handoff)) {
-          addRemovalsToSelection(REMOVAL_EDITS.map((edit) => edit.id), new Set(REMOVAL_EDITS.map((edit) => edit.id)));
+          pickRemovalsForYes(REMOVAL_EDITS.map((edit) => edit.id), new Set(REMOVAL_EDITS.map((edit) => edit.id)), REMOVAL_ID_ALIASES);
           setStatus(`Built ${selectedPresetTemplate.outputFileName}; opening Removal...`);
           window.location.assign(`${import.meta.env.BASE_URL}removal/`);
           return;

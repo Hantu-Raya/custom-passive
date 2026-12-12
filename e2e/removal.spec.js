@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 import { zstdDecompressSync } from 'node:zlib';
-import { TROOPER_TRACER_REMOVAL } from '../src/data/trooperTracerRemoval.generated.js';
+import { TROOPER_REMOVAL } from '../src/data/trooperRemoval.generated.js';
 import { extractArchiveMember } from '../src/lib/archiveExtractor.js';
 import { writeSevenZipArchive } from '../src/lib/archiveWriter.js';
 import { buildCompressedCustomPassivePackage, OUTPUT_VDATA_PATH } from '../src/lib/packageBuilder.js';
@@ -14,7 +14,17 @@ import { writeVpk } from '../src/lib/vpkWriter.js';
 const ABILITIES_TEMPLATE = new URL('../test/fixtures/templates/custom_passive/scripts/abilities.vdata_c.template', import.meta.url);
 const MEMBER = 'pak04_dir.vpk';
 
-async function openRemoval(page) {
+async function seedVerification(target) {
+  // Verification is cached for 12 hours after the template upload; start from that state.
+  await target.addInitScript((sha256) => {
+    if (!localStorage.getItem('custom-passive:template-verification:v1')) {
+      localStorage.setItem('custom-passive:template-verification:v1', JSON.stringify({ sha256, expiresAt: Date.now() + 3600000 }));
+    }
+  }, REQUIRED_GAMEBANANA_TEMPLATE.sha256);
+}
+
+async function openRemoval(page, { verified = true } = {}) {
+  if (verified) await seedVerification(page);
   await page.goto('removal/');
   // client:load hydrates after load; file inputs set before that are lost.
   await expect(page.locator('astro-island[ssr]')).toHaveCount(0);
@@ -32,7 +42,7 @@ async function userBuildArchive() {
 test('removal adds a tracer-free npc_units.vdata_c to an existing Custom Passive build', async ({ page }) => {
   const { archive, abilitiesBytes } = await userBuildArchive();
   await openRemoval(page);
-  const card = page.getByTestId('removal-edit-trooper-tracers');
+  const card = page.getByTestId('removal-edit-trooper-effects');
   await expect(card).toHaveAttribute('aria-pressed', 'false');
   await expect(page.getByTestId('removal-slots').locator('li')).toHaveCount(0);
   await expect(page.getByTestId('removal-build')).toBeDisabled();
@@ -44,26 +54,28 @@ test('removal adds a tracer-free npc_units.vdata_c to an existing Custom Passive
 
   await card.click();
   await expect(card).toHaveAttribute('aria-pressed', 'true');
-  await expect(page.getByTestId('removal-slots').locator('li')).toHaveCount(TROOPER_TRACER_REMOVAL.slots.length);
+  await expect(page.getByTestId('removal-slots').locator('li')).toHaveCount(3);
+  await expect(page.getByTestId('removal-slots')).toContainText('Trooper shots leave no bullet trail');
+  await expect(page.getByTestId('removal-slots')).not.toContainText('vdata');
 
   const downloadPromise = page.waitForEvent('download');
   await page.getByTestId('removal-build').click();
   const download = await downloadPromise;
   expect(download.suggestedFilename()).toBe('filter_for_passive_items_12_11.7z');
-  await expect(page.getByTestId('removal-status')).toContainText(`adds ${TROOPER_TRACER_REMOVAL.vpkPath}`);
+  await expect(page.getByTestId('removal-status')).toContainText(`adds ${TROOPER_REMOVAL.vpkPath}`);
 
   const vpk = await extractArchiveMember(await readFile(await download.path()), 'download.7z', MEMBER);
   const files = new Map(readVpk(vpk).map((file) => [file.path, file.bytes]));
-  expect([...files.keys()].sort()).toEqual([OUTPUT_VDATA_PATH, TROOPER_TRACER_REMOVAL.vpkPath].sort());
+  expect([...files.keys()].sort()).toEqual([OUTPUT_VDATA_PATH, TROOPER_REMOVAL.vpkPath].sort());
   expect(Buffer.from(files.get(OUTPUT_VDATA_PATH)).equals(Buffer.from(abilitiesBytes))).toBe(true);
 
-  const npcUnits = uncompressSource2Resource(files.get(TROOPER_TRACER_REMOVAL.vpkPath), { decompressZstd: zstdDecompressSync });
+  const npcUnits = uncompressSource2Resource(files.get(TROOPER_REMOVAL.vpkPath), { decompressZstd: zstdDecompressSync });
   const tracers = [];
   walkBinaryKv3Strings(npcUnits, (node) => {
     if (node.path[1] === 'm_mapWeaponInfos' && node.path[3] === 'm_szBulletTravelTracerParticle') tracers.push([node.path[0], node.value]);
   });
   const trooperTracers = tracers.filter(([record]) => record.startsWith('trooper_'));
-  expect(trooperTracers).toHaveLength(TROOPER_TRACER_REMOVAL.slots.length);
+  expect(trooperTracers).toHaveLength(TROOPER_REMOVAL.effects.tracers.length);
   expect(trooperTracers.every(([, value]) => value === '')).toBe(true);
   expect(tracers.find(([record]) => record === 'weapon_base')?.[1]).toBe('particles/weapon_fx/default_tracer.vpcf');
 });
@@ -74,10 +86,10 @@ test('removal returns an uploaded .vpk as a .vpk with the same name', async ({ p
     selectedItemIds: ['upgrade_headshot_booster']
   });
   await openRemoval(page);
-  await page.getByTestId('removal-edit-trooper-tracers').click();
+  await page.getByTestId('removal-edit-trooper-effects').click();
   // The pick is remembered across visits.
   await openRemoval(page);
-  await expect(page.getByTestId('removal-edit-trooper-tracers')).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByTestId('removal-edit-trooper-effects')).toHaveAttribute('aria-pressed', 'true');
   await page.getByTestId('removal-file').setInputFiles({ name: MEMBER, mimeType: 'application/octet-stream', buffer: Buffer.from(writeVpk(built.files)) });
   await expect(page.getByTestId('removal-status')).toHaveText(`Loaded ${MEMBER} (1 file).`);
 
@@ -86,7 +98,7 @@ test('removal returns an uploaded .vpk as a .vpk with the same name', async ({ p
   const download = await downloadPromise;
   expect(download.suggestedFilename()).toBe(MEMBER);
   const paths = readVpk(await readFile(await download.path())).map((file) => file.path).sort();
-  expect(paths).toEqual([OUTPUT_VDATA_PATH, TROOPER_TRACER_REMOVAL.vpkPath].sort());
+  expect(paths).toEqual([OUTPUT_VDATA_PATH, TROOPER_REMOVAL.vpkPath].sort());
 });
 
 function trooperTracerValues(npcUnitsBytes) {
@@ -99,11 +111,38 @@ function trooperTracerValues(npcUnitsBytes) {
 }
 
 async function startVerified(context) {
-  // Verification is cached for 12 hours after the template upload; start from that state.
-  await context.addInitScript((sha256) => {
-    localStorage.setItem('custom-passive:template-verification:v1', JSON.stringify({ sha256, expiresAt: Date.now() + 3600000 }));
-  }, REQUIRED_GAMEBANANA_TEMPLATE.sha256);
+  await seedVerification(context);
 }
+
+test('a direct visit to Removal without a verified template shows the Template required gate', async ({ page }) => {
+  await openRemoval(page, { verified: false });
+  const gate = page.getByTestId('template-gate');
+  await expect(gate).toBeVisible();
+  await expect(gate).toContainText('Template required');
+  await expect(gate).toContainText(REQUIRED_GAMEBANANA_TEMPLATE.fileName);
+  await expect(page.getByTestId('template-gate-link')).toHaveAttribute('href', REQUIRED_GAMEBANANA_TEMPLATE.downloadPageUrl);
+  // Removal builds no abilities file, so the Shop's preset rows would do nothing here.
+  await expect(page.getByTestId('template-gate-preset')).toHaveCount(0);
+  await expect(gate).not.toContainText('Preset selected');
+
+  // A wrong archive is rejected and the gate stays.
+  const wrong = await writeSevenZipArchive({ archiveFileName: 'wrong.7z', memberFileName: 'pak02_dir.vpk', memberBytes: writeVpk([{ path: 'scripts/heroes.vdata_c', bytes: new Uint8Array([1]) }]) });
+  await page.getByTestId('template-gate-file').setInputFiles({ name: 'wrong.7z', mimeType: 'application/x-7z-compressed', buffer: Buffer.from(wrong) });
+  await expect(page.getByTestId('template-gate-status')).toContainText(`SHA-256 of wrong.7z does not match ${REQUIRED_GAMEBANANA_TEMPLATE.fileName}.`);
+  await expect(gate).toBeVisible();
+});
+
+test('a template verified on the Shop also opens Removal', async ({ page }) => {
+  await seedVerification(page);
+  await page.goto('./');
+  await expect(page.locator('astro-island[ssr]')).toHaveCount(0);
+  await expect(page.getByTestId('template-gate')).toHaveCount(0);
+  await page.getByTestId('page-switch-removal').click();
+  await expect(page).toHaveURL(/\/removal\/$/);
+  await expect(page.locator('astro-island[ssr]')).toHaveCount(0);
+  await expect(page.getByTestId('template-gate')).toHaveCount(0);
+  await expect(page.getByTestId('removal-edit-trooper-effects')).toBeVisible();
+});
 
 for (const viewport of [{ width: 1280, height: 720 }, { width: 1920, height: 1080 }, { width: 390, height: 844 }]) {
   test(`the SHOP · REMOVAL switch sits on the same pixels on both pages at ${viewport.width}x${viewport.height}`, async ({ page, context }) => {
@@ -133,7 +172,7 @@ test('Build & Download asks about removals; No downloads as before', async ({ pa
   const prompt = page.getByTestId('build-removal-prompt');
 
   await page.getByTestId('build-download').click();
-  await expect(prompt).toContainText('Remove trooper tracers?');
+  await expect(prompt).toContainText('Remove trooper effects?');
   await expect(page.getByTestId('build-prompt-no')).toBeFocused();
   await page.keyboard.press('Escape');
   await expect(prompt).toHaveCount(0);
@@ -152,7 +191,7 @@ test('Build & Download asks about removals; No downloads as before', async ({ pa
   await expect(page.getByTestId('build-removal-link')).toBeVisible();
 });
 
-test('Yes carries the Shop build to Removal with trooper tracers picked', async ({ page, context }) => {
+test('Yes carries the Shop build to Removal with every trooper effect picked on a first visit', async ({ page, context }) => {
   await startVerified(context);
   await page.goto('./');
   await expect(page.locator('astro-island[ssr]')).toHaveCount(0);
@@ -178,7 +217,9 @@ test('Yes carries the Shop build to Removal with trooper tracers picked', async 
   await expect(source).toHaveAttribute('data-origin', 'shop');
   await expect(source).toContainText('Your last Shop build');
   await expect(source).toContainText(shopName);
-  await expect(page.getByTestId('removal-edit-trooper-tracers')).toHaveAttribute('aria-pressed', 'true');
+  // First visit: nothing saved yet, so Yes picks the trooper removal.
+  await expect(page.getByTestId('removal-edit-trooper-effects')).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByTestId('removal-edit-trooper-effects')).toContainText('Picked');
 
   const downloadPromise = page.waitForEvent('download');
   await page.getByTestId('removal-build').click();
@@ -186,11 +227,15 @@ test('Yes carries the Shop build to Removal with trooper tracers picked', async 
   expect(download.suggestedFilename()).toBe(shopName);
 
   const files = new Map(readVpk(await extractArchiveMember(await readFile(await download.path()), 'removal.7z', shopMember)).map((file) => [file.path, file.bytes]));
-  expect([...files.keys()].sort()).toEqual([OUTPUT_VDATA_PATH, TROOPER_TRACER_REMOVAL.vpkPath].sort());
+  expect([...files.keys()].sort()).toEqual([OUTPUT_VDATA_PATH, TROOPER_REMOVAL.vpkPath].sort());
   expect(Buffer.from(files.get(OUTPUT_VDATA_PATH)).equals(Buffer.from(shopAbilities))).toBe(true);
-  const tracers = trooperTracerValues(files.get(TROOPER_TRACER_REMOVAL.vpkPath));
-  expect(tracers).toHaveLength(TROOPER_TRACER_REMOVAL.slots.length);
-  expect(tracers.every((value) => value === '')).toBe(true);
+  const npcUnits = uncompressSource2Resource(files.get(TROOPER_REMOVAL.vpkPath), { decompressZstd: zstdDecompressSync });
+  const effects = { m_szBulletTravelTracerParticle: [], m_szMuzzleFlashEffectName: [], m_MeleeSwingParticle: [] };
+  walkBinaryKv3Strings(npcUnits, (node) => {
+    const key = node.path.at(-1);
+    if (node.path[0].startsWith('trooper_') && key in effects && node.value !== '') effects[key].push(node.path.join('/'));
+  });
+  expect(effects).toEqual({ m_szBulletTravelTracerParticle: [], m_szMuzzleFlashEffectName: [], m_MeleeSwingParticle: [] });
 });
 
 test('Removal shows the same Ko-fi strip and Donate link as the Shop', async ({ page }) => {

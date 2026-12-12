@@ -42,6 +42,7 @@ function unitSlots(unit) {
 }
 
 // `overrides`: particle files the download replaces with the empty particle.
+// `clips`: death animation clips the download replaces with a zero-scale copy (the body vanishes).
 // `abilities`: [{ record, fields }] blanked in the user's abilities.vdata_c.
 function npcUnitsEdit({ unit, ...card }) {
   const slots = unitSlots(unit);
@@ -52,6 +53,8 @@ function npcUnitsEdit({ unit, ...card }) {
     slots,
     patch: (bytes) => blankStringSlots(bytes, slots),
     overrides: Object.freeze(Object.values(NPC_REMOVAL.particleOverrides[unit] || {}).flat()),
+    // Zero-scale death clips: { path, templatePath, templateSha256, bones }, loaded like any template.
+    clips: Object.freeze(Object.values(NPC_REMOVAL.clipOverrides[unit] || {}).flat().map((clip) => Object.freeze({ ...clip, vpkPath: clip.path }))),
     abilities: Object.freeze(Object.values(NPC_REMOVAL.abilities[unit] || {}))
   });
 }
@@ -82,18 +85,19 @@ export const REMOVAL_EDITS = Object.freeze([
     units: 'Guardians',
     title: 'Guardian effects',
     question: 'Remove Guardian effects?',
-    summary: 'Guardians fire and strike without the bullet trail, muzzle flash, hit spark and strike effects, and their head fire is out.',
+    summary: 'Guardians fire and strike without the bullet trail, muzzle flash, hit spark and strike effects, their head fire is out, and a fallen Guardian vanishes.',
     scope: 'Every Guardian, in the lanes and at the bases',
     icon: ICONS.guardian,
     changes: [
       { label: 'Bullet trail', text: 'Guardian shots leave no bullet trail. Lane Guardians and the Guardians at each base.' },
       { label: 'Muzzle flash', text: 'No flash at the gun when a Guardian fires.' },
       { label: 'Hit spark', text: 'No spark where a Guardian shot hits the ground, a wall or metal. Blood on a hit hero still shows.' },
-      { label: 'Melee swing', text: 'Base Guardians strike up close without the wind-up and hit effect.' },
+      { label: 'Melee swing', text: 'Base Guardians strike up close without the hit effect. The wind-up before the strike still shows.' },
       { label: 'Melee hits', text: "Lane Guardians' punch, stomp and staff strikes land without the glow, dust, shockwave and swing trail. The glow before each strike still shows." },
-      { label: 'Head fire', text: "No fire, embers or glow on a lane Guardian's head, for either team, and no flare when it wakes up." }
+      { label: 'Head fire', text: "No fire, embers or glow on a lane Guardian's head, for either team, and no flare when it wakes up." },
+      { label: 'Body', text: 'A lane Guardian vanishes as it starts to fall, instead of falling and lying in the lane. Its death sound still plays.' }
     ],
-    note: `${LOOK_ONLY} The beam toward a Guardian's target stays, so you can still see who it is aiming at, and so does the glow that warns of a strike.`
+    note: `${LOOK_ONLY} The beam toward a Guardian's target stays, so you can still see who it is aiming at, and so do the wind-ups that warn of a strike.`
   }),
   npcUnitsEdit({
     id: 'walker-effects',
@@ -101,14 +105,15 @@ export const REMOVAL_EDITS = Object.freeze([
     units: 'Walkers',
     title: 'Walker effects',
     question: 'Remove Walker effects?',
-    summary: 'Walkers fire and strike without the bullet trail, muzzle flash, hit spark and swing effect, show no effect while staggered, and their head fire is out.',
+    summary: 'Walkers fire and strike without the bullet trail, muzzle flash, hit spark and swing effect, show no effect while staggered, their head fire is out, and a fallen Walker vanishes.',
     scope: 'Every Walker',
     icon: ICONS.walker,
     changes: [
       { label: 'Melee swing', text: 'Walkers strike up close without the wind-up and swing effect.' },
       { label: 'Stagger', text: 'No effect on a Walker while it is staggered.' },
       { label: 'Head fire', text: "No fire, smoke, embers or glow on a Walker's head, for either team." },
-      { label: 'Gun', text: 'Walker shots leave no bullet trail, muzzle flash or hit spark. Blood on a hit hero still shows. Needs a build with the passive filter: a removals-only download leaves the gun as is.' }
+      { label: 'Gun', text: 'Walker shots leave no bullet trail, muzzle flash or hit spark. Blood on a hit hero still shows. Needs a build with the passive filter: a removals-only download leaves the gun as is.' },
+      { label: 'Body', text: 'A Walker vanishes as it starts to break apart, leaving no broken pieces behind. Its death sound still plays.' }
     ],
     note: `${LOOK_ONLY} The stomp warning, range ring, laser, rockets and shockwave stay; you can no longer see when a Walker is staggered.`
   }),
@@ -118,13 +123,14 @@ export const REMOVAL_EDITS = Object.freeze([
     units: 'Shrines',
     title: 'Shrine effects',
     question: 'Remove Shrine effects?',
-    summary: 'Shrines fall without the destruction effect.',
+    summary: 'Shrines fall without the destruction effect, and the Sapphire Shrines give off no smoke.',
     scope: "Both teams' Shrines",
     icon: ICONS.shrine,
     changes: [
-      { label: 'Destruction', text: 'No explosion when a Shrine is destroyed, for either team.' }
+      { label: 'Destruction', text: 'No explosion or falling debris when a Shrine is destroyed, for either team.' },
+      { label: 'Smoke', text: 'No smoke rising from the Sapphire Shrines.' }
     ],
-    note: 'Only the look changes. Shrines fall at the same moment, and their shield still shows.'
+    note: 'Only the look changes. Shrines fall at the same moment; their shield, the beam that powers the Patron and their shockwave still show.'
   }),
   npcUnitsEdit({
     id: 'patron-effects',
@@ -132,13 +138,17 @@ export const REMOVAL_EDITS = Object.freeze([
     units: 'the Patron',
     title: 'Patron effects',
     question: 'Remove Patron effects?',
-    summary: 'The Patron goes down without its death explosions.',
+    summary: 'The Patron fires without the bullet trail, muzzle flash and hit spark, loses its glow, effigy and core effects, and goes down without its death explosions.',
     scope: "Both teams' Patron",
     icon: ICONS.patron,
     changes: [
-      { label: 'Death', text: 'No dying glow, blasts, beams or final explosion when a Patron goes down, for either team.' }
+      { label: 'Death', text: 'No dying glow, blasts, beams or final explosion when a Patron goes down, for either team.' },
+      { label: 'Gun', text: 'Patron shots leave no bullet trail, muzzle flash or hit spark. Blood on a hit hero still shows. Needs a build with the passive filter: a removals-only download leaves the gun as is.' },
+      { label: 'Second-phase glow', text: 'No glowing energy around the Patron in its second phase, for either team.' },
+      { label: 'Effigies', text: 'No flames on the Amber effigies and no glow on the Sapphire obelisks.' },
+      { label: 'Core debris', text: "No wood debris floating around the Amber Patron's core." }
     ],
-    note: "Only the look changes. The fight and its timing stay the same, and the Patron's attacks and shields still show."
+    note: "Only the look changes. The fight and its timing stay the same; the Patron's laser, bombs, rockets, shockwave, zaps and shields still show."
   }),
   npcUnitsEdit({
     id: 'jungle-effects',
@@ -233,9 +243,9 @@ export function buildTracerRemovalVdata({ templateBytes, slots = NPC_REMOVAL.uni
   return blankStringSlots(new Uint8Array(templateBytes), slots);
 }
 
-// Applies the selected removals' npc_units edits and particle overrides. Returns [{ path, bytes, compiled }]:
-// npc_units.vdata_c comes back uncompressed (compiled: false) for the caller to compress; each override is the
-// stock empty particle as is (compiled: true). Abilities edits need the user's own file: see patchAbilitiesVdata.
+// Applies the selected removals' npc_units edits, particle overrides and clip overrides. Returns
+// [{ path, bytes, compiled }]: npc_units.vdata_c comes back uncompressed (compiled: false) for the caller to
+// compress; each override (the stock empty particle, or a patched clip) is a compiled file as is (compiled: true). Abilities edits need the user's own file: see patchAbilitiesVdata.
 export async function buildRemovalFiles(selectedIds, loadTemplate = loadRemovalTemplate) {
   const edits = REMOVAL_EDITS.filter((edit) => selectedIds.includes(edit.id));
   const unknown = selectedIds.filter((id) => !EDIT_BY_ID.has(id));
@@ -257,6 +267,9 @@ export async function buildRemovalFiles(selectedIds, loadTemplate = loadRemovalT
   if (overrides.length > 0) {
     const empty = new Uint8Array(await loadTemplate(EMPTY_PARTICLE_TARGET));
     for (const overridePath of overrides) files.push({ path: overridePath, bytes: empty, compiled: true });
+  }
+  for (const clip of edits.flatMap((edit) => edit.clips)) {
+    files.push({ path: clip.path, bytes: new Uint8Array(await loadTemplate(clip)), compiled: true });
   }
   return files;
 }
@@ -298,11 +311,13 @@ export async function patchAbilitiesInFiles(files, abilityEdits) {
   return { path: abilities.path, bytes: await patchAbilitiesVdata(abilities.bytes, abilityEdits) };
 }
 
-// "scripts/npc_units.vdata_c and 9 effect files": file paths for the status line, particle overrides counted.
+// "scripts/npc_units.vdata_c, 9 effect files and 5 animation files": file paths for the status line, overrides counted.
 export function describeFilePaths(paths) {
   const effects = paths.filter((filePath) => normalizePath(filePath).startsWith('particles/'));
-  const named = paths.filter((filePath) => !effects.includes(filePath));
-  const parts = [...named, effects.length > 0 && `${effects.length} effect file${effects.length === 1 ? '' : 's'}`].filter(Boolean);
+  const clips = paths.filter((filePath) => normalizePath(filePath).endsWith('.vnmclip_c'));
+  const named = paths.filter((filePath) => !effects.includes(filePath) && !clips.includes(filePath));
+  const counted = (list, noun) => list.length > 0 && `${list.length} ${noun}${list.length === 1 ? '' : 's'}`;
+  const parts = [...named, counted(effects, 'effect file'), counted(clips, 'animation file')].filter(Boolean);
   return parts.length > 1 ? `${parts.slice(0, -1).join(', ')} and ${parts.at(-1)}` : parts[0] || '';
 }
 

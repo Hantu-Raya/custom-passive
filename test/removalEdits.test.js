@@ -8,7 +8,9 @@ import { NPC_REMOVAL } from '../src/data/npcRemoval.generated.js';
 import { assertCompletePassiveFlagOffsets, readPassiveFlagTemplate } from '../src/lib/source2PassiveFlags.js';
 import { buildCompressedCustomPassivePackage, buildCustomPassivePackage, OUTPUT_VDATA_PATH } from '../src/lib/packageBuilder.js';
 import { parseSource2Blocks, uncompressSource2Resource } from '../src/lib/source2BinaryKv3.js';
-import { KV3_EMPTY_STRING_ID, walkBinaryKv3Strings } from '../src/lib/source2Kv3Walker.js';
+import { KV3_EMPTY_STRING_ID, KV3_TYPE, walkBinaryKv3Strings } from '../src/lib/source2Kv3Walker.js';
+import { decompressLz4Block } from '../scripts/lib/lz4Block.mjs';
+import { lz4LiteralBlock, readClipScales, zeroScaleClip } from '../scripts/lib/zeroScaleClip.mjs';
 import { compressSource2Resource, uncompressSource2ResourceZstd } from '../src/lib/source2ResourceCompression.js';
 import { abilitiesEditsFor, blankAbilitiesFields, buildRemovalFiles, buildTracerRemovalVdata, describeFilePaths, mergeIntoCustomPassiveVpk, patchAbilitiesInFiles, patchAbilitiesVdata, REMOVAL_EDITS, REMOVAL_ID_ALIASES } from '../src/lib/removalEdits.js';
 import { loadRemovalSelection, pickRemovalsForYes, REMOVAL_SELECTION_KEY } from '../src/lib/removalSelection.js';
@@ -102,8 +104,9 @@ const UNIT_CARDS = {
     unit: 'guardians',
     records: (r) => ['npc_boss_tier1', 'alt_npc_boss_tier1', 'npc_barrack_boss', 'npc_barrack_boss_amber', 'npc_barrack_boss_sapphire'].includes(r),
     // The beam toward a Guardian's target stays; the check below fails if it changes.
-    keys: [...SHOTS, ownKey('m_MeleeActivateParticle', 'm_MeleeSwingParticle')],
-    count: 41
+    // The base Guardian's melee wind-up (m_MeleeActivateParticle) stays, like the lane Guardians' wind-ups.
+    keys: [...SHOTS, ownKey('m_MeleeSwingParticle')],
+    count: 38
   },
   'walker-effects': {
     unit: 'walkers',
@@ -115,8 +118,11 @@ const UNIT_CARDS = {
   'patron-effects': {
     unit: 'patrons',
     records: (r) => /^(alt_)?npc_boss_tier3$/.test(r),
-    keys: [(p) => p.length === 2 && /^m_(Amber|Sapph)(BeginDying|EffigyExplosion|TransformUpExplosion|DeathLargeExplosion)Particle$|^m_PatronTransformDownEyeParticle$/.test(p[1])],
-    count: 18
+    keys: [
+      (p) => p.length === 2 && /^m_(Amber|Sapph)(BeginDying|EffigyExplosion|TransformUpExplosion|DeathLargeExplosion|Phase2Ambient)Particle$|^m_PatronTransformDownEyeParticle$/.test(p[1]),
+      (p) => p.length === 3 && p[1] === 'm_EffigyModifier' && /^m_(Amber|Sapph)EffigyEffect$/.test(p[2])
+    ],
+    count: 26
   },
   'jungle-effects': { unit: 'jungle', records: (r) => r.startsWith('neutral_'), keys: [...SHOTS, ownKey('m_DeathParticle')], count: 375 },
   'mid-boss-effects': { unit: 'midBoss', records: (r) => r === 'npc_super_neutral', keys: [...SHOTS, ownKey('m_BeamWeaponParticle', 'm_DyingSmallExplosion', 'm_DyingFinalExplosion')], count: 10 }
@@ -190,7 +196,7 @@ test('all seven cards together patch one npc_units.vdata_c that still round-trip
   const bytes = await template();
   const [file, ...rest] = await buildRemovalFiles(ALL_IDS, async () => bytes);
   // The rest are the particle overrides, compiled already.
-  assert.ok(rest.every((other) => other.compiled && other.path.startsWith('particles/')));
+  assert.ok(rest.every((other) => other.compiled && (other.path.startsWith('particles/') || other.path.endsWith('.vnmclip_c'))));
   assert.equal(file.path, NPC_REMOVAL.vpkPath);
   assert.equal(file.compiled, false);
   assert.equal(ALL_IDS.length, 7);
@@ -251,8 +257,8 @@ test('buildRemovalFiles loads each target once and rejects an empty or unknown s
   const bytes = await template();
   const loads = [];
   const files = await buildRemovalFiles(ALL_IDS, async (target) => { loads.push(target.vpkPath); return bytes; });
-  assert.deepEqual(loads, [NPC_REMOVAL.vpkPath, NPC_REMOVAL.emptyParticle]);
-  assert.equal(files.length, 1 + 9);
+  assert.deepEqual(loads, [NPC_REMOVAL.vpkPath, NPC_REMOVAL.emptyParticle, ...CLIPS.map((clip) => clip.path)]);
+  assert.equal(files.length, 1 + 11 + 5);
   await assert.rejects(buildRemovalFiles([], async () => new Uint8Array()), /Pick at least one removal/);
   await assert.rejects(buildRemovalFiles(['nope'], async () => new Uint8Array()), /Unknown removal: nope/);
 });
@@ -324,15 +330,17 @@ const OVERRIDES = {
     'particles/npc/tier1boss/tier1boss_melee_staff.vpcf_c',
     'particles/npc/tier1boss/tier1boss_melee_staff_backswing.vpcf_c'
   ],
-  'walker-effects': ['particles/npc/tier2boss/tier2_boss_head_ambient.vpcf_c', 'particles/npc/tier2boss/tier2_boss_head_enemy_ambient.vpcf_c']
+  'walker-effects': ['particles/npc/tier2boss/tier2_boss_head_ambient.vpcf_c', 'particles/npc/tier2boss/tier2_boss_head_enemy_ambient.vpcf_c'],
+  'shrine-effects': ['particles/npc/shrine/shrine_sapphire_ambient_smoke.vpcf_c'],
+  'patron-effects': ['particles/npc/patron_amber/patron_amber_core_wood_debris.vpcf_c']
 };
 
+// Loads any removal target from public/, as the page does: npc_units, the empty particle, a patched clip.
 async function loadByTarget(target) {
-  if (target.vpkPath === NPC_REMOVAL.emptyParticle) return new Uint8Array(await readFile(EMPTY_PARTICLE_URL));
-  return template();
+  return new Uint8Array(await readFile(new URL(`../public/${target.templatePath}`, import.meta.url)));
 }
 
-test('Guardian and Walker cards replace their model effects with the stock empty particle, and only those', async () => {
+test('Guardian, Walker, Shrine and Patron cards replace their model effects with the stock empty particle, and only those', async () => {
   const empty = new Uint8Array(await readFile(EMPTY_PARTICLE_URL));
   assert.equal(createHash('sha256').update(empty).digest('hex'), NPC_REMOVAL.emptyParticleSha256);
   assert.ok(empty.byteLength < 2048, `${empty.byteLength} bytes`);
@@ -346,7 +354,7 @@ test('Guardian and Walker cards replace their model effects with the stock empty
   }
   const files = await buildRemovalFiles(['guardian-effects', 'walker-effects'], loadByTarget);
   assert.equal(files[0].path, NPC_REMOVAL.vpkPath);
-  const overrides = files.slice(1);
+  const overrides = files.filter((file) => file.path.startsWith('particles/'));
   assert.deepEqual(overrides.map((file) => file.path).sort(), [...OVERRIDES['guardian-effects'], ...OVERRIDES['walker-effects']].sort());
   for (const file of overrides) {
     assert.equal(file.compiled, true);
@@ -370,10 +378,10 @@ async function shopAbilities(templateUrl) {
   return built.files.find((file) => file.path === OUTPUT_VDATA_PATH).bytes;
 }
 
-test('the Walker card blanks the Walker gun in a Shop build of every preset, nothing else', async () => {
-  assert.deepEqual(abilitiesEditsFor(ALL_IDS.filter((id) => id !== 'walker-effects')), []);
-  const edits = abilitiesEditsFor(['walker-effects']);
-  assert.deepEqual(edits.map((edit) => edit.record), [WALKER_GUN]);
+for (const [cardId, gunRecord] of [['walker-effects', WALKER_GUN], ['patron-effects', 'citadel_weapon_bosstier3_set']]) test(`the ${cardId} card blanks its gun in a Shop build of every preset, nothing else`, async () => {
+  assert.deepEqual(abilitiesEditsFor(ALL_IDS.filter((id) => id !== 'walker-effects' && id !== 'patron-effects')), []);
+  const edits = abilitiesEditsFor([cardId]);
+  assert.deepEqual(edits.map((edit) => edit.record), [gunRecord]);
   assert.equal(edits[0].fields.length, 9);
   assert.ok(edits[0].fields.every((field) => !field.includes('/flesh/')));
   for (const templateUrl of PRESET_ABILITIES) {
@@ -386,8 +394,8 @@ test('the Walker card blanks the Walker gun in a Shop build of every preset, not
     const afterNodes = stringNodes(after);
     const changed = beforeNodes.filter((node, index) => node.value !== afterNodes[index].value);
     assert.deepEqual(changed.map((node) => node.path.slice(1).join('/')).sort(), [...edits[0].fields].sort(), templateUrl.pathname);
-    assert.ok(changed.every((node) => node.path[0] === WALKER_GUN));
-    assert.ok(afterNodes.filter((node) => node.path[0] === WALKER_GUN && node.path.includes('flesh') && node.path.at(-1) === 'm_strParticle').every((node) => node.value === 'particles/blood_impact/blood_impact_red_01.vpcf'));
+    assert.ok(changed.every((node) => node.path[0] === gunRecord));
+    assert.ok(afterNodes.filter((node) => node.path[0] === gunRecord && node.path.includes('flesh') && node.path.at(-1) === 'm_strParticle').every((node) => node.value === 'particles/blood_impact/blood_impact_red_01.vpcf'));
     // Every other byte, the Shop's item flags included, is untouched; only the KV3 header's compressed size
     // (DATA + 52, kept after uncompressing) follows the new compression.
     const dataOffset = parseSource2Blocks(before).find((block) => block.type === 'DATA').offset;
@@ -415,4 +423,41 @@ test('status lines count override files instead of listing them', () => {
   assert.equal(describeFilePaths([NPC_REMOVAL.vpkPath]), NPC_REMOVAL.vpkPath);
   assert.equal(describeFilePaths([NPC_REMOVAL.vpkPath, ...OVERRIDES['walker-effects']]), `${NPC_REMOVAL.vpkPath} and 2 effect files`);
   assert.equal(describeFilePaths(['scripts/abilities.vdata_c', NPC_REMOVAL.vpkPath, OVERRIDES['walker-effects'][0]]), `scripts/abilities.vdata_c, ${NPC_REMOVAL.vpkPath} and 1 effect file`);
+});
+
+// The zero-scale death clips: the body vanishes as the death starts and stays gone.
+const CLIPS = Object.values(NPC_REMOVAL.clipOverrides).flatMap((unit) => Object.values(unit).flat());
+
+test('Guardian and Walker cards ship their death clips with every bone at scale 0', async () => {
+  assert.deepEqual(CLIPS.map((clip) => clip.path.split('/').pop()), ['t1_death_01.vnmclip_c', 't1_death_02_fall_fwd.vnmclip_c', 't1_death_02_fall_back.vnmclip_c', 'death.vnmclip_c', 'death_end_loop.vnmclip_c']);
+  const byCard = Object.fromEntries(REMOVAL_EDITS.map((edit) => [edit.id, edit.clips.map((clip) => clip.path)]));
+  assert.deepEqual(byCard['guardian-effects'], NPC_REMOVAL.clipOverrides.guardians.body.map((clip) => clip.path));
+  assert.deepEqual(byCard['walker-effects'], NPC_REMOVAL.clipOverrides.walkers.body.map((clip) => clip.path));
+  for (const id of ALL_IDS.filter((other) => other !== 'guardian-effects' && other !== 'walker-effects')) assert.deepEqual(byCard[id], [], id);
+  for (const clip of CLIPS) {
+    const bytes = await loadByTarget(clip);
+    assert.equal(createHash('sha256').update(bytes).digest('hex'), clip.templateSha256, clip.path);
+    const { scales } = readClipScales(bytes);
+    assert.equal(scales.length, clip.bones, clip.path);
+    assert.ok(scales.every((node) => node.type === KV3_TYPE.DOUBLE_ZERO), clip.path);
+    assert.ok(clip.path.startsWith(clip.path.includes('tier_01') ? 'models/npc/boss_tier_01_brazier_guardian/clips/' : 'models/npc/boss_tier_02_sun_walker_v2/dmx/animation/'));
+  }
+  // A clip that is already zeroed is refused rather than patched twice.
+  const zeroed = await loadByTarget(CLIPS[0]);
+  assert.throws(() => zeroScaleClip(zeroed), /scale is not 1\.0/);
+  const files = await buildRemovalFiles(['walker-effects'], loadByTarget);
+  const clipFiles = files.filter((file) => file.path.endsWith('.vnmclip_c'));
+  assert.deepEqual(clipFiles.map((file) => file.path), NPC_REMOVAL.clipOverrides.walkers.body.map((clip) => clip.path));
+  assert.ok(clipFiles.every((file) => file.compiled));
+});
+
+test('literal-only LZ4 blocks decode back to their input at every length boundary', () => {
+  for (const length of [0, 1, 14, 15, 16, 269, 270, 271, 17014]) {
+    const input = Uint8Array.from({ length }, (_, index) => (index * 31 + 7) & 0xff);
+    assert.deepEqual(new Uint8Array(decompressLz4Block(lz4LiteralBlock(input), length)), input, String(length));
+  }
+});
+
+test('status lines count animation files too', () => {
+  assert.equal(describeFilePaths([NPC_REMOVAL.vpkPath, OVERRIDES['walker-effects'][0], ...CLIPS.map((clip) => clip.path)]), `${NPC_REMOVAL.vpkPath}, 1 effect file and 5 animation files`);
 });

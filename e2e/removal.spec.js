@@ -152,7 +152,8 @@ function vdataStrings(bytes) {
 
 const EMPTY_PARTICLE = readFile(new URL(`../public/${NPC_REMOVAL.emptyParticleTemplatePath}`, import.meta.url));
 const OVERRIDE_PATHS = Object.values(NPC_REMOVAL.particleOverrides).flatMap((unit) => Object.values(unit).flat());
-const WALKER_GUN = NPC_REMOVAL.abilities.walkers.gun;
+const CLIPS = Object.values(NPC_REMOVAL.clipOverrides).flatMap((unit) => Object.values(unit).flat());
+const GUNS = Object.values(NPC_REMOVAL.abilities).flatMap((unit) => Object.values(unit));
 
 function selectedPassiveIds(abilitiesBytes) {
   const uncompressed = uncompressSource2Resource(abilitiesBytes, { decompressZstd: zstdDecompressSync });
@@ -252,13 +253,14 @@ test('with no Shop picks, Removal warns and can leave the passive filter out', a
   expect([...removalsOnly.keys()]).toEqual([NPC_REMOVAL.vpkPath]);
   expect(trooperEffectsEmpty(removalsOnly.get(NPC_REMOVAL.vpkPath))).toBe(true);
 
-  // The Walker's head fire comes along; its gun lives in abilities.vdata_c, which a removals-only download can't carry.
+  // The Walker's head fire and death clips come along; its gun lives in abilities.vdata_c, which a removals-only download can't carry.
   await page.getByTestId('removal-edit-walker-effects').click();
   const withWalker = await downloadVpk(page, 'removal_trooper_effects_12_11.7z', 'pak06_dir.vpk');
   const walkerOverrides = Object.values(NPC_REMOVAL.particleOverrides.walkers).flat();
-  expect([...withWalker.keys()].sort()).toEqual([NPC_REMOVAL.vpkPath, ...walkerOverrides].sort());
+  const walkerClips = NPC_REMOVAL.clipOverrides.walkers.body.map((clip) => clip.path);
+  expect([...withWalker.keys()].sort()).toEqual([NPC_REMOVAL.vpkPath, ...walkerOverrides, ...walkerClips].sort());
   await expect(page.getByTestId('removal-status')).toContainText("The Walker's gun effects need the passive filter, so this download leaves them out.");
-  await expect(page.getByTestId('removal-status')).toContainText('scripts/npc_units.vdata_c and 2 effect files only');
+  await expect(page.getByTestId('removal-status')).toContainText('scripts/npc_units.vdata_c, 2 effect files and 2 animation files only');
 });
 
 test('a template verified on the Shop also opens Removal', async ({ page }) => {
@@ -359,16 +361,20 @@ test('Yes carries the Shop build to Removal with every removal picked on a first
   expect(download.suggestedFilename()).toBe(shopName);
 
   const files = new Map(readVpk(await extractArchiveMember(await readFile(await download.path()), 'removal.7z', shopMember)).map((file) => [file.path, file.bytes]));
-  expect([...files.keys()].sort()).toEqual([OUTPUT_VDATA_PATH, NPC_REMOVAL.vpkPath, ...OVERRIDE_PATHS].sort());
-  // The Guardian and Walker model effects are the stock empty particle.
+  expect([...files.keys()].sort()).toEqual([OUTPUT_VDATA_PATH, NPC_REMOVAL.vpkPath, ...OVERRIDE_PATHS, ...CLIPS.map((clip) => clip.path)].sort());
+  // The model effects are the stock empty particle; the death clips are the zero-scale copies.
   const empty = await EMPTY_PARTICLE;
   for (const overridePath of OVERRIDE_PATHS) expect(Buffer.from(files.get(overridePath)).equals(empty), overridePath).toBe(true);
-  // The Shop's abilities.vdata_c, with only the Walker gun blanked.
+  for (const clip of CLIPS) {
+    const shipped = await readFile(new URL(`../public/${clip.templatePath}`, import.meta.url));
+    expect(Buffer.from(files.get(clip.path)).equals(shipped), clip.path).toBe(true);
+  }
+  // The Shop's abilities.vdata_c, with only the Walker and Patron guns blanked.
   const before = vdataStrings(shopAbilities);
   const after = vdataStrings(files.get(OUTPUT_VDATA_PATH));
   expect(after).toHaveLength(before.length);
   const changed = before.flatMap((entry, index) => (entry === after[index] ? [] : [[entry, after[index]]]));
-  expect(changed.map(([, now]) => now).sort()).toEqual(WALKER_GUN.fields.map((field) => `${WALKER_GUN.record}/${field}=`).sort());
+  expect(changed.map(([, now]) => now).sort()).toEqual(GUNS.flatMap((gun) => gun.fields.map((field) => `${gun.record}/${field}=`)).sort());
   expect(selectedPassiveIds(files.get(OUTPUT_VDATA_PATH))).toEqual(selectedPassiveIds(shopAbilities));
   const npcUnits = uncompressSource2Resource(files.get(NPC_REMOVAL.vpkPath), { decompressZstd: zstdDecompressSync });
   const effects = { m_szBulletTravelTracerParticle: [], m_szMuzzleFlashEffectName: [], m_MeleeSwingParticle: [] };

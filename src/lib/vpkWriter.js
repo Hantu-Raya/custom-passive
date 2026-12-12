@@ -28,6 +28,12 @@ function pushUint32(out, value) {
   out.push(value & 0xff, (value >>> 8) & 0xff, (value >>> 16) & 0xff, (value >>> 24) & 0xff);
 }
 
+// UTF-16 code-unit order, the same order Array.prototype.sort() uses for extensions and directories.
+// localeCompare would make the output depend on the machine's locale and ICU version.
+function compareCodeUnits(a, b) {
+  return a < b ? -1 : a > b ? 1 : 0;
+}
+
 function splitPath(path) {
   const clean = String(path).replaceAll("\\", "/").replace(/^\/+/, "");
   const slash = clean.lastIndexOf("/");
@@ -73,7 +79,7 @@ function buildTree(files, offsets) {
     const dirs = groups.get(ext);
     [...dirs.keys()].sort().forEach((dir) => {
       pushCString(out, dir);
-      dirs.get(dir).sort((a, b) => a.name.localeCompare(b.name)).forEach((entry) => {
+      dirs.get(dir).sort((a, b) => compareCodeUnits(a.name, b.name)).forEach((entry) => {
         pushCString(out, entry.name);
         pushUint32(out, crc32(entry.bytes));
         pushUint16(out, 0);

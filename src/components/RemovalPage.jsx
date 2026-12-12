@@ -227,6 +227,14 @@ function BuildSource({ source, lookedUp, onFile, onDrop, autoMode, onAutoMode })
   );
 }
 
+// "The Walker's" / "The Walker's and the Patron's": whose gun an abilities edit covers, for the status line.
+const GUN_OWNERS = Object.freeze({ citadel_weapon_bosstier2_set: "the Walker's", citadel_weapon_bosstier3_set: "the Patron's" });
+function gunOwners(abilityEdits) {
+  const owners = abilityEdits.map((edit) => GUN_OWNERS[edit.record] || 'Some');
+  const text = owners.length > 1 ? `${owners.slice(0, -1).join(', ')} and ${owners.at(-1)}` : owners[0];
+  return text.charAt(0).toUpperCase() + text.slice(1);
+}
+
 export default function RemovalPage() {
   const [source, setSource] = useState(null);
   const [lookedUp, setLookedUp] = useState(false);
@@ -349,7 +357,7 @@ export default function RemovalPage() {
       ? `${describeFilePaths(files.map((file) => file.path))} only, no passive filter`
       : `the ${source.presetLabel} filter (${source.picks.ids.length} items) and ${describeFilePaths(files.map((file) => file.path))}`;
     // Without the filter there is no abilities.vdata_c to edit, and shipping a stock one would replace the user's filter.
-    const skipped = removalsOnly && abilityEdits.length > 0 ? " The Walker's gun effects need the passive filter, so this download leaves them out." : '';
+    const skipped = removalsOnly && abilityEdits.length > 0 ? ` ${gunOwners(abilityEdits)} gun effects need the passive filter, so this download leaves them out.` : '';
     setStatus({ tone: 'done', text: `Built ${archiveName}: ${memberName} with ${contents} (${archive.byteLength.toLocaleString()} bytes). Extract ${memberName} into addons.${skipped}` });
   }
 

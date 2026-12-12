@@ -1,6 +1,8 @@
 // Read-only walk over an uncompressed Binary KV3 v5 resource. Reports every
 // scalar node with its key path and, for strings, the absolute offset of the
 // int32 string-id slot so callers can patch the value in a copy.
+// `onNode` (optional) sees every node with the absolute offset of its type byte, so a caller can swap
+// same-size types (e.g. DOUBLE_ONE for DOUBLE_ZERO). Binary blobs (animation clips) are skipped, not read.
 // Used by /removal (generator, browser patching, tests); mirrors the reader in source2PassiveFlags.js.
 import { align, asBytes, BINARY_KV3_HEADER_SIZE, parseSource2Blocks } from './source2BinaryKv3.js';
 
@@ -116,13 +118,14 @@ function splitBuffer(bytes, counts, absoluteBase, includeObjectLengths) {
 }
 
 function readType(ctx) {
+  const typeOffset = ctx.dataBlockOffset + ctx.types.absoluteBase + ctx.types.offset;
   let type = readUint8(ctx.types, 'type');
   let flag = 0;
   if ((type & 0x80) > 0) {
     type &= 0x3f;
     flag = readUint8(ctx.types, 'flag');
   }
-  return { type, flag };
+  return { type, flag, typeOffset };
 }
 
 function stringById(ctx, id) {
@@ -137,6 +140,7 @@ function walkRepeated(ctx, length, typeInfo, path) {
 
 function walkValue(ctx, typeInfo, path) {
   const { type } = typeInfo;
+  ctx.onNode?.({ path, type, typeOffset: typeInfo.typeOffset });
   if (EMPTY_TYPES.has(type)) return;
   const scalar = SCALAR_BUFFERS.get(type);
   if (scalar) {
@@ -174,7 +178,8 @@ function walkValue(ctx, typeInfo, path) {
     }
     return;
   }
-  if (type === KV3_TYPE.BINARY_BLOB) fail('Binary KV3 blobs are not supported by the walker');
+  // Blob bytes live after the trailer; their lengths sit before it. Nothing to read here.
+  if (type === KV3_TYPE.BINARY_BLOB) return;
   fail(`Unknown Binary KV3 node type ${type}`);
 }
 
@@ -184,7 +189,7 @@ function walkArray(ctx, length, path) {
 }
 
 // visit({ path, type, flag, slotOffset, stringId, value }) is called for every string node.
-export function walkBinaryKv3Strings(resourceBytes, visit) {
+export function walkBinaryKv3Strings(resourceBytes, visit, { onNode } = {}) {
   const bytes = asBytes(resourceBytes);
   const dataBlock = parseSource2Blocks(bytes).find((block) => block.type === 'DATA');
   if (!dataBlock) fail('Compiled resource has no DATA block');
@@ -199,7 +204,9 @@ export function walkBinaryKv3Strings(resourceBytes, visit) {
     countBytes4: view.getInt32(32, true),
     countBytes8: view.getInt32(36, true),
     countTypes: view.getInt32(40, true),
-    countBytes2: view.getInt32(60, true),
+    // 56 is the blob count and 60 their total size; the 2-byte value count is at 64.
+    countBytes2: view.getInt32(64, true),
+    countBlobs: view.getInt32(56, true),
     sizeBuffer1: view.getInt32(72, true),
     sizeBuffer2: view.getInt32(80, true),
     countBytes1Buffer2: view.getInt32(88, true),
@@ -223,7 +230,8 @@ export function walkBinaryKv3Strings(resourceBytes, visit) {
     countObjects: counts.countObjectsBuffer2
   }, buffer2Start, true);
   const typesStart = buffer2Start + buffer2.endOffset;
-  if (view.getUint32(typesStart + counts.countTypes, true) !== TRAILER) fail('Binary KV3 trailer is invalid');
+  // Files with blobs keep one uint32 length per blob between the types and the trailer.
+  if (view.getUint32(typesStart + counts.countTypes + counts.countBlobs * 4, true) !== TRAILER) fail('Binary KV3 trailer is invalid');
 
   const ctx = {
     strings,
@@ -232,7 +240,8 @@ export function walkBinaryKv3Strings(resourceBytes, visit) {
     auxiliaryBuffer: buffer1,
     objectLengths: buffer2.objectLengths,
     dataBlockOffset: dataBlock.offset,
-    visit
+    visit,
+    onNode
   };
   walkValue(ctx, readType(ctx), []);
   return { strings };

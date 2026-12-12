@@ -6,9 +6,11 @@ import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { copyFile, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
+import { pathToFileURL } from 'node:url';
 import { uncompressSource2Resource } from '../src/lib/source2BinaryKv3.js';
 import { KV3_TYPE, walkBinaryKv3Strings } from '../src/lib/source2Kv3Walker.js';
 import { decompressLz4Block } from './lib/lz4Block.mjs';
+import { zeroScaleClip } from './lib/zeroScaleClip.mjs';
 import { zstdDecompressSync } from 'node:zlib';
 
 const MODS_REPO = (process.env.DEADLOCK_MODS_REPO || 'F:/Users/FoxOS_User/Desktop/Deadlock-mods-collection').replace(/\\/g, '/').replace(/\/$/, '');
@@ -88,8 +90,9 @@ const UNITS = Object.freeze([
       muzzleFlash(1),
       HIT_SPARK,
       // The Guardian beam (m_BeamWeaponParticle) stays: the user wants to keep seeing who a Guardian is aiming at.
-      // Base Guardians also strike up close; lane Guardians have no melee.
-      { id: 'meleeSwing', match: ownKeys('m_MeleeActivateParticle', 'm_MeleeSwingParticle'), records: BASE_GUARDIANS, perRecord: 2 }
+      // Base Guardians' melee hit. Their wind-up (m_MeleeActivateParticle) stays: it warns of the strike, like the
+      // lane Guardians' wind-ups (see PARTICLE_OVERRIDES).
+      { id: 'meleeSwing', match: ownKeys('m_MeleeSwingParticle'), records: BASE_GUARDIANS, perRecord: 1 }
     ]
   },
   {
@@ -117,6 +120,16 @@ const UNITS = Object.freeze([
         'm_PatronTransformDownEyeParticle'
       ),
       perRecord: 9
+    }, {
+      // The glow around the Patron in its second phase, both teams.
+      id: 'phaseTwoGlow',
+      match: ownKeys('m_AmberPhase2AmbientParticle', 'm_SapphPhase2AmbientParticle'),
+      perRecord: 2
+    }, {
+      // The flame (Amber) and obelisk (Sapphire) effects on the effigies.
+      id: 'effigies',
+      match: (p) => p.length === 3 && p[1] === 'm_EffigyModifier' && ['m_AmberEffigyEffect', 'm_SapphEffigyEffect'].includes(p[2]),
+      perRecord: 2
     }]
   },
   {
@@ -166,8 +179,37 @@ const PARTICLE_OVERRIDES = Object.freeze({
   walkers: {
     // Team-coloured fire, smoke, embers and light on the Walker's head, all match long (model).
     headFire: ['particles/npc/tier2boss/tier2_boss_head_ambient.vpcf_c', 'particles/npc/tier2boss/tier2_boss_head_enemy_ambient.vpcf_c']
+  },
+  shrines: {
+    // Smoke rising from the Sapphire Shrine, all match long (model).
+    smoke: ['particles/npc/shrine/shrine_sapphire_ambient_smoke.vpcf_c']
+  },
+  patrons: {
+    // Wood debris around the Amber Patron's core (core_amber model).
+    coreDebris: ['particles/npc/patron_amber/patron_amber_core_wood_debris.vpcf_c']
   }
 });
+
+// Death animations replaced by a copy with every bone at scale 0 (scripts/lib/zeroScaleClip.mjs): the unit vanishes
+// as its death starts and stays gone, since the graph holds the clip's last frame. Only clips a unit's death states
+// play: the Guardian graph (animgraphs/animgraph2/npc_units/t1/t1_brazier_guardian.vnmgraph) picks one of its three
+// falls; the Walker graph plays death, then death_end_loop. The Guardian's *_end_loop clips are unused.
+const CLIP_OVERRIDES = Object.freeze({
+  guardians: {
+    body: [
+      'models/npc/boss_tier_01_brazier_guardian/clips/t1_death_01.vnmclip_c',
+      'models/npc/boss_tier_01_brazier_guardian/clips/t1_death_02_fall_fwd.vnmclip_c',
+      'models/npc/boss_tier_01_brazier_guardian/clips/t1_death_02_fall_back.vnmclip_c'
+    ]
+  },
+  walkers: {
+    body: [
+      'models/npc/boss_tier_02_sun_walker_v2/dmx/animation/death.vnmclip_c',
+      'models/npc/boss_tier_02_sun_walker_v2/dmx/animation/death_end_loop.vnmclip_c'
+    ]
+  }
+});
+const CLIP_TEMPLATE_ROOT = 'templates/removal/clips';
 
 // Effects set in scripts/abilities.vdata_c, the file the Shop builds. Removal blanks them in the user's own build,
 // found by record and field, so every preset works. The fields come from the Shop's preset templates.
@@ -178,6 +220,15 @@ const ABILITY_EDITS = Object.freeze({
     // The Walker's gun: bullet trail, muzzle flash and the spark per surface. Blood on a hit hero stays.
     gun: {
       record: 'citadel_weapon_bosstier2_set',
+      match: (p) => weaponKey('m_szBulletTravelTracerParticle')(p) || weaponKey('m_szMuzzleFlashEffectName')(p) || weaponKey('m_strWeaponImpactEffect')(p)
+        || (p.length === 6 && p[1] === 'm_mapWeaponInfos' && p[3] === 'm_mapImpactEffects' && p[4] !== 'flesh' && p[5] === 'm_strParticle'),
+      count: 9
+    }
+  },
+  patrons: {
+    // The Patron's gun, the same nine fields.
+    gun: {
+      record: 'citadel_weapon_bosstier3_set',
       match: (p) => weaponKey('m_szBulletTravelTracerParticle')(p) || weaponKey('m_szMuzzleFlashEffectName')(p) || weaponKey('m_strWeaponImpactEffect')(p)
         || (p.length === 6 && p[1] === 'm_mapWeaponInfos' && p[3] === 'm_mapImpactEffects' && p[4] !== 'flesh' && p[5] === 'm_strParticle'),
       count: 9
@@ -263,6 +314,42 @@ async function collectParticleOverrides() {
   return bytes;
 }
 
+// Patched death clips: [unit][effect] = [{ path, templatePath, templateSha256, bones }].
+async function collectClipOverrides() {
+  const out = {};
+  // --reuse-template: the clips recorded by the last full run, checked against the files in public/.
+  const recorded = REUSE_TEMPLATE ? (await import(`${pathToFileURL(path.resolve(GENERATED_PATH)).href}?t=${Date.now()}`)).NPC_REMOVAL.clipOverrides || {} : {};
+  for (const [unit, effects] of Object.entries(CLIP_OVERRIDES)) {
+    out[unit] = {};
+    for (const [effect, paths] of Object.entries(effects)) {
+      out[unit][effect] = [];
+      for (const clipPath of paths) {
+        const templatePath = `${CLIP_TEMPLATE_ROOT}/${clipPath}.template`;
+        let bytes;
+        let bones;
+        if (REUSE_TEMPLATE) {
+          const previous = (recorded[unit]?.[effect] || []).find((clip) => clip.path === clipPath) || fail(`No recorded ${clipPath}; run without --reuse-template`);
+          bytes = new Uint8Array(await readFile(`public/${templatePath}`));
+          if (createHash('sha256').update(bytes).digest('hex') !== previous.templateSha256) fail(`public/${templatePath} is not the recorded clip; run without --reuse-template`);
+          bones = previous.bones;
+        } else {
+          const scratch = path.resolve('.tmp/removal/clips', clipPath);
+          try {
+            execFileSync(VPKEDIT_CLI, ['--no-progress', '--extract', clipPath, '--output', scratch, PAK01], { stdio: 'pipe' });
+          } catch {
+            fail(`pak01 has no ${clipPath}; review CLIP_OVERRIDES`);
+          }
+          ({ bytes, bones } = zeroScaleClip(new Uint8Array(await readFile(scratch))));
+          await mkdir(path.dirname(`public/${templatePath}`), { recursive: true });
+          await writeFile(`public/${templatePath}`, bytes);
+        }
+        out[unit][effect].push({ path: clipPath, templatePath, templateSha256: createHash('sha256').update(bytes).digest('hex'), bones });
+      }
+    }
+  }
+  return out;
+}
+
 // The field paths each abilities edit blanks; every preset template must have the same ones.
 async function collectAbilityFields() {
   const found = {};
@@ -346,7 +433,7 @@ function collectSlots(template) {
   return slots;
 }
 
-function generatedSource({ template, stockSha256, slots, emptyParticle, abilityFields }) {
+function generatedSource({ template, stockSha256, slots, emptyParticle, abilityFields, clipOverrides }) {
   const freezeList = (list, indent) => [
     'Object.freeze([',
     list.map((slot) => `${indent}  Object.freeze(${JSON.stringify(slot)})`).join(',\n'),
@@ -371,6 +458,8 @@ function generatedSource({ template, stockSha256, slots, emptyParticle, abilityF
     `  emptyParticleSha256: ${JSON.stringify(createHash('sha256').update(emptyParticle).digest('hex'))},`,
     // Particle files the download replaces with the empty particle, per unit and effect.
     `  particleOverrides: ${JSON.stringify(PARTICLE_OVERRIDES)},`,
+    // Death clips the download replaces with a zero-scale copy: [unit][effect] = [{ path, templatePath, templateSha256, bones }].
+    `  clipOverrides: ${JSON.stringify(clipOverrides)},`,
     // scripts/abilities.vdata_c strings blanked in the user's build: { record, fields }.
     `  abilities: ${JSON.stringify(Object.fromEntries(Object.entries(ABILITY_EDITS).map(([unit, edits]) => [unit, Object.fromEntries(Object.entries(edits).map(([id, edit]) => [id, { record: edit.record, fields: abilityFields[`${unit}.${id}`] }]))])))}`,
     '});',
@@ -383,15 +472,17 @@ async function main() {
   const slots = collectSlots(template);
   const emptyParticle = await collectParticleOverrides();
   const abilityFields = await collectAbilityFields();
+  const clipOverrides = await collectClipOverrides();
   if (!REUSE_TEMPLATE) {
     await mkdir(path.dirname(`public/${TEMPLATE_PATH}`), { recursive: true });
     await writeFile(`public/${TEMPLATE_PATH}`, template);
   }
-  await writeFile(GENERATED_PATH, generatedSource({ template, stockSha256, slots, emptyParticle, abilityFields }));
+  await writeFile(GENERATED_PATH, generatedSource({ template, stockSha256, slots, emptyParticle, abilityFields, clipOverrides }));
   await rm(LEGACY_GENERATED_PATH, { force: true });
   for (const unit of UNITS) {
     console.log(`${unit.id}: ${unit.effects.map((effect) => `${slots[unit.id][effect.id].length} ${effect.id}`).join(', ')}`);
   }
+  console.log(`Clips: ${Object.entries(clipOverrides).map(([unit, effects]) => `${unit} ${Object.values(effects).flat().map((clip) => `${clip.path.split('/').pop()} (${clip.bones} bones)`).join(', ')}`).join('; ')}.`);
   console.log(`Overrides: ${Object.entries(PARTICLE_OVERRIDES).map(([unit, effects]) => `${unit} ${Object.values(effects).flat().length}`).join(', ')}; abilities: ${Object.entries(abilityFields).map(([key, fields]) => `${key} ${fields.length}`).join(', ')}.`);
   console.log(`Generated ${GENERATED_PATH} from ${template.byteLength} template bytes.`);
   if (!REUSE_TEMPLATE) await extractStyleAssets();

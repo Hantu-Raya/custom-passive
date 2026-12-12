@@ -193,6 +193,17 @@ test('Yes carries the Shop build to Removal with trooper tracers picked', async 
   expect(tracers.every((value) => value === '')).toBe(true);
 });
 
+test('Removal shows the same Ko-fi strip and Donate link as the Shop', async ({ page }) => {
+  await openRemoval(page);
+  await expect(page.getByTestId('donation-link')).toHaveAttribute('href', 'https://ko-fi.com/hantuaraya');
+  await expect(page.getByTestId('donation-link')).toBeVisible();
+  await expect(page.getByTestId('supporter-leaderboard-link')).toHaveAttribute('href', 'https://ko-fi.com/hantuaraya/leaderboard');
+  await expect(page.locator('.catalog-supporter-label')).toHaveText('Top supporters');
+  const removalLabel = await page.getByTestId('supporter-leaderboard-link').getAttribute('aria-label');
+  await page.goto('./');
+  await expect(page.getByTestId('supporter-leaderboard-link')).toHaveAttribute('aria-label', removalLabel);
+});
+
 test('removal rejects an archive without a Custom Passive VPK', async ({ page }) => {
   const archive = await writeSevenZipArchive({ archiveFileName: 'other.7z', memberFileName: 'pak09_dir.vpk', memberBytes: writeVpk([{ path: 'scripts/heroes.vdata_c', bytes: new Uint8Array([1]) }]) });
   await openRemoval(page);

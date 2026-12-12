@@ -4,6 +4,8 @@
    Geometry: copied from global.css .shop-shell and .build-panel so the left panel, and the SHOP · REMOVAL
    switch in it, land on the same pixels as the Shop's. e2e/removal.spec.js checks that; change both together. */
 :root {
+  --rm-panel: #12150F;
+  --rm-panel-edge: #FFEFD72A;
   --offWhite: #FFEFD7; --offBlack: #10130D; --accent: #5FE69E; --accentText: #A6FFB5; --error: #FF7A7A;
   --w87: #FFEFD7DD; --w80: #FFEFD7CC; --w67: #FFEFD7AA; --w60: #FFEFD799; --w53: #FFEFD788;
   --w40: #FFEFD766; --w27: #FFEFD744; --w13: #FFEFD722; --w8: #FFEFD714; --w4: #FFEFD70A;
@@ -42,17 +44,25 @@ button, input { font: inherit; color: inherit; }
 }
 .rmPanel {
   position: sticky; top: var(--shell-pad); align-self: start; grid-column: 2; justify-self: end; z-index: 1;
-  display: flex; flex-direction: column; width: 80%; margin-inline: 10%; padding: 16px;
+  /* 15px + the 1px edge = the Shop panel's 16px, so the switch stays on the Shop's pixels. */
+  display: flex; flex-direction: column; width: 80%; margin-inline: 10%; padding: 15px;
   max-height: calc(var(--app-viewport-height) - var(--shell-pad) * 4); overflow-y: auto;
+  /* A solid ground with one edge on its own shape, so the text reads off the paper behind it. */
+  background: var(--rm-panel); border: 1px solid var(--rm-panel-edge); border-radius: 4px;
 }
-.rmMain { grid-column: 3; min-width: 0; height: 100%; overflow-y: auto; padding: 14px 8px 24px 24px; }
+.rmMain { grid-column: 3; min-width: 0; height: 100%; overflow-y: auto; padding: 14px 8px 0 24px; display: flex; flex-direction: column; }
+/* The Ko-fi strip sits at the foot of the right column, where the Shop puts it under the catalog. */
+.rmMain > .catalog-support-footer { flex: none; width: 100%; margin-top: auto; margin-bottom: 4px; }
+.rmMain > .rmDetails { margin-bottom: 18px; }
 @media (min-width: 961px) and (max-height: 800px) {
-  .rmPanel { padding-block: 12px; }
+  .rmPanel { padding-block: 11px; }
 }
 @media (max-width: 960px) {
   .rmShell { grid-template-columns: minmax(0, 1fr); grid-auto-rows: auto; align-content: start; height: auto; overflow: auto; gap: 12px; }
   .rmPanel { position: relative; top: auto; grid-column: 1; width: 100%; margin-inline: 0; max-height: none; overflow: visible; }
   .rmMain { grid-column: 1; height: auto; overflow: visible; padding: 0 16px 24px; }
+  .rmMain > .catalog-support-footer { grid-template-columns: minmax(0, 1fr) auto; height: auto; }
+  .rmMain > .catalog-support-footer .catalog-support-copy { display: none; }
 }
 @media (max-width: 620px) {
   .rmShell { padding: 8px; }
@@ -65,22 +75,22 @@ button, input { font: inherit; color: inherit; }
   /* Worn print: the stock speckle mask the main menu titles use. */
   -webkit-mask: var(--rm-speckle) 0 0 / 600px auto; mask: var(--rm-speckle) 0 0 / 600px auto; mask-mode: luminance;
 }
-.rmDesc { margin: 4px 0 18px; font-size: 15px; line-height: 1.35; color: var(--w60); }
+.rmDesc { margin: 4px 0 18px; font-size: 15px; line-height: 1.35; color: var(--w80); }
 .rmBlock { margin-bottom: 18px; }
-.rmBlockTitle { margin: 0 0 8px; font: 600 13px var(--oracle); letter-spacing: 2px; text-transform: uppercase; color: var(--w40); }
+.rmBlockTitle { margin: 0 0 8px; font: 600 13px var(--oracle); letter-spacing: 2px; text-transform: uppercase; color: var(--w67); }
 .rmMono { font-family: var(--mono); font-weight: 400; }
 
 /* Build source: the saved Shop build, a chosen file, or the empty drop box (the editor's entry box). */
 .rmSource, .rmDrop {
   position: relative; display: flex; flex-direction: column; gap: 3px; padding: 12px 14px;
-  background: var(--b60); border: 2px solid var(--w8); border-radius: 4px; transition: border-color 0.2s;
+  background: #0A0C08; border: 2px solid var(--w13); border-radius: 4px; transition: border-color 0.2s;
 }
 .rmSource.is-dragging, .rmDrop.is-dragging { border-color: #5FE69E99; }
 .rmDrop { cursor: pointer; }
-.rmDrop:hover, .rmDrop:focus-within { border-color: var(--w13); }
+.rmDrop:hover, .rmDrop:focus-within { border-color: var(--w27); }
 .rmSourceLabel { font: 600 12px var(--oracle); letter-spacing: 1.5px; text-transform: uppercase; color: var(--accent); }
 .rmSourceName { font-size: 16px; font-weight: 500; color: var(--w87); overflow-wrap: anywhere; }
-.rmSourceMeta, .rmDropMeta { font-size: 14px; color: var(--w53); }
+.rmSourceMeta, .rmDropMeta { font-size: 14px; color: var(--w67); }
 .rmDropName { font-size: 17px; font-weight: 600; color: var(--w87); }
 .rmFileInput { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
 .rmSwap {
@@ -91,25 +101,25 @@ button, input { font: inherit; color: inherit; }
 .rmSwap:hover, .rmSwap:focus-within { border-color: var(--w60); color: var(--offWhite); }
 
 .rmAction { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; }
-.rmPicked { font-size: 14px; color: var(--w53); }
+.rmPicked { font-size: 14px; color: var(--w80); }
 .rmPicked b { font: 600 16px var(--oracle); color: var(--offWhite); }
 .rmBuild {
   padding: 2px 0; border: 0; background: none; cursor: pointer;
   font: 24px var(--reaver); text-transform: uppercase; color: var(--accent); transition: color 0.15s;
 }
 .rmBuild:hover:not(:disabled) { color: var(--accentText); }
-.rmBuild:disabled { color: var(--w27); cursor: default; }
-.rmWhy { min-height: 18px; font-size: 14px; color: var(--w40); }
-.rmStatus { margin: 10px 0 0; font-size: 14px; line-height: 1.35; color: var(--w40); overflow-wrap: anywhere; }
+.rmBuild:disabled { color: var(--w40); cursor: default; }
+.rmWhy { min-height: 18px; font-size: 14px; color: var(--w67); }
+.rmStatus { margin: 10px 0 0; font-size: 14px; line-height: 1.35; color: var(--w67); overflow-wrap: anywhere; }
 .rmStatus.is-error { color: var(--error); }
-.rmStatus.is-done { color: var(--w60); }
+.rmStatus.is-done { color: var(--w80); }
 .rmDone { margin-right: 8px; font: 16px var(--reaver); font-weight: normal; text-transform: uppercase; color: var(--accent); }
-.rmCredits { margin: 18px 0 0; font-size: 13px; color: var(--w27); }
+.rmCredits { margin: 18px 0 0; font-size: 13px; color: var(--w53); }
 
 /* ---- removals (the catalog side) ---- */
 .rmMainHead { display: flex; align-items: baseline; gap: 14px; min-height: 40px; margin-bottom: 12px; }
 .rmSectionTitle { margin: 0; font: 600 28px var(--oracle); letter-spacing: 1px; text-transform: uppercase; color: var(--w80); }
-.rmScope { margin-left: auto; font: 600 14px var(--oracle); letter-spacing: 2px; text-transform: uppercase; color: var(--w40); }
+.rmScope { margin-left: auto; font: 600 14px var(--oracle); letter-spacing: 2px; text-transform: uppercase; color: var(--w67); }
 
 /* One painted tile per choice. The tile ground is the stock wash rectangle (ragged edges), no outline. */
 .rmGrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(360px, 1fr)); gap: 12px; }
@@ -129,19 +139,19 @@ button, input { font: inherit; color: inherit; }
 .rmEdit:hover .rmEditArt img, .rmEdit.is-on .rmEditArt img { opacity: 1; }
 .rmEditText { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
 .rmEditTitle { font: 600 22px var(--oracle); text-transform: uppercase; letter-spacing: 0.5px; color: var(--w87); }
-.rmEditSummary { font-size: 16px; color: var(--w67); }
-.rmEditScope { font-size: 14px; color: var(--w40); }
+.rmEditSummary { font-size: 16px; color: var(--w80); }
+.rmEditScope { font-size: 14px; color: var(--w60); }
 /* The mark shares the title's row: the title wraps before anything covers it. */
 .rmEditHead { display: flex; align-items: baseline; gap: 10px; }
-.rmEditMark { flex: none; margin-left: auto; font: 12px var(--reaver); letter-spacing: 1px; text-transform: uppercase; color: var(--w40); }
+.rmEditMark { flex: none; margin-left: auto; font: 12px var(--reaver); letter-spacing: 1px; text-transform: uppercase; color: var(--w60); }
 .rmEdit.is-on .rmEditMark { color: var(--accent); }
 .rmEdit.is-on .rmEditTitle { color: var(--offWhite); }
 
-.rmDetails { margin-top: 14px; font-size: 14px; color: var(--w53); }
-.rmDetails summary { cursor: pointer; font: 600 13px var(--oracle); letter-spacing: 2px; text-transform: uppercase; color: var(--w40); }
+.rmDetails { margin-top: 14px; font-size: 14px; color: var(--w67); }
+.rmDetails summary { cursor: pointer; font: 600 13px var(--oracle); letter-spacing: 2px; text-transform: uppercase; color: var(--w67); }
 .rmDetails summary:hover { color: var(--offWhite); }
 .rmDetails ul { margin: 8px 0 0; padding: 0; list-style: none; columns: 2 260px; column-gap: 24px; }
-.rmDetails li { padding: 2px 0; font-size: 13px; color: var(--w53); }
+.rmDetails li { padding: 2px 0; font-size: 13px; color: var(--w67); }
 .rmDetails ul:empty::before { content: 'Pick a removal to see what it changes.'; }
 
 @media (max-width: 960px) {

@@ -1,0 +1,149 @@
+/* The Ko-fi support strip (SupportFooter.jsx), shared by the Shop and /removal.
+   Placement is each page's: global.css sizes it to the Shop catalog, removal.css to the Removal column.
+   Tokens are set here so the strip looks the same on a page without global.css. */
+.catalog-support-footer {
+  --deadlock-ink: #ffefd7;
+  --deadlock-muted: #b7a98d;
+  --deadlock-line: #ffefd72a;
+  --deadlock-brass: #d9a64f;
+  --font-display: Bahnschrift, "Arial Narrow", "Segoe UI Condensed", "Segoe UI", sans-serif;
+  box-sizing: border-box;
+  font-family: "Segoe UI", system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+}
+.catalog-support-footer {
+  display: grid;
+  grid-template-columns: auto minmax(180px, 1fr) auto;
+  gap: 12px;
+  align-items: center;
+  min-height: 44px;
+  padding: 5px 6px 5px 12px;
+  overflow: hidden;
+  border: 1px solid var(--deadlock-line);
+  border-left-color: var(--deadlock-brass);
+  border-radius: 8px;
+  background: #0b0e0af2;
+  color: var(--deadlock-ink);
+}
+.catalog-support-copy {
+  display: grid;
+  gap: 1px;
+  min-width: 0;
+}
+.catalog-support-copy strong {
+  font-family: var(--font-display);
+  font-size: 0.72rem;
+  letter-spacing: 0.05em;
+  line-height: 1.05;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+.catalog-support-copy > span {
+  color: var(--deadlock-muted);
+  font-size: 0.66rem;
+  line-height: 1.1;
+  white-space: nowrap;
+}
+.catalog-supporter-strip {
+  display: flex;
+  flex: 1 1 auto;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.catalog-supporter-label {
+  flex: 0 0 auto;
+  color: var(--deadlock-brass);
+  font-family: var(--font-display);
+  font-size: 0.64rem;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+.catalog-supporter-window {
+  display: flex;
+  flex: 1 1 auto;
+  align-items: center;
+  min-width: 0;
+  overflow: hidden;
+  border-inline: 1px solid var(--deadlock-line);
+  color: inherit;
+  text-decoration: none;
+}
+.catalog-supporter-track {
+  display: flex;
+  flex: 0 0 auto;
+  min-width: max-content;
+  animation: catalog-supporter-scroll var(--catalog-supporter-duration, 4s) linear infinite;
+  will-change: transform;
+}
+.catalog-supporter-sequence {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 16px;
+  padding-inline-end: 24px;
+  white-space: nowrap;
+}
+.catalog-supporter-item {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 5px;
+  color: var(--deadlock-muted);
+  font-size: 0.7rem;
+  font-weight: 680;
+  line-height: 1;
+  white-space: nowrap;
+}
+.catalog-supporter-rank,
+.catalog-supporter-amount {
+  color: var(--deadlock-brass);
+  font-variant-numeric: tabular-nums;
+  font-weight: 800;
+}
+.catalog-supporter-place-1 {
+  color: var(--deadlock-brass);
+  text-shadow: 0 0 7px #d9a64f66;
+}
+.catalog-supporter-place-2 {
+  color: #d5dce5;
+  text-shadow: 0 0 7px #d5dce561;
+}
+.catalog-supporter-place-3 {
+  color: #c98f6d;
+  text-shadow: 0 0 7px #c98f6d6b;
+}
+.catalog-donation-link {
+  display: inline-flex;
+  min-height: 32px;
+  align-items: center;
+  justify-content: center;
+  padding: 0 14px;
+  border: 1px solid #f0c36c;
+  border-radius: 6px;
+  background: var(--deadlock-brass);
+  color: #151006;
+  font-family: var(--font-display);
+  font-size: 0.72rem;
+  font-weight: 900;
+  line-height: 1;
+  text-decoration: none;
+  text-transform: uppercase;
+  white-space: nowrap;
+  transition: background 150ms ease, transform 150ms ease;
+}
+.catalog-donation-link:hover {
+  background: #f0c36c;
+}
+.catalog-donation-link:active {
+  transform: translateY(1px);
+}
+@keyframes catalog-supporter-scroll {
+  from {
+    transform: translate3d(0, 0, 0);
+  }
+  to {
+    transform: translate3d(-50%, 0, 0);
+  }
+}

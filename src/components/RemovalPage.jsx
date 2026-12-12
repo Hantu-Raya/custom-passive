@@ -8,6 +8,7 @@ import { buildRemovalFiles, mergeIntoCustomPassiveVpk, REMOVAL_EDITS } from '../
 import { loadRemovalSelection, saveRemovalSelection } from '../lib/removalSelection.js';
 import { readVpk } from '../lib/vpkReader.js';
 import PageSwitch from './PageSwitch.jsx';
+import CatalogSupportFooter from './SupportFooter.jsx';
 
 const KNOWN_IDS = new Set(REMOVAL_EDITS.map((edit) => edit.id));
 
@@ -234,6 +235,7 @@ export default function RemovalPage() {
             )))}
           </ul>
         </details>
+        <CatalogSupportFooter />
       </main>
     </div>
   );

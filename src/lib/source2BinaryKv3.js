@@ -126,6 +126,9 @@ function uncompressBinaryKv3Data(data, { decompressZstd, decompressLz4 } = {}) {
     fail(`Unsupported Binary KV3 compression method ${compressionMethod}`);
   }
 
+  // Blob data follows the two compressed buffers and is not decompressed here; rebuilding without it would corrupt the
+  // resource (animation clips), so refuse instead of silently dropping it.
+  if (view.getInt32(56, true) > 0) fail('Binary KV3 DATA carries binary blobs; uncompressing it would drop them');
   const uncompressedBuffer1Size = view.getInt32(72, true);
   const uncompressedBuffer2Size = view.getInt32(80, true);
   const compressedBuffer1Size = view.getInt32(76, true);

@@ -12,6 +12,7 @@
 //              { k: 'typed', sub, items: [raw values], byteLength? }  (one shared type byte)
 //              { k: 'aux', sub, items: [raw values] }                  (values live in buffer 1)
 //              { k: 'blob', bytes }
+import { zstdCompressSync } from 'node:zlib';
 import { lz4Encode } from './lz4.js';
 
 export const TYPE = Object.freeze({
@@ -219,6 +220,10 @@ export function buildKv3Data(root, { compression = 'none', lz4Plan = [] } = {}) 
     stored1 = lz4Encode(raw1, lz4Plan);
     stored2 = lz4Encode(raw2, lz4Plan.slice().reverse());
     view.setUint32(20, 1, true);
+  } else if (compression === 'zstd') {
+    stored1 = zstdCompressSync(raw1);
+    stored2 = zstdCompressSync(raw2);
+    view.setUint32(20, 2, true);
   }
   view.setInt32(52, compression === 'none' ? raw1.length + raw2.length : stored1.length + stored2.length, true);
   view.setInt32(76, stored1.length, true);

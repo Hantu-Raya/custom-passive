@@ -5,7 +5,9 @@ import { TROOPER_REMOVAL } from '../src/data/trooperRemoval.generated.js';
 import { extractArchiveMember } from '../src/lib/archiveExtractor.js';
 import { writeSevenZipArchive } from '../src/lib/archiveWriter.js';
 import { buildCompressedCustomPassivePackage, OUTPUT_VDATA_PATH } from '../src/lib/packageBuilder.js';
-import { REQUIRED_GAMEBANANA_TEMPLATE } from '../src/lib/presetTemplates.js';
+import { PRESET_TEMPLATE_IDS, REQUIRED_GAMEBANANA_TEMPLATE, getPresetTemplate } from '../src/lib/presetTemplates.js';
+import { DEADLOCK_ITEMS } from '../src/data/deadlockItems.generated.js';
+import { readPassiveFlagSelectedItemIds } from '../src/lib/source2PassiveFlags.js';
 import { uncompressSource2Resource } from '../src/lib/source2BinaryKv3.js';
 import { walkBinaryKv3Strings } from '../src/lib/source2Kv3Walker.js';
 import { readVpk } from '../src/lib/vpkReader.js';
@@ -121,7 +123,7 @@ test('a direct visit to Removal without a verified template shows the Template r
   await expect(gate).toContainText('Template required');
   await expect(gate).toContainText(REQUIRED_GAMEBANANA_TEMPLATE.fileName);
   await expect(page.getByTestId('template-gate-link')).toHaveAttribute('href', REQUIRED_GAMEBANANA_TEMPLATE.downloadPageUrl);
-  // Removal builds no abilities file, so the Shop's preset rows would do nothing here.
+  // Removal's automatic build is always Passive Only, so the Shop's preset rows would do nothing here.
   await expect(page.getByTestId('template-gate-preset')).toHaveCount(0);
   await expect(gate).not.toContainText('Preset selected');
 
@@ -130,6 +132,68 @@ test('a direct visit to Removal without a verified template shows the Template r
   await page.getByTestId('template-gate-file').setInputFiles({ name: 'wrong.7z', mimeType: 'application/x-7z-compressed', buffer: Buffer.from(wrong) });
   await expect(page.getByTestId('template-gate-status')).toContainText(`SHA-256 of wrong.7z does not match ${REQUIRED_GAMEBANANA_TEMPLATE.fileName}.`);
   await expect(gate).toBeVisible();
+});
+
+async function downloadVpk(page, archiveName, member) {
+  const downloadPromise = page.waitForEvent('download');
+  await page.getByTestId('removal-build').click();
+  const download = await downloadPromise;
+  expect(download.suggestedFilename()).toBe(archiveName);
+  const vpk = await extractArchiveMember(await readFile(await download.path()), 'auto.7z', member);
+  return new Map(readVpk(vpk).map((file) => [file.path, file.bytes]));
+}
+
+function selectedPassiveIds(abilitiesBytes) {
+  const uncompressed = uncompressSource2Resource(abilitiesBytes, { decompressZstd: zstdDecompressSync });
+  return [...readPassiveFlagSelectedItemIds(uncompressed, DEADLOCK_ITEMS.map((item) => item.id))].sort();
+}
+
+function trooperEffectsEmpty(npcUnitsBytes) {
+  const npcUnits = uncompressSource2Resource(npcUnitsBytes, { decompressZstd: zstdDecompressSync });
+  const left = [];
+  walkBinaryKv3Strings(npcUnits, (node) => {
+    const key = node.path.at(-1);
+    if (node.path[0].startsWith('trooper_') && ['m_szBulletTravelTracerParticle', 'm_szMuzzleFlashEffectName', 'm_MeleeSwingParticle'].includes(key) && node.value !== '') left.push(node.path.join('/'));
+  });
+  return left.length === 0;
+}
+
+test('with no Shop build, Removal builds from the Shop picks', async ({ page }) => {
+  const picks = ['upgrade_headshot_booster', 'upgrade_spirit_bubble'];
+  await page.addInitScript((ids) => localStorage.setItem('custom-passive:selected-items:v2', JSON.stringify(ids)), picks);
+  await openRemoval(page);
+  const source = page.getByTestId('removal-source');
+  await expect(source).toHaveAttribute('data-origin', 'auto');
+  await expect(source).toContainText('Built from your Shop picks');
+  await expect(source).toContainText('Passive Only · 2 items');
+  await expect(page.getByTestId('removal-auto-warning')).toHaveCount(0);
+
+  await page.getByTestId('removal-edit-trooper-effects').click();
+  const passiveOnly = getPresetTemplate(PRESET_TEMPLATE_IDS.PASSIVE_ONLY);
+  const files = await downloadVpk(page, passiveOnly.archiveOutputFileName, passiveOnly.outputFileName);
+  expect([...files.keys()].sort()).toEqual([OUTPUT_VDATA_PATH, TROOPER_REMOVAL.vpkPath].sort());
+  expect(selectedPassiveIds(files.get(OUTPUT_VDATA_PATH))).toEqual([...picks].sort());
+  expect(trooperEffectsEmpty(files.get(TROOPER_REMOVAL.vpkPath))).toBe(true);
+});
+
+test('with no Shop picks, Removal warns and can leave the passive filter out', async ({ page }) => {
+  await openRemoval(page);
+  const passiveOnly = getPresetTemplate(PRESET_TEMPLATE_IDS.PASSIVE_ONLY);
+  const warning = page.getByTestId('removal-auto-warning');
+  await expect(warning).toContainText(`You haven't picked items in the Shop. This build includes the Passive Only filter (${passiveOnly.presetItemIds.length} items).`);
+  await expect(page.getByTestId('removal-auto-filter')).toHaveAttribute('aria-checked', 'true');
+  await page.getByTestId('removal-edit-trooper-effects').click();
+
+  const withFilter = await downloadVpk(page, passiveOnly.archiveOutputFileName, passiveOnly.outputFileName);
+  expect(selectedPassiveIds(withFilter.get(OUTPUT_VDATA_PATH))).toEqual([...passiveOnly.presetItemIds].sort());
+
+  await page.getByTestId('removal-auto-removals-only').click();
+  await expect(page.getByTestId('removal-auto-removals-only')).toHaveAttribute('aria-checked', 'true');
+  await expect(warning).toContainText('This download has no passive filter.');
+  await expect(page.getByTestId('removal-source')).toContainText('removal_trooper_effects_12_11.7z');
+  const removalsOnly = await downloadVpk(page, 'removal_trooper_effects_12_11.7z', 'pak06_dir.vpk');
+  expect([...removalsOnly.keys()]).toEqual([TROOPER_REMOVAL.vpkPath]);
+  expect(trooperEffectsEmpty(removalsOnly.get(TROOPER_REMOVAL.vpkPath))).toBe(true);
 });
 
 test('a template verified on the Shop also opens Removal', async ({ page }) => {

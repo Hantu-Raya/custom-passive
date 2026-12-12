@@ -7,6 +7,7 @@ import { downloadBytes } from '../lib/download.js';
 import { saveLastBuild } from '../lib/buildHandoff.js';
 import { REMOVAL_EDITS, REMOVAL_ID_ALIASES } from '../lib/removalEdits.js';
 import { pickRemovalsForYes } from '../lib/removalSelection.js';
+import { SHOP_SELECTION_KEY } from '../lib/shopBuild.js';
 import PageSwitch from './PageSwitch.jsx';
 import CatalogSupportFooter from './SupportFooter.jsx';
 import TemplateGate, { WEB_CHECK_STATES, WebRefreshButton, isWebCheckBusy } from './TemplateGate.jsx';
@@ -24,7 +25,8 @@ import { CATEGORY_TIER_COLUMNS, TIER_BOARD_COLUMNS, groupTierBoard } from '../li
 import { createLatestPopularRequest, createPopularItemsClient, getPopularItems, popularityLabel } from '../lib/popularItems.js';
 import { WEB_VERSION, fetchDeployedWebVersion, formatBatch, formatBuildDate, formatTimeLeft, isNewerWebVersion } from '../lib/webVersion.js';
 
-const STORAGE_KEY = 'custom-passive:selected-items:v2';
+// Shared with Removal's automatic build (src/lib/shopBuild.js).
+const STORAGE_KEY = SHOP_SELECTION_KEY;
 const SHOP_IMAGE_BASE = `${import.meta.env.BASE_URL}assets/deadlock/panorama/images/shop/`;
 const SHOP_ASSET_BASE = `${SHOP_IMAGE_BASE}catalog/`;
 const TAB_ICONS = Object.freeze({

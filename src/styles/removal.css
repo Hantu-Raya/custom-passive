@@ -101,6 +101,21 @@ button, input { font: inherit; color: inherit; }
 }
 .rmSwap:hover, .rmSwap:focus-within { border-color: var(--w60); color: var(--offWhite); }
 
+/* No Shop picks yet: say so, and offer the build without the passive filter. */
+.rmWarn { margin-top: 10px; }
+/* Stock colorGold, the game's highlight. */
+.rmWarn p { margin: 0 0 8px; font-size: 14px; line-height: 1.35; color: #FFED79; }
+/* One outline per choice (the editor's .OHSeg): the picked cell fills cream. Two equal
+   halves across the card; a label wraps rather than spilling past the edge. */
+.rmSeg { display: grid; grid-template-columns: 1fr 1fr; min-height: 32px; border: 2px solid var(--w13); border-radius: 17px; }
+.rmSegCell {
+  margin: -2px; padding: 4px 8px; border: 0; border-radius: 17px; background: none; cursor: pointer;
+  font: 11px/1.2 var(--reaver); letter-spacing: 1px; text-transform: uppercase; text-align: center; color: var(--w67);
+  transition: color 0.2s, background-color 0.2s;
+}
+.rmSegCell:hover { color: var(--offWhite); }
+.rmSegCell.is-on { background: var(--offWhite); color: var(--offBlack); }
+
 .rmAction { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; }
 .rmPicked { font-size: 14px; color: var(--w80); }
 .rmPicked b { font: 600 16px var(--oracle); color: var(--offWhite); }

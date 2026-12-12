@@ -15,6 +15,23 @@ import { isRequiredTemplateSha256, loadStoredTemplateVerification, storeTemplate
 import { WEB_VERSION, fetchDeployedWebVersion, formatBatch, isNewerWebVersion } from '../lib/webVersion.js';
 
 const KNOWN_IDS = new Set(REMOVAL_EDITS.map((edit) => edit.id));
+// "Removals only" (no passive filter): its own VPK number so it never replaces a filter's pak03-pak05.
+const REMOVALS_ONLY = Object.freeze({ archiveName: `removal_trooper_effects_${WEB_VERSION.batch}.7z`, memberName: 'pak06_dir.vpk' });
+
+// No Shop build yet, template verified: Removal builds abilities.vdata_c itself from the Shop's saved picks
+// (Passive Only, as the Shop opens). Without saved picks it warns and offers "Removals only".
+async function createAutoSource() {
+  const { AUTO_BUILD_PRESET, loadShopPicks } = await import('../lib/shopBuild.js');
+  const picks = loadShopPicks();
+  return {
+    origin: 'auto',
+    picks,
+    presetLabel: AUTO_BUILD_PRESET.label,
+    archiveName: AUTO_BUILD_PRESET.archiveOutputFileName,
+    fileName: AUTO_BUILD_PRESET.archiveOutputFileName,
+    memberName: AUTO_BUILD_PRESET.outputFileName
+  };
+}
 
 function vpkPaths(vpkBytes) {
   return readVpk(vpkBytes).map((entry) => entry.path);
@@ -141,7 +158,30 @@ function buildBlocker(source, selected, busy) {
   return null;
 }
 
-function BuildSource({ source, lookedUp, onFile, onDrop }) {
+function AutoSourceBody({ source, autoMode, onAutoMode }) {
+  const removalsOnly = autoMode === 'removalsOnly';
+  const count = source.picks.ids.length;
+  return (
+    <>
+      <span class="rmSourceLabel">{source.picks.saved ? 'Built from your Shop picks' : 'No Shop build yet'}</span>
+      <span class="rmSourceName rmMono">{removalsOnly ? REMOVALS_ONLY.archiveName : source.fileName}</span>
+      <span class="rmSourceMeta">
+        {removalsOnly ? 'Removals only, no passive filter' : `${source.presetLabel} · ${count} item${count === 1 ? '' : 's'} · builds when you download`}
+      </span>
+      {!source.picks.saved && (
+        <div class="rmWarn" data-testid="removal-auto-warning">
+          <p>You haven't picked items in the Shop. {removalsOnly ? 'This download has no passive filter.' : `This build includes the ${source.presetLabel} filter (${count} items).`}</p>
+          <div class="rmSeg" role="radiogroup" aria-label="Passive filter">
+            <button type="button" role="radio" aria-checked={!removalsOnly} class={`rmSegCell${removalsOnly ? '' : ' is-on'}`} data-testid="removal-auto-filter" onClick={() => onAutoMode('filter')}>With passive filter</button>
+            <button type="button" role="radio" aria-checked={removalsOnly} class={`rmSegCell${removalsOnly ? ' is-on' : ''}`} data-testid="removal-auto-removals-only" onClick={() => onAutoMode('removalsOnly')}>Removals only</button>
+          </div>
+        </div>
+      )}
+    </>
+  );
+}
+
+function BuildSource({ source, lookedUp, onFile, onDrop, autoMode, onAutoMode }) {
   const [dragging, setDragging] = useState(false);
   const inputRef = useRef(null);
   const dropProps = {
@@ -156,13 +196,17 @@ function BuildSource({ source, lookedUp, onFile, onDrop }) {
   if (source) {
     return (
       <div class={`rmSource${dragging ? ' is-dragging' : ''}`} data-testid="removal-source" data-origin={source.origin} {...dropProps}>
-        <span class="rmSourceLabel">{source.origin === 'shop' ? 'Your last Shop build' : 'Your file'}</span>
-        <span class="rmSourceName rmMono">{source.fileName}</span>
-        <span class="rmSourceMeta">
-          {source.origin === 'shop'
-            ? `${source.presetLabel} · ${source.selectedCount} items · ${describeAge(source.builtAt)}`
-            : source.archiveName ? source.memberName : 'VPK'}
-        </span>
+        {source.origin === 'auto' ? <AutoSourceBody source={source} autoMode={autoMode} onAutoMode={onAutoMode} /> : (
+          <>
+            <span class="rmSourceLabel">{source.origin === 'shop' ? 'Your last Shop build' : 'Your file'}</span>
+            <span class="rmSourceName rmMono">{source.fileName}</span>
+            <span class="rmSourceMeta">
+              {source.origin === 'shop'
+                ? `${source.presetLabel} · ${source.selectedCount} items · ${describeAge(source.builtAt)}`
+                : source.archiveName ? source.memberName : 'VPK'}
+            </span>
+          </>
+        )}
         <label class="rmSwap">
           {fileInput}
           <span data-testid="removal-use-another">Use another build</span>
@@ -186,7 +230,20 @@ export default function RemovalPage() {
   const [selected, setSelected] = useState(() => new Set());
   const [status, setStatus] = useState({ tone: 'quiet', text: 'Your files stay in this browser.' });
   const [busy, setBusy] = useState(false);
+  const [autoMode, setAutoMode] = useState('filter');
   const gate = useTemplateGate();
+
+  // Once the handoff lookup found no Shop build and the template is verified, start from the automatic build.
+  useEffect(() => {
+    if (!lookedUp || gate.open || source) return undefined;
+    let cancelled = false;
+    createAutoSource().then((auto) => {
+      if (!cancelled) setSource((current) => current || auto);
+    }).catch((error) => {
+      if (!cancelled) setStatus({ tone: 'error', text: error?.message || String(error) });
+    });
+    return () => { cancelled = true; };
+  }, [lookedUp, gate.open, source]);
 
   useEffect(() => {
     setSelected(new Set(loadRemovalSelection(KNOWN_IDS, REMOVAL_ID_ALIASES)));
@@ -235,6 +292,10 @@ export default function RemovalPage() {
       ]);
       const built = await buildRemovalFiles([...selected]);
       const files = await Promise.all(built.map(async (file) => ({ path: file.path, bytes: await compressSource2Resource(file.bytes) })));
+      if (source.origin === 'auto') {
+        await buildAutomatic({ files, writeVpk, writeSevenZipArchive });
+        return;
+      }
       const merged = mergeIntoCustomPassiveVpk({ vpkBytes: source.vpkBytes, files });
       const pak = writeVpk(merged.files);
       // Keep the Shop's file name so the result drops in where the original went.
@@ -254,6 +315,25 @@ export default function RemovalPage() {
     }
   }
 
+  // The automatic build: the Shop's abilities.vdata_c for the saved picks plus the removals, or the removals only.
+  async function buildAutomatic({ files, writeVpk, writeSevenZipArchive }) {
+    const removalsOnly = autoMode === 'removalsOnly' && !source.picks.saved;
+    let vpkFiles = files;
+    if (!removalsOnly) {
+      setStatus({ tone: 'quiet', text: `Building ${source.presetLabel} with ${source.picks.ids.length} items...` });
+      const { buildShopAbilitiesFiles } = await import('../lib/shopBuild.js');
+      vpkFiles = [...await buildShopAbilitiesFiles(source.picks.ids), ...files];
+    }
+    const archiveName = removalsOnly ? REMOVALS_ONLY.archiveName : source.archiveName;
+    const memberName = removalsOnly ? REMOVALS_ONLY.memberName : source.memberName;
+    const archive = await writeSevenZipArchive({ archiveFileName: archiveName, memberFileName: memberName, memberBytes: writeVpk(vpkFiles) });
+    downloadBytes(archiveName, archive);
+    const contents = removalsOnly
+      ? `${files.map((file) => file.path).join(', ')} only, no passive filter`
+      : `the ${source.presetLabel} filter (${source.picks.ids.length} items) and ${files.map((file) => file.path).join(', ')}`;
+    setStatus({ tone: 'done', text: `Built ${archiveName}: ${memberName} with ${contents} (${archive.byteLength.toLocaleString()} bytes). Extract ${memberName} into addons.` });
+  }
+
   const blocker = buildBlocker(source, selected, busy);
   const pickedEdits = REMOVAL_EDITS.filter((edit) => selected.has(edit.id));
 
@@ -267,7 +347,7 @@ export default function RemovalPage() {
 
         <section class="rmBlock" aria-labelledby="rm-build-title">
           <h2 class="rmBlockTitle" id="rm-build-title">Your build</h2>
-          <BuildSource source={source} lookedUp={lookedUp} onFile={takeFile} onDrop={takeFile} />
+          <BuildSource source={source} lookedUp={lookedUp} onFile={takeFile} onDrop={takeFile} autoMode={autoMode} onAutoMode={setAutoMode} />
         </section>
 
         <div class="rmAction">

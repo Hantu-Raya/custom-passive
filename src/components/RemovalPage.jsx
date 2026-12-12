@@ -4,7 +4,7 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { describeAge, loadLastBuild } from '../lib/buildHandoff.js';
 import { downloadBytes } from '../lib/download.js';
-import { buildRemovalFiles, mergeIntoCustomPassiveVpk, REMOVAL_EDITS, REMOVAL_GROUPS, removalsInGroup } from '../lib/removalEdits.js';
+import { buildRemovalFiles, mergeIntoCustomPassiveVpk, REMOVAL_EDITS, REMOVAL_ID_ALIASES } from '../lib/removalEdits.js';
 import { loadRemovalSelection, saveRemovalSelection } from '../lib/removalSelection.js';
 import { readVpk } from '../lib/vpkReader.js';
 import PageSwitch from './PageSwitch.jsx';
@@ -103,7 +103,7 @@ export default function RemovalPage() {
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
-    setSelected(new Set(loadRemovalSelection(KNOWN_IDS)));
+    setSelected(new Set(loadRemovalSelection(KNOWN_IDS, REMOVAL_ID_ALIASES)));
     let cancelled = false;
     loadLastBuild().then((record) => {
       if (cancelled) return;
@@ -201,53 +201,40 @@ export default function RemovalPage() {
           <span class="rmScope">{selected.size} of {REMOVAL_EDITS.length} picked</span>
         </div>
         <div class="rmGrid">
-          {REMOVAL_GROUPS.map((group) => {
-            const edits = removalsInGroup(group.id);
-            const onCount = edits.filter((edit) => selected.has(edit.id)).length;
+          {REMOVAL_EDITS.map((edit) => {
+            const isOn = selected.has(edit.id);
             return (
-              <section key={group.id} class={`rmEdit${onCount ? ' is-on' : ''}`} data-testid={`removal-group-${group.id}`} aria-labelledby={`rm-group-${group.id}`}>
+              <button
+                type="button"
+                key={edit.id}
+                class={`rmEdit${isOn ? ' is-on' : ''}`}
+                data-testid={`removal-edit-${edit.id}`}
+                aria-pressed={isOn}
+                onClick={() => toggle(edit.id)}
+              >
                 <span class="rmEditArt" aria-hidden="true">
-                  <img src={`${import.meta.env.BASE_URL}${group.icon}`} alt="" width="128" height="128" />
+                  <img src={`${import.meta.env.BASE_URL}${edit.icon}`} alt="" width="128" height="128" />
                 </span>
-                <div class="rmEditText">
-                  <div class="rmEditHead">
-                    <h3 class="rmEditTitle" id={`rm-group-${group.id}`}>{group.title}</h3>
-                    <span class="rmEditMark">{onCount ? `${onCount} of ${edits.length} on` : 'Off'}</span>
-                  </div>
-                  <p class="rmEditSummary">{group.summary}</p>
-                  <div class="rmToggles" role="group" aria-label={`${group.title}: what to remove`}>
-                    {edits.map((edit) => {
-                      const isOn = selected.has(edit.id);
-                      return (
-                        <button
-                          type="button"
-                          key={edit.id}
-                          class={`rmToggle${isOn ? ' is-on' : ''}`}
-                          data-testid={`removal-edit-${edit.id}`}
-                          aria-pressed={isOn}
-                          title={edit.change}
-                          onClick={() => toggle(edit.id)}
-                        >
-                          {edit.label}
-                        </button>
-                      );
-                    })}
-                  </div>
-                </div>
-              </section>
+                <span class="rmEditText">
+                  <span class="rmEditHead">
+                    <span class="rmEditTitle">{edit.title}</span>
+                    <span class="rmEditMark">{isOn ? 'Picked' : 'Pick'}</span>
+                  </span>
+                  <span class="rmEditSummary">{edit.summary}</span>
+                  <span class="rmEditScope">{edit.scope}</span>
+                </span>
+              </button>
             );
           })}
         </div>
         <details class="rmDetails">
           <summary>What changes</summary>
           <ul data-testid="removal-slots">
-            {pickedEdits.map((edit) => (
-              <li key={edit.id}><b>{edit.label}.</b> {edit.change}</li>
-            ))}
+            {pickedEdits.flatMap((edit) => edit.changes.map((change) => (
+              <li key={`${edit.id}:${change.label}`}><b>{change.label}.</b> {change.text}</li>
+            )))}
           </ul>
-          {REMOVAL_GROUPS.filter((group) => pickedEdits.some((edit) => edit.group === group.id)).map((group) => (
-            <p class="rmDetailsNote" key={group.id}>{group.note}</p>
-          ))}
+          {pickedEdits.map((edit) => <p class="rmDetailsNote" key={edit.id}>{edit.note}</p>)}
         </details>
         <CatalogSupportFooter />
       </main>

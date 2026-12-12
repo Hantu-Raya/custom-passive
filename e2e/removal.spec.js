@@ -32,7 +32,7 @@ async function userBuildArchive() {
 test('removal adds a tracer-free npc_units.vdata_c to an existing Custom Passive build', async ({ page }) => {
   const { archive, abilitiesBytes } = await userBuildArchive();
   await openRemoval(page);
-  const card = page.getByTestId('removal-edit-trooper-tracers');
+  const card = page.getByTestId('removal-edit-trooper-effects');
   await expect(card).toHaveAttribute('aria-pressed', 'false');
   await expect(page.getByTestId('removal-slots').locator('li')).toHaveCount(0);
   await expect(page.getByTestId('removal-build')).toBeDisabled();
@@ -44,7 +44,7 @@ test('removal adds a tracer-free npc_units.vdata_c to an existing Custom Passive
 
   await card.click();
   await expect(card).toHaveAttribute('aria-pressed', 'true');
-  await expect(page.getByTestId('removal-slots').locator('li')).toHaveCount(1);
+  await expect(page.getByTestId('removal-slots').locator('li')).toHaveCount(3);
   await expect(page.getByTestId('removal-slots')).toContainText('Trooper shots leave no bullet trail');
   await expect(page.getByTestId('removal-slots')).not.toContainText('vdata');
 
@@ -76,10 +76,10 @@ test('removal returns an uploaded .vpk as a .vpk with the same name', async ({ p
     selectedItemIds: ['upgrade_headshot_booster']
   });
   await openRemoval(page);
-  await page.getByTestId('removal-edit-trooper-tracers').click();
+  await page.getByTestId('removal-edit-trooper-effects').click();
   // The pick is remembered across visits.
   await openRemoval(page);
-  await expect(page.getByTestId('removal-edit-trooper-tracers')).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByTestId('removal-edit-trooper-effects')).toHaveAttribute('aria-pressed', 'true');
   await page.getByTestId('removal-file').setInputFiles({ name: MEMBER, mimeType: 'application/octet-stream', buffer: Buffer.from(writeVpk(built.files)) });
   await expect(page.getByTestId('removal-status')).toHaveText(`Loaded ${MEMBER} (1 file).`);
 
@@ -180,11 +180,9 @@ test('Yes carries the Shop build to Removal with every trooper effect picked on 
   await expect(source).toHaveAttribute('data-origin', 'shop');
   await expect(source).toContainText('Your last Shop build');
   await expect(source).toContainText(shopName);
-  // First visit: nothing saved yet, so Yes turns on every trooper effect.
-  for (const id of ['trooper-tracers', 'trooper-muzzle-flash', 'trooper-melee-swing']) {
-    await expect(page.getByTestId(`removal-edit-${id}`)).toHaveAttribute('aria-pressed', 'true');
-  }
-  await expect(page.getByTestId('removal-group-troopers')).toContainText('3 of 3 on');
+  // First visit: nothing saved yet, so Yes picks the trooper removal.
+  await expect(page.getByTestId('removal-edit-trooper-effects')).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByTestId('removal-edit-trooper-effects')).toContainText('Picked');
 
   const downloadPromise = page.waitForEvent('download');
   await page.getByTestId('removal-build').click();

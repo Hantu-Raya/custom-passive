@@ -5,7 +5,7 @@ import { SHOP_FILTER_TREE, SHOP_FILTER_UI } from '../data/shopFilters.generated.
 import { filterItems, filterSlug, flattenFilters } from '../lib/shopFilterSelection.js';
 import { downloadBytes } from '../lib/download.js';
 import { saveLastBuild } from '../lib/buildHandoff.js';
-import { REMOVAL_EDITS, REMOVAL_GROUPS } from '../lib/removalEdits.js';
+import { REMOVAL_EDITS, REMOVAL_ID_ALIASES } from '../lib/removalEdits.js';
 import { pickRemovalsForYes } from '../lib/removalSelection.js';
 import PageSwitch from './PageSwitch.jsx';
 import CatalogSupportFooter from './SupportFooter.jsx';
@@ -798,9 +798,9 @@ function VerificationPanel({ templateExpiresAt, now, webCheck, onRefresh }) {
 function BuildRemovalPrompt({ onYes, onNo, onCancel }) {
   const noRef = useRef(null);
   useEffect(() => { noRef.current?.focus(); }, []);
-  const title = REMOVAL_GROUPS.length === 1 ? REMOVAL_GROUPS[0].question : 'Add removals to this build?';
+  const title = REMOVAL_EDITS.length === 1 ? REMOVAL_EDITS[0].question : 'Add removals to this build?';
   // "Bullet trail, muzzle flash and melee swing."
-  const labels = REMOVAL_EDITS.map((edit) => edit.label.toLowerCase());
+  const labels = REMOVAL_EDITS.flatMap((edit) => edit.changes.map((change) => change.label.toLowerCase()));
   const offered = labels.length > 1 ? `${labels.slice(0, -1).join(', ')} and ${labels.at(-1)}` : labels[0];
   return (
     <div
@@ -811,7 +811,7 @@ function BuildRemovalPrompt({ onYes, onNo, onCancel }) {
       onKeyDown={(event) => { if (event.key === 'Escape') onCancel(); }}
     >
       <div class="build-removal-prompt-icons" aria-hidden="true">
-        {REMOVAL_GROUPS.map((group) => <img key={group.id} src={`${import.meta.env.BASE_URL}${group.icon}`} alt="" width="44" height="44" />)}
+        {[...new Set(REMOVAL_EDITS.map((edit) => edit.icon))].map((icon) => <img key={icon} src={`${import.meta.env.BASE_URL}${icon}`} alt="" width="44" height="44" />)}
       </div>
       <div class="build-removal-prompt-body">
         <p class="build-removal-prompt-title" id="build-removal-prompt-title">{title}</p>
@@ -1641,7 +1641,7 @@ export default function CustomPassiveShop() {
       if (carryToRemoval) {
         // Removal makes the final .7z, so this path skips the archive and the download.
         if (await saveLastBuild(handoff)) {
-          pickRemovalsForYes(REMOVAL_EDITS.map((edit) => edit.id), new Set(REMOVAL_EDITS.map((edit) => edit.id)));
+          pickRemovalsForYes(REMOVAL_EDITS.map((edit) => edit.id), new Set(REMOVAL_EDITS.map((edit) => edit.id)), REMOVAL_ID_ALIASES);
           setStatus(`Built ${selectedPresetTemplate.outputFileName}; opening Removal...`);
           window.location.assign(`${import.meta.env.BASE_URL}removal/`);
           return;

@@ -8,8 +8,8 @@ import { buildCustomPassivePackage, OUTPUT_VDATA_PATH } from '../src/lib/package
 import { uncompressSource2Resource } from '../src/lib/source2BinaryKv3.js';
 import { KV3_EMPTY_STRING_ID, walkBinaryKv3Strings } from '../src/lib/source2Kv3Walker.js';
 import { compressSource2Resource } from '../src/lib/source2ResourceCompression.js';
-import { buildRemovalFiles, buildTracerRemovalVdata, mergeIntoCustomPassiveVpk, REMOVAL_EDITS, REMOVAL_GROUPS, removalsInGroup } from '../src/lib/removalEdits.js';
-import { pickRemovalsForYes, REMOVAL_SELECTION_KEY } from '../src/lib/removalSelection.js';
+import { buildRemovalFiles, buildTracerRemovalVdata, mergeIntoCustomPassiveVpk, REMOVAL_EDITS, REMOVAL_ID_ALIASES } from '../src/lib/removalEdits.js';
+import { loadRemovalSelection, pickRemovalsForYes, REMOVAL_SELECTION_KEY } from '../src/lib/removalSelection.js';
 import { readVpk } from '../src/lib/vpkReader.js';
 import { writeVpk } from '../src/lib/vpkWriter.js';
 
@@ -61,7 +61,7 @@ test('removal template matches its metadata for every trooper effect', async () 
   assert.ok(effectNodes(bytes, 'meleeSwing').filter((node) => node.path[0] !== 'trooper_melee').every((node) => node.value === ''));
 });
 
-test('each removal blanks only its own effect', async () => {
+test('each removal blanks only its own values', async () => {
   const bytes = await template();
   const before = allStrings(bytes);
   for (const edit of REMOVAL_EDITS) {
@@ -76,7 +76,7 @@ test('each removal blanks only its own effect', async () => {
   }
 });
 
-test('all three trooper removals together blank 21 values and nothing else', async () => {
+test('the trooper removal blanks all three effects, 21 values and nothing else', async () => {
   const bytes = await template();
   const [file] = await buildRemovalFiles(ALL_IDS, async () => bytes);
   for (const effect of Object.keys(EFFECT_KEYS)) {
@@ -137,22 +137,38 @@ test('buildRemovalFiles loads each target once and rejects an empty or unknown s
   await assert.rejects(buildRemovalFiles(['nope'], async () => new Uint8Array()), /Unknown removal: nope/);
 });
 
-test('every group has a shipped base-game icon and its removals', async () => {
-  for (const group of REMOVAL_GROUPS) {
-    const icon = await readFile(new URL(`../public/${group.icon}`, import.meta.url));
-    assert.ok(icon.byteLength > 0, group.id);
-    assert.ok(removalsInGroup(group.id).length > 0, group.id);
+test('every removal names a shipped base-game icon and one plain sentence per effect', async () => {
+  for (const edit of REMOVAL_EDITS) {
+    const icon = await readFile(new URL(`../public/${edit.icon}`, import.meta.url));
+    assert.ok(icon.byteLength > 0, edit.id);
+    assert.ok(edit.changes.length > 0, edit.id);
   }
-  assert.ok(REMOVAL_EDITS.every((edit) => REMOVAL_GROUPS.some((group) => group.id === edit.group)));
+  const trooper = REMOVAL_EDITS.find((edit) => edit.id === 'trooper-effects');
+  assert.deepEqual(trooper.changes.map((change) => change.label), ['Bullet trail', 'Muzzle flash', 'Melee swing']);
+  assert.equal(trooper.slots.length, 21);
 });
 
 test('player-facing removal text uses no file, key or record names', () => {
   const devWords = /m_[A-Za-z]|vdata|vpcf|npc_units|trooper_[a-z]|\.vpk|\bprimary\b|\bboss\b|particle|slot/i;
-  const texts = [
-    ...REMOVAL_GROUPS.flatMap((group) => [group.title, group.question, group.summary, group.note]),
-    ...REMOVAL_EDITS.flatMap((edit) => [edit.label, edit.title, edit.change])
-  ];
+  const texts = REMOVAL_EDITS.flatMap((edit) => [edit.title, edit.question, edit.summary, edit.scope, edit.note, ...edit.changes.flatMap((change) => [change.label, change.text])]);
   for (const text of texts) assert.doesNotMatch(text, devWords, text);
+});
+
+test('picks saved by earlier versions of the page map to the trooper removal', () => {
+  const store = new Map();
+  const previous = globalThis.localStorage;
+  globalThis.localStorage = { getItem: (key) => (store.has(key) ? store.get(key) : null), setItem: (key, value) => store.set(key, String(value)) };
+  try {
+    const known = new Set(ALL_IDS);
+    for (const legacy of [['trooper-tracers'], ['trooper-muzzle-flash', 'trooper-melee-swing'], ['trooper-tracers', 'gone-removal']]) {
+      store.set(REMOVAL_SELECTION_KEY, JSON.stringify(legacy));
+      assert.deepEqual(loadRemovalSelection(known, REMOVAL_ID_ALIASES), ['trooper-effects'], legacy.join(','));
+      assert.deepEqual(pickRemovalsForYes(ALL_IDS, known, REMOVAL_ID_ALIASES), ['trooper-effects'], legacy.join(','));
+    }
+  } finally {
+    if (previous === undefined) delete globalThis.localStorage;
+    else globalThis.localStorage = previous;
+  }
 });
 
 test('Yes keeps the saved picks, and picks every removal only when nothing was saved', () => {
@@ -163,8 +179,8 @@ test('Yes keeps the saved picks, and picks every removal only when nothing was s
     const known = new Set(ALL_IDS);
     assert.deepEqual(pickRemovalsForYes(ALL_IDS, known), ALL_IDS);
     assert.deepEqual(JSON.parse(store.get(REMOVAL_SELECTION_KEY)), [...ALL_IDS].sort());
-    store.set(REMOVAL_SELECTION_KEY, JSON.stringify(['trooper-tracers']));
-    assert.deepEqual(pickRemovalsForYes(ALL_IDS, known), ['trooper-tracers']);
+    store.set(REMOVAL_SELECTION_KEY, JSON.stringify(['trooper-effects']));
+    assert.deepEqual(pickRemovalsForYes(ALL_IDS, known), ['trooper-effects']);
     store.set(REMOVAL_SELECTION_KEY, '[]');
     assert.deepEqual(pickRemovalsForYes(ALL_IDS, known), []);
   } finally {

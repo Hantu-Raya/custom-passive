@@ -12,56 +12,40 @@ const NPC_UNITS_TARGET = Object.freeze({
   templateSha256: TROOPER_REMOVAL.templateSha256
 });
 
-// One card per group. `note` is said once under the group's changes, in player words.
-export const REMOVAL_GROUPS = Object.freeze([
-  Object.freeze({
-    id: 'troopers',
-    title: 'Troopers',
-    question: 'Remove trooper effects?',
-    summary: 'Turn off trooper shot and swing effects.',
-    note: 'Only the look changes. Damage, range and timing stay the same, and heroes, guardians, walkers and jungle creatures are untouched.',
-    icon: 'assets/removal/images/npcs/trooper_psd.webp'
-  })
+const TROOPER_SLOTS = Object.freeze([
+  ...TROOPER_REMOVAL.effects.tracers,
+  ...TROOPER_REMOVAL.effects.muzzleFlash,
+  ...TROOPER_REMOVAL.effects.meleeSwing
 ]);
 
-// One entry per toggle. Removals that share a target file are applied to one copy of its template, in this order.
-// `label` is the toggle, `change` is the "What changes" line; both avoid file and key names.
+// One entry per card. Removals that share a target file are applied to one copy of its template, in this order.
+// Every player-facing field (title, question, summary, scope, changes, note) avoids file, key and record names.
 export const REMOVAL_EDITS = Object.freeze([
   Object.freeze({
-    id: 'trooper-tracers',
-    group: 'troopers',
-    label: 'Bullet trail',
-    title: 'Trooper bullet trails',
-    change: 'Trooper shots leave no bullet trail, for their rifle shots and their lobbed shots. Every lane trooper: regular, medic, melee and the ones arriving by zipline.',
+    id: 'trooper-effects',
+    title: 'Trooper effects',
+    question: 'Remove trooper effects?',
+    summary: 'Troopers fire and swing without the bullet trail, muzzle flash and swing effect.',
+    scope: 'Every lane trooper',
+    icon: 'assets/removal/images/npcs/trooper_psd.webp',
+    changes: Object.freeze([
+      Object.freeze({ label: 'Bullet trail', text: 'Trooper shots leave no bullet trail, for their rifle shots and their lobbed shots. Every lane trooper: regular, medic, melee and the ones arriving by zipline.' }),
+      Object.freeze({ label: 'Muzzle flash', text: 'No flash at the gun when a trooper fires, for rifle shots and lobbed shots. Every lane trooper.' }),
+      Object.freeze({ label: 'Melee swing', text: 'Melee troopers attack without the swing effect. The other troopers have no swing to remove.' })
+    ]),
+    note: 'Only the look changes. Damage, range and timing stay the same, and heroes, guardians, walkers and jungle creatures are untouched.',
     target: NPC_UNITS_TARGET,
-    slots: TROOPER_REMOVAL.effects.tracers,
-    patch: (bytes) => blankStringSlots(bytes, TROOPER_REMOVAL.effects.tracers)
-  }),
-  Object.freeze({
-    id: 'trooper-muzzle-flash',
-    group: 'troopers',
-    label: 'Muzzle flash',
-    title: 'Trooper muzzle flash',
-    change: 'No flash at the gun when a trooper fires, for rifle shots and lobbed shots. Every lane trooper.',
-    target: NPC_UNITS_TARGET,
-    slots: TROOPER_REMOVAL.effects.muzzleFlash,
-    patch: (bytes) => blankStringSlots(bytes, TROOPER_REMOVAL.effects.muzzleFlash)
-  }),
-  Object.freeze({
-    id: 'trooper-melee-swing',
-    group: 'troopers',
-    label: 'Melee swing',
-    title: 'Melee trooper swing',
-    change: 'Melee troopers attack without the swing effect. The other troopers have no swing to remove.',
-    target: NPC_UNITS_TARGET,
-    slots: TROOPER_REMOVAL.effects.meleeSwing,
-    patch: (bytes) => blankStringSlots(bytes, TROOPER_REMOVAL.effects.meleeSwing)
+    slots: TROOPER_SLOTS,
+    patch: (bytes) => blankStringSlots(bytes, TROOPER_SLOTS)
   })
 ]);
 
-export function removalsInGroup(groupId) {
-  return REMOVAL_EDITS.filter((edit) => edit.group === groupId);
-}
+// Ids saved by earlier versions of the page, mapped to the removal that now covers them.
+export const REMOVAL_ID_ALIASES = Object.freeze({
+  'trooper-tracers': 'trooper-effects',
+  'trooper-muzzle-flash': 'trooper-effects',
+  'trooper-melee-swing': 'trooper-effects'
+});
 
 const EDIT_BY_ID = new Map(REMOVAL_EDITS.map((edit) => [edit.id, edit]));
 

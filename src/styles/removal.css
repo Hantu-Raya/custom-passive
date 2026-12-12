@@ -122,36 +122,30 @@ button, input { font: inherit; color: inherit; }
 .rmScope { margin-left: auto; font: 600 14px var(--oracle); letter-spacing: 2px; text-transform: uppercase; color: var(--w67); }
 
 /* One painted tile per choice. The tile ground is the stock wash rectangle (ragged edges), no outline. */
-.rmGrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 600px), 1fr)); gap: 12px; }
+.rmGrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 360px), 1fr)); gap: 12px; }
 .rmEdit {
-  position: relative; isolation: isolate; display: flex; align-items: center; gap: 14px; min-height: 120px; padding: 12px 18px 14px 10px;
+  position: relative; isolation: isolate; display: flex; align-items: center; gap: 14px; min-height: 120px; padding: 12px 18px 12px 10px;
+  border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer;
 }
 .rmEdit::before {
   content: ''; position: absolute; inset: 0; z-index: -1; background: var(--w8); transition: background-color 0.2s;
   -webkit-mask: var(--rm-wash) center / 100% 100% no-repeat; mask: var(--rm-wash) center / 100% 100% no-repeat;
 }
-.rmEdit.is-on::before { background: #5FE69E33; }
+.rmEdit:hover::before { background: var(--w13); }
+.rmEdit.is-on::before { background: #5FE69E47; }
+.rmEdit.is-on:hover::before { background: #5FE69E5C; }
 .rmEditArt { flex: none; width: 96px; height: 96px; }
 .rmEditArt img { width: 100%; height: 100%; object-fit: contain; opacity: 0.7; transition: opacity 0.2s; filter: drop-shadow(0 6px 10px #000000B0); }
-.rmEdit.is-on .rmEditArt img { opacity: 1; }
-.rmEditText { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+.rmEdit:hover .rmEditArt img, .rmEdit.is-on .rmEditArt img { opacity: 1; }
+.rmEditText { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
 /* The mark shares the title's row: the title wraps before anything covers it. */
 .rmEditHead { display: flex; align-items: baseline; gap: 10px; }
-.rmEditTitle { margin: 0; font: 600 22px var(--oracle); text-transform: uppercase; letter-spacing: 0.5px; color: var(--w87); }
+.rmEditTitle { font: 600 22px var(--oracle); text-transform: uppercase; letter-spacing: 0.5px; color: var(--w87); }
 .rmEditMark { flex: none; margin-left: auto; font: 12px var(--reaver); letter-spacing: 1px; text-transform: uppercase; color: var(--w60); }
 .rmEdit.is-on .rmEditMark { color: var(--accent); }
 .rmEdit.is-on .rmEditTitle { color: var(--offWhite); }
-.rmEditSummary { margin: 0; font-size: 16px; color: var(--w80); }
-/* Toggles: one outline per toggle, a picked toggle fills cream (the editor's picked segment). Green stays for
-   "where am I" and the build action. */
-.rmToggles { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 6px; }
-.rmToggle {
-  height: 32px; padding: 0 14px; border: 2px solid var(--w27); border-radius: 17px; background: #0A0C08;
-  font: 12px var(--reaver); letter-spacing: 1px; text-transform: uppercase; color: var(--w80); cursor: pointer;
-  transition: border-color 0.2s, color 0.2s, background-color 0.2s;
-}
-.rmToggle:hover { border-color: var(--w60); color: var(--offWhite); }
-.rmToggle.is-on { border-color: var(--offWhite); background: var(--offWhite); color: var(--offBlack); }
+.rmEditSummary { font-size: 16px; color: var(--w80); }
+.rmEditScope { font-size: 14px; color: var(--w60); }
 
 .rmDetails { margin-top: 14px; font-size: 15px; color: var(--w80); }
 .rmDetails summary { cursor: pointer; font: 600 13px var(--oracle); letter-spacing: 2px; text-transform: uppercase; color: var(--w67); }
@@ -159,12 +153,12 @@ button, input { font: inherit; color: inherit; }
 .rmDetails ul { max-width: 72ch; margin: 10px 0 0; padding: 0; list-style: none; display: grid; gap: 8px; }
 .rmDetails li { line-height: 1.4; color: var(--w80); }
 .rmDetails li b { font-weight: 600; color: var(--offWhite); }
-.rmDetails ul:empty::before { content: 'Turn on an effect above to see what it changes.'; color: var(--w67); }
+.rmDetails ul:empty::before { content: 'Pick a removal to see what it changes.'; color: var(--w67); }
 .rmDetailsNote { max-width: 72ch; margin: 10px 0 0; font-size: 14px; line-height: 1.4; color: var(--w67); }
 
 @media (max-width: 960px) {
   .rmTitle { font-size: 36px; }
-  .rmBuild, .rmSwap, .rmToggle { min-height: 44px; }
+  .rmBuild, .rmSwap { min-height: 44px; }
 }
 @media (prefers-reduced-motion: reduce) {
   * { transition: none !important; }

@@ -5,10 +5,10 @@ import { useEffect, useRef, useState } from 'preact/hooks';
 import { describeAge, loadLastBuild } from '../lib/buildHandoff.js';
 import { downloadBytes } from '../lib/download.js';
 import { buildRemovalFiles, mergeIntoCustomPassiveVpk, REMOVAL_EDITS } from '../lib/removalEdits.js';
+import { loadRemovalSelection, saveRemovalSelection } from '../lib/removalSelection.js';
 import { readVpk } from '../lib/vpkReader.js';
 import PageSwitch from './PageSwitch.jsx';
 
-const SELECTION_KEY = 'custom-passive:removal-edits:v1';
 const KNOWN_IDS = new Set(REMOVAL_EDITS.map((edit) => edit.id));
 
 function vpkPaths(vpkBytes) {
@@ -46,23 +46,6 @@ function sourceFromHandoff(record) {
     selectedCount: record.selectedCount,
     builtAt: record.builtAt
   };
-}
-
-function loadSelection() {
-  try {
-    const saved = JSON.parse(globalThis.localStorage?.getItem(SELECTION_KEY) || '[]');
-    return Array.isArray(saved) ? saved.filter((id) => KNOWN_IDS.has(id)) : [];
-  } catch {
-    return [];
-  }
-}
-
-function saveSelection(ids) {
-  try {
-    globalThis.localStorage?.setItem(SELECTION_KEY, JSON.stringify([...ids].sort()));
-  } catch {
-    // Selection still works for this visit.
-  }
 }
 
 function buildBlocker(source, selected, busy) {
@@ -119,7 +102,7 @@ export default function RemovalPage() {
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
-    setSelected(new Set(loadSelection()));
+    setSelected(new Set(loadRemovalSelection(KNOWN_IDS)));
     let cancelled = false;
     loadLastBuild().then((record) => {
       if (cancelled) return;
@@ -135,7 +118,7 @@ export default function RemovalPage() {
       const next = new Set(current);
       if (next.has(id)) next.delete(id);
       else next.add(id);
-      saveSelection(next);
+      saveRemovalSelection(next);
       return next;
     });
   }

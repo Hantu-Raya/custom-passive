@@ -5,6 +5,8 @@ import { SHOP_FILTER_TREE, SHOP_FILTER_UI } from '../data/shopFilters.generated.
 import { filterItems, filterSlug, flattenFilters } from '../lib/shopFilterSelection.js';
 import { downloadBytes } from '../lib/download.js';
 import { saveLastBuild } from '../lib/buildHandoff.js';
+import { REMOVAL_EDITS } from '../lib/removalEdits.js';
+import { addRemovalsToSelection } from '../lib/removalSelection.js';
 import PageSwitch from './PageSwitch.jsx';
 import { buildCompressedCustomPassivePackage, loadTemplateBytes, sha256Hex } from '../lib/packageBuilder.js';
 import { assertCompletePassiveFlagOffsets, readPassiveFlagTemplate } from '../lib/source2PassiveFlags.js';
@@ -892,6 +894,36 @@ function VerificationPanel({ templateExpiresAt, now, webCheck, onRefresh }) {
   );
 }
 
+// Asked on Build & Download while removals exist. No downloads as before; Yes carries the build to Removal.
+function BuildRemovalPrompt({ onYes, onNo, onCancel }) {
+  const noRef = useRef(null);
+  useEffect(() => { noRef.current?.focus(); }, []);
+  const title = REMOVAL_EDITS.length === 1 ? `Remove ${REMOVAL_EDITS[0].title.toLowerCase()}?` : 'Add removals to this build?';
+  return (
+    <div
+      class="build-removal-prompt"
+      role="group"
+      aria-labelledby="build-removal-prompt-title"
+      data-testid="build-removal-prompt"
+      onKeyDown={(event) => { if (event.key === 'Escape') onCancel(); }}
+    >
+      <div class="build-removal-prompt-icons" aria-hidden="true">
+        {REMOVAL_EDITS.map((edit) => <img key={edit.id} src={`${import.meta.env.BASE_URL}${edit.icon}`} alt="" width="44" height="44" />)}
+      </div>
+      <div class="build-removal-prompt-body">
+        <p class="build-removal-prompt-title" id="build-removal-prompt-title">{title}</p>
+        <p class="build-removal-prompt-text">
+          {REMOVAL_EDITS.length === 1 ? `${REMOVAL_EDITS[0].summary} ` : ''}Yes takes this build to Removal; No downloads it as is.
+        </p>
+        <div class="build-removal-prompt-actions">
+          <button type="button" class="build-removal-prompt-yes" data-testid="build-prompt-yes" onClick={onYes}>Yes</button>
+          <button type="button" ref={noRef} data-testid="build-prompt-no" onClick={onNo}>No, just download</button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 function BuildDownloadPanel({
   selectedCount,
   visibleCount,
@@ -905,7 +937,8 @@ function BuildDownloadPanel({
   onBuild,
   verification,
   status,
-  removalReady
+  removalReady,
+  removalPrompt
 }) {
   const [showPresetDetails, setShowPresetDetails] = useState(false);
 
@@ -953,7 +986,17 @@ function BuildDownloadPanel({
       </div>
       <VerificationPanel {...verification} />
       <div class="build-actions">
-        <button type="button" class="primary-build" data-testid="build-download" onClick={onBuild} disabled={!templateReady}>Build &amp; Download</button>
+        <button
+          type="button"
+          class="primary-build"
+          data-testid="build-download"
+          onClick={onBuild}
+          disabled={!templateReady}
+          aria-expanded={removalPrompt ? true : undefined}
+        >
+          Build &amp; Download
+        </button>
+        {removalPrompt && <BuildRemovalPrompt {...removalPrompt} />}
         <div class="build-secondary-actions">
           <button type="button" data-testid="reset-defaults" onClick={onReset}>Reset</button>
           <button type="button" data-testid="clear-selection" onClick={onClear}>Clear</button>
@@ -1295,6 +1338,7 @@ export default function CustomPassiveShop() {
     ? `Template verification saved for 12 hours. Choose a preset, then build to load its template.`
     : `Template required. Upload ${REQUIRED_GAMEBANANA_TEMPLATE.fileName} to continue.`);
   const [removalReady, setRemovalReady] = useState(false);
+  const [removalPromptOpen, setRemovalPromptOpen] = useState(false);
   const [predictedHoverItemId, setPredictedHoverItemId] = useState(null);
   const [directHoverItemId, setDirectHoverItemId] = useState(null);
   const pointerSampleRef = useRef(null);
@@ -1663,7 +1707,7 @@ export default function CustomPassiveShop() {
     }
   }
 
-  async function buildAndDownload(selectedItemIds) {
+  async function buildAndDownload(selectedItemIds, { carryToRemoval = false } = {}) {
     if (templateState.status !== 'ready') {
       setStatus(`Upload ${REQUIRED_GAMEBANANA_TEMPLATE.fileName} before building.`);
       return;
@@ -1683,27 +1727,44 @@ export default function CustomPassiveShop() {
         offsets: buildTemplate.offsets
       });
       const pak = writeVpk(files);
+      const handoff = {
+        archiveFileName: selectedPresetTemplate.archiveOutputFileName,
+        memberFileName: selectedPresetTemplate.outputFileName,
+        vpkBytes: pak,
+        presetLabel: selectedPresetTemplate.label,
+        selectedCount: builtItemIds.length
+      };
+      let fallbackNote = '';
+      if (carryToRemoval) {
+        // Removal makes the final .7z, so this path skips the archive and the download.
+        if (await saveLastBuild(handoff)) {
+          addRemovalsToSelection(REMOVAL_EDITS.map((edit) => edit.id), new Set(REMOVAL_EDITS.map((edit) => edit.id)));
+          setStatus(`Built ${selectedPresetTemplate.outputFileName}; opening Removal...`);
+          window.location.assign(`${import.meta.env.BASE_URL}removal/`);
+          return;
+        }
+        fallbackNote = ' This browser could not keep the build for Removal, so it downloaded here; upload it on the Removal page.';
+      }
       const archive = await writeSevenZipArchive({
         archiveFileName: selectedPresetTemplate.archiveOutputFileName,
         memberFileName: selectedPresetTemplate.outputFileName,
         memberBytes: pak
       });
       downloadBytes(selectedPresetTemplate.archiveOutputFileName, archive);
-      setStatus(`Built ${selectedPresetTemplate.archiveOutputFileName} from ${selectedPresetTemplate.label}; extract ${selectedPresetTemplate.outputFileName} into addons (${builtItemIds.length} selected, ${archive.byteLength.toLocaleString()} bytes).`);
+      setStatus(`Built ${selectedPresetTemplate.archiveOutputFileName} from ${selectedPresetTemplate.label}; extract ${selectedPresetTemplate.outputFileName} into addons (${builtItemIds.length} selected, ${archive.byteLength.toLocaleString()} bytes).${fallbackNote}`);
       // Keep this exact VPK for the Removal page; a browser without IndexedDB just skips the link.
-      setRemovalReady(await saveLastBuild({
-        archiveFileName: selectedPresetTemplate.archiveOutputFileName,
-        memberFileName: selectedPresetTemplate.outputFileName,
-        vpkBytes: pak,
-        presetLabel: selectedPresetTemplate.label,
-        selectedCount: builtItemIds.length
-      }));
+      setRemovalReady(!fallbackNote && await saveLastBuild(handoff));
     } catch (error) {
       setStatus(error?.message || String(error));
     }
   }
 
   async function performBuild() {
+    // While removals exist, ask first; clicking Build & Download again closes the question.
+    if (REMOVAL_EDITS.length > 0) {
+      setRemovalPromptOpen((isOpen) => !isOpen);
+      return;
+    }
     await buildAndDownload([...selectedIds]);
   }
 
@@ -1742,6 +1803,11 @@ export default function CustomPassiveShop() {
         verification={{ templateExpiresAt, now: clockNow, webCheck, onRefresh: refreshVerification }}
         status={status}
         removalReady={removalReady}
+        removalPrompt={removalPromptOpen ? {
+          onYes: () => { setRemovalPromptOpen(false); buildAndDownload([...selectedIds], { carryToRemoval: true }); },
+          onNo: () => { setRemovalPromptOpen(false); buildAndDownload([...selectedIds]); },
+          onCancel: () => setRemovalPromptOpen(false)
+        } : null}
       />
       <section class="catalog-shell" aria-label="Item catalog">
         <ShopTabs activeTab={activeTab} onTabChange={changeTab} />

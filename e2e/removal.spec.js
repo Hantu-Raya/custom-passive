@@ -126,28 +126,60 @@ for (const viewport of [{ width: 1280, height: 720 }, { width: 1920, height: 108
   });
 }
 
-test('a Shop build carries to Removal without a re-upload', async ({ page, context }) => {
+test('Build & Download asks about removals; No downloads as before', async ({ page, context }) => {
   await startVerified(context);
   await page.goto('./');
   await expect(page.locator('astro-island[ssr]')).toHaveCount(0);
-  await expect(page.getByTestId('build-removal-link')).toHaveCount(0);
+  const prompt = page.getByTestId('build-removal-prompt');
 
-  const shopDownloadPromise = page.waitForEvent('download');
   await page.getByTestId('build-download').click();
+  await expect(prompt).toContainText('Remove trooper tracers?');
+  await expect(page.getByTestId('build-prompt-no')).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(prompt).toHaveCount(0);
+  await page.getByTestId('build-download').click();
+  await expect(prompt).toBeVisible();
+  await page.getByTestId('build-download').click();
+  await expect(prompt).toHaveCount(0);
+
+  await page.getByTestId('build-download').click();
+  const downloadPromise = page.waitForEvent('download');
+  await page.getByTestId('build-prompt-no').click();
+  const download = await downloadPromise;
+  expect(download.suggestedFilename()).toBe('filter_for_passive_items_12_11.7z');
+  await expect(prompt).toHaveCount(0);
+  await expect(page).not.toHaveURL(/\/removal\/$/);
+  await expect(page.getByTestId('build-removal-link')).toBeVisible();
+});
+
+test('Yes carries the Shop build to Removal with trooper tracers picked', async ({ page, context }) => {
+  await startVerified(context);
+  await page.goto('./');
+  await expect(page.locator('astro-island[ssr]')).toHaveCount(0);
+
+  // The plain download of the same selection is the reference for the carried build.
+  await page.getByTestId('build-download').click();
+  const shopDownloadPromise = page.waitForEvent('download');
+  await page.getByTestId('build-prompt-no').click();
   const shopDownload = await shopDownloadPromise;
   const shopName = shopDownload.suggestedFilename();
-  const shopMember = shopName.includes('passive_items') ? 'pak04_dir.vpk' : null;
-  expect(shopMember).toBe('pak04_dir.vpk');
+  const shopMember = 'pak04_dir.vpk';
   const shopAbilities = readVpk(await extractArchiveMember(await readFile(await shopDownload.path()), 'shop.7z', shopMember)).find((file) => file.path === OUTPUT_VDATA_PATH).bytes;
 
-  await page.getByTestId('build-removal-link').click();
+  let shopDownloadsAfterYes = 0;
+  page.on('download', () => { shopDownloadsAfterYes += 1; });
+  await page.getByTestId('build-download').click();
+  await page.getByTestId('build-prompt-yes').click();
   await expect(page).toHaveURL(/\/removal\/$/);
+  expect(shopDownloadsAfterYes).toBe(0);
+  page.removeAllListeners('download');
+
   const source = page.getByTestId('removal-source');
   await expect(source).toHaveAttribute('data-origin', 'shop');
   await expect(source).toContainText('Your last Shop build');
   await expect(source).toContainText(shopName);
+  await expect(page.getByTestId('removal-edit-trooper-tracers')).toHaveAttribute('aria-pressed', 'true');
 
-  await page.getByTestId('removal-edit-trooper-tracers').click();
   const downloadPromise = page.waitForEvent('download');
   await page.getByTestId('removal-build').click();
   const download = await downloadPromise;

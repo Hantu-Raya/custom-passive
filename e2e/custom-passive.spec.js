@@ -198,6 +198,7 @@ test('downloads a compressed archive with browser-selected passive flag bytes', 
 
   const downloadPromise = page.waitForEvent('download');
   await page.getByTestId('build-download').click();
+  await page.getByTestId('build-prompt-no').click();
   const download = await downloadPromise;
   expect(download.suggestedFilename()).toBe(getPresetTemplate(PRESET_TEMPLATE_IDS.PASSIVE_ONLY).archiveOutputFileName);
 
@@ -245,6 +246,7 @@ test('loads verified GameBanana presets before building', async ({ page }) => {
 
   const downloadPromise = page.waitForEvent('download');
   await page.getByTestId('build-download').click();
+  await page.getByTestId('build-prompt-no').click();
   const download = await downloadPromise;
   expect(download.suggestedFilename()).toBe(passiveAndActive.archiveOutputFileName);
   const { selectedItemIds, archiveSize } = await readDownloadedVpk(await download.path(), passiveAndActive.outputFileName);

@@ -564,6 +564,36 @@ a:focus-visible {
   text-decoration: none;
 }
 .build-removal-link:hover { color: #a6ffb5; text-decoration: underline; }
+/* Build & Download asks about removals here, under the button, so the answer is a short move down. */
+.build-actions .build-removal-prompt {
+  align-self: stretch;
+  display: flex;
+  gap: 10px;
+  margin-top: 4px;
+  padding: 10px 12px;
+  border-radius: 4px;
+  background: #10130d99;
+}
+.build-removal-prompt-icons { display: flex; flex: none; gap: 2px; }
+.build-removal-prompt-icons img { width: 44px; height: 44px; object-fit: contain; filter: drop-shadow(0 4px 6px #000000a0); }
+.build-removal-prompt-body { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.build-removal-prompt-title { color: #ffefd7; font-family: var(--font-oracle); font-size: 15px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.5px; }
+.build-removal-prompt-text { color: #ffefd7aa; font-size: 11px; line-height: 1.35; }
+.build-removal-prompt-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; margin-top: 4px; }
+.build-actions .build-removal-prompt-yes {
+  min-height: 28px;
+  padding: 2px 16px;
+  border-radius: 16px;
+  background: #5fe69e;
+  color: #10130d;
+  font-family: var(--font-oracle);
+  font-size: 13px;
+  text-transform: uppercase;
+}
+.build-actions .build-removal-prompt-yes:hover { background: #a6ffb5; color: #10130d; }
+@media (max-width: 960px) {
+  .build-actions .build-removal-prompt button { min-height: 44px; }
+}
 .page-footer {
   display: grid;
   gap: 4px;

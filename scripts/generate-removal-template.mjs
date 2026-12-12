@@ -50,7 +50,9 @@ async function extractStyleAssets() {
     const decoded = path.join(scratch, member.replace(/\.(vtex|vsvg)_c$/, isSvg ? '.svg' : '.png'));
     const output = path.join(ASSET_ROOT, 'images', image.replace(/\.(vtex|vsvg)_c$/, isSvg ? '.svg' : '.webp'));
     await mkdir(path.dirname(output), { recursive: true });
-    if (isSvg) await copyFile(decoded, output);
+    // Stock vsvgs keep their aspect ratio when scaled; the page stretches the shape to the box it backs
+    // (Panorama draws them at 100% 100% the same way), so the copy says so.
+    if (isSvg) await writeFile(output, (await readFile(decoded, 'utf8')).replace(/<svg\b(?![^>]*preserveAspectRatio)/, '<svg preserveAspectRatio="none"'));
     else execFileSync(FFMPEG, ['-y', '-loglevel', 'error', '-i', decoded, '-c:v', 'libwebp', '-quality', '82', '-compression_level', '6', output], { stdio: 'pipe' });
   }
   await mkdir(path.join(ASSET_ROOT, 'fonts'), { recursive: true });

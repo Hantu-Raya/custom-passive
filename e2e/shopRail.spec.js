@@ -186,6 +186,7 @@ test('Popular failure never guesses cards and browser build/download still prese
   await expect(page.getByTestId('selected-count')).toHaveText('3');
   const downloadPromise = page.waitForEvent('download');
   await page.getByTestId('build-download').click();
+  await page.getByTestId('build-prompt-no').click();
   const download = await downloadPromise;
   const preset = getPresetTemplate(PRESET_TEMPLATE_IDS.PASSIVE_ONLY);
   expect(download.suggestedFilename()).toBe(preset.archiveOutputFileName);

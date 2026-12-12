@@ -11,18 +11,32 @@ export function isRequiredTemplateSha256(hash) {
 
 export class TemplateMismatchError extends Error {}
 
-export function loadStoredTemplateVerificationExpiry() {
-  if (typeof window === 'undefined') return null;
-  const raw = window.localStorage.getItem(TEMPLATE_VERIFICATION_STORAGE_KEY);
-  if (!raw) return null;
+// Blocked storage (private mode, policy) throws on access: it reads as "not verified" and never breaks the page.
+function storage() {
   try {
+    return typeof window === 'undefined' ? null : window.localStorage ?? null;
+  } catch {
+    return null;
+  }
+}
+
+export function loadStoredTemplateVerificationExpiry() {
+  const store = storage();
+  if (!store) return null;
+  try {
+    const raw = store.getItem(TEMPLATE_VERIFICATION_STORAGE_KEY);
+    if (!raw) return null;
     const parsed = JSON.parse(raw);
     const expiresAt = Number(parsed?.expiresAt);
     if (parsed?.sha256 === REQUIRED_GAMEBANANA_TEMPLATE.sha256 && Number.isFinite(expiresAt) && expiresAt > Date.now()) return expiresAt;
   } catch {
-    // Bad localStorage data should behave like an expired verification.
+    // Bad or unreadable localStorage data should behave like an expired verification.
   }
-  window.localStorage.removeItem(TEMPLATE_VERIFICATION_STORAGE_KEY);
+  try {
+    store.removeItem(TEMPLATE_VERIFICATION_STORAGE_KEY);
+  } catch {
+    // Nothing more to do: the record stays invalid either way.
+  }
   return null;
 }
 
@@ -30,12 +44,17 @@ export function loadStoredTemplateVerification() {
   return loadStoredTemplateVerificationExpiry() !== null;
 }
 
+// Returns the expiry for this visit; it is persisted when storage allows (otherwise the page just asks again next visit).
 export function storeTemplateVerification() {
   if (typeof window === 'undefined') return null;
   const expiresAt = Date.now() + TEMPLATE_VERIFICATION_TTL_MS;
-  window.localStorage.setItem(TEMPLATE_VERIFICATION_STORAGE_KEY, JSON.stringify({
-    sha256: REQUIRED_GAMEBANANA_TEMPLATE.sha256,
-    expiresAt
-  }));
+  try {
+    storage()?.setItem(TEMPLATE_VERIFICATION_STORAGE_KEY, JSON.stringify({
+      sha256: REQUIRED_GAMEBANANA_TEMPLATE.sha256,
+      expiresAt
+    }));
+  } catch {
+    // Full or blocked storage: verification still holds for this visit.
+  }
   return expiresAt;
 }

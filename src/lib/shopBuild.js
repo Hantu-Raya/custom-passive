@@ -2,8 +2,10 @@
 // the Shop would build from them. Same library calls as CustomPassiveShop.jsx, so equal picks give equal bytes.
 // Removal imports this lazily: the item catalog is large.
 import { DEADLOCK_ITEMS } from '../data/deadlockItems.generated.js';
-import { buildCompressedCustomPassivePackage, loadTemplateBytes } from './packageBuilder.js';
+import { OUTPUT_VDATA_PATH, buildCustomPassivePackage, loadTemplateBytes } from './packageBuilder.js';
 import { PRESET_TEMPLATE_IDS, getPresetTemplate } from './presetTemplates.js';
+import { blankAbilitiesFields } from './removalEdits.js';
+import { compressSource2Resource } from './source2ResourceCompression.js';
 import { assertCompletePassiveFlagOffsets, readPassiveFlagTemplate } from './source2PassiveFlags.js';
 
 export const SHOP_SELECTION_KEY = 'custom-passive:selected-items:v2';
@@ -55,11 +57,18 @@ export function loadShopPicks() {
   }
 }
 
-// The compressed scripts/abilities.vdata_c file the Shop builds for these picks on the given preset.
-export async function buildShopAbilitiesFiles(selectedItemIds, preset) {
+// The compressed scripts/abilities.vdata_c file the Shop builds for these picks on the given preset. `abilityEdits`
+// (Removal's { record, fields } list) are blanked in the uncompressed vdata before the one compression, which gives
+// the same bytes as compressing first and decompressing, blanking and recompressing.
+export async function buildAbilitiesFiles({ templateBytes, offsets, selectedItemIds, abilityEdits = [] }) {
+  const built = buildCustomPassivePackage({ templateBytes, selectedItemIds, offsets });
+  if (abilityEdits.length > 0) blankAbilitiesFields(built.vdataBytes, abilityEdits);
+  return [{ path: OUTPUT_VDATA_PATH, bytes: await compressSource2Resource(built.vdataBytes) }];
+}
+
+export async function buildShopAbilitiesFiles(selectedItemIds, preset, abilityEdits = []) {
   const templateBytes = await loadTemplateBytes({ templatePath: preset.templatePath, templateSha256: preset.templateSha256, label: preset.label });
   const parsed = readPassiveFlagTemplate(templateBytes, VALID_ITEM_IDS);
   assertCompletePassiveFlagOffsets(parsed.offsets, VALID_ITEM_IDS);
-  const built = await buildCompressedCustomPassivePackage({ templateBytes, selectedItemIds, offsets: parsed.offsets });
-  return built.files;
+  return buildAbilitiesFiles({ templateBytes, offsets: parsed.offsets, selectedItemIds, abilityEdits });
 }

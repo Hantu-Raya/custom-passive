@@ -8,6 +8,22 @@ function archiveFsName(archiveName) {
 }
 
 
+// Flat-extracts every *.vpk member and returns [{ name, bytes }] sorted by name.
+export async function extractArchiveVpks(archiveBytes, archiveName) {
+  const { default: SevenZip } = await import('7z-wasm');
+  const sevenZip = await SevenZip(sevenZipOptions());
+  const safeArchiveName = archiveFsName(archiveName);
+  sevenZip.FS.mkdir('/in');
+  sevenZip.FS.mkdir('/out');
+  sevenZip.FS.writeFile(`/in/${safeArchiveName}`, toUint8Array(archiveBytes, 'Archive input'));
+  const result = sevenZip.callMain(['e', '-y', '-bso0', '-bsp0', '-bse0', '-o/out', `/in/${safeArchiveName}`, '*.vpk', '-r']);
+  if (typeof result === 'number' && result !== 0) throw new Error(`Could not read ${safeArchiveName}`);
+  return sevenZip.FS.readdir('/out')
+    .filter((name) => name.toLowerCase().endsWith('.vpk'))
+    .sort()
+    .map((name) => ({ name, bytes: sevenZip.FS.readFile(`/out/${name}`) }));
+}
+
 export async function extractArchiveMember(archiveBytes, archiveName, memberName) {
   const { default: SevenZip } = await import('7z-wasm');
   const sevenZip = await SevenZip(sevenZipOptions());

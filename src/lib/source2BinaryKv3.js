@@ -2,6 +2,7 @@ const SOURCE2_HEADER_SIZE = 16;
 const SOURCE2_BLOCK_ENTRY_SIZE = 12;
 export const BINARY_KV3_HEADER_SIZE = 120;
 const BINARY_KV3_COMPRESSION_NONE = 0;
+export const BINARY_KV3_COMPRESSION_LZ4 = 1;
 export const BINARY_KV3_COMPRESSION_ZSTD = 2;
 
 const SOURCE2_RESOURCE_VERSION = 12;
@@ -110,12 +111,22 @@ export function splitUncompressedKv3Data(data) {
   };
 }
 
-function uncompressBinaryKv3Data(data, { decompressZstd }) {
+// Stock game resources use LZ4 (method 1); our compiled templates use zstd (method 2).
+// decompressLz4(bytes, uncompressedSize) is only needed for stock resources.
+function uncompressBinaryKv3Data(data, { decompressZstd, decompressLz4 } = {}) {
   const { header, view } = validateBinaryKv3Header(data);
   const compressionMethod = view.getUint32(20, true);
   if (compressionMethod === BINARY_KV3_COMPRESSION_NONE) return data;
-  if (compressionMethod !== BINARY_KV3_COMPRESSION_ZSTD) fail(`Unsupported Binary KV3 compression method ${compressionMethod}`);
-  if (typeof decompressZstd !== 'function') fail('A zstd decompressor is required for compressed Binary KV3 DATA');
+  let decompress;
+  if (compressionMethod === BINARY_KV3_COMPRESSION_ZSTD) {
+    if (typeof decompressZstd !== 'function') fail('A zstd decompressor is required for compressed Binary KV3 DATA');
+    decompress = (bytes) => decompressZstd(bytes);
+  } else if (compressionMethod === BINARY_KV3_COMPRESSION_LZ4) {
+    if (typeof decompressLz4 !== 'function') fail('An LZ4 decompressor is required for LZ4 Binary KV3 DATA');
+    decompress = (bytes, size) => decompressLz4(bytes, size);
+  } else {
+    fail(`Unsupported Binary KV3 compression method ${compressionMethod}`);
+  }
 
   const uncompressedBuffer1Size = view.getInt32(72, true);
   const uncompressedBuffer2Size = view.getInt32(80, true);
@@ -126,8 +137,8 @@ function uncompressBinaryKv3Data(data, { decompressZstd }) {
   const compressedEnd = compressedBuffer2Start + compressedBuffer2Size;
   if (uncompressedBuffer1Size < 0 || uncompressedBuffer2Size < 0 || compressedBuffer1Size < 0 || compressedBuffer2Size < 0 || compressedEnd > data.byteLength) fail('Binary KV3 compressed buffer sizes are invalid');
 
-  const buffer1 = asBytes(decompressZstd(data.slice(compressedBuffer1Start, compressedBuffer2Start)));
-  const buffer2 = asBytes(decompressZstd(data.slice(compressedBuffer2Start, compressedEnd)));
+  const buffer1 = asBytes(decompress(data.slice(compressedBuffer1Start, compressedBuffer2Start), uncompressedBuffer1Size));
+  const buffer2 = asBytes(decompress(data.slice(compressedBuffer2Start, compressedEnd), uncompressedBuffer2Size));
   if (buffer1.byteLength !== uncompressedBuffer1Size || buffer2.byteLength !== uncompressedBuffer2Size) fail('Binary KV3 decompressed buffer sizes do not match header metadata');
 
   const headerView = new DataView(header.buffer, header.byteOffset, header.byteLength);

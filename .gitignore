@@ -12,3 +12,7 @@ custom-passive/
 
 # Source2Viewer-CLI decompile failure log (written to cwd)
 exceptions.txt
+
+# Derived from the preset templates present at build/test time (npm run derive:templates)
+public/templates/gamebanana/**/*.zst
+src/data/presetPassiveFlagOffsets.generated.js

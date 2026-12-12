@@ -1,6 +1,6 @@
 // Writes <template>.zst next to each preset's committed abilities.vdata_c.template. The browser downloads the .zst
 // (about 17% smaller than the gzip the host would send) and decompresses it with the zstd wasm it already loads for
-// Build; the SHA-256 check stays on the decompressed bytes. Needs no game files. Run by `npm run generate:presets`.
+// Build; the SHA-256 check stays on the decompressed bytes. Needs no game files. Not committed: `npm run derive:templates` (prebuild, pretest, predev) regenerates it from whatever templates exist.
 import { createHash } from 'node:crypto';
 import { readFile, writeFile } from 'node:fs/promises';
 import { constants, zstdCompressSync, zstdDecompressSync } from 'node:zlib';

@@ -1,5 +1,5 @@
 // Scans each committed preset template for its passive-flag offsets, so the browser need not (a scan is about 40 ms
-// per build). Needs no game files: `npm run generate:presets` runs it after the templates are regenerated.
+// per build). Needs no game files: Not committed: `npm run derive:templates` (prebuild, pretest, predev) regenerates it.
 import { createHash } from 'node:crypto';
 import { readFile, writeFile } from 'node:fs/promises';
 import { DEADLOCK_ITEM_IDS } from '../src/data/deadlockItemIds.generated.js';

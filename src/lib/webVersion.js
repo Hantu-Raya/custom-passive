@@ -48,6 +48,13 @@ export async function fetchDeployedWebVersion({ fetchImpl = globalThis.fetch, no
   }
 }
 
+// The gate's status for a failed version check: "Version check failed: <reason>", unless the reason already is a
+// version-check message (fetchDeployedWebVersion's own errors are), so the prefix never doubles.
+export function versionCheckFailureMessage(reason) {
+  const text = String(reason ?? '');
+  return text.startsWith('Version check') ? text : `Version check failed: ${text}`;
+}
+
 export function formatBuildDate(builtAt) {
   if (!builtAt) return 'Local build';
   const date = new Date(builtAt);

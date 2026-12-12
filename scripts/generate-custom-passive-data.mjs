@@ -9,6 +9,7 @@ import { uncompressSource2Resource } from '../src/lib/source2BinaryKv3.js';
 import { injectStockExternalRefs } from './inject-stock-external-refs.mjs';
 import { deadlockItemIdsSource, deadlockItemsSource, passiveFlagOffsetsSource } from './lib/generatedItemData.mjs';
 import { murmurHash2 } from './lib/murmurhash2.mjs';
+import { categoryTierLayout, parseShopCss, shopMargin, shopPixels, shopStyleValue } from './lib/shopCss.mjs';
 import { stripResourceEditInfo } from './lib/stripResourceEditInfo.mjs';
 import { deriveShopFilters, parseShopFilterRecord } from './lib/shopFilters.mjs';
 import { frozenSource, parseShopFilterTree } from './lib/shopFilterTree.mjs';
@@ -452,39 +453,6 @@ async function maybeExtractAssets(items, filterAssets) {
   }
 }
 
-function parseShopCss(text, rules) {
-  const css = text.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*@(?:define|import)\b[^;]*;/gm, '');
-  for (const [, selectors, body] of css.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
-    const declarations = {};
-    for (const declaration of body.split(';')) {
-      const match = declaration.match(/^\s*([\w-]+)\s*:\s*([\s\S]+?)\s*$/);
-      if (match) declarations[match[1]] = match[2];
-    }
-    for (const selector of selectors.split(',')) {
-      const key = selector.trim().replace(/\s+/g, ' ');
-      rules.set(key, { ...rules.get(key), ...declarations });
-    }
-  }
-}
-
-function shopStyleValue(rules, selector, property) {
-  const value = rules.get(selector)?.[property];
-  if (value === undefined) fail(`Missing stock shop layout field: ${selector} { ${property} }`);
-  return value;
-}
-
-function shopPixels(value, label) {
-  if (!/^-?(?:\d+(?:\.\d+)?|\.\d+)px$/.test(value)) fail(`Unparsable stock shop layout field ${label}: ${value}`);
-  return Number(value.slice(0, -2));
-}
-
-function shopMargin(value, label) {
-  const values = value.split(/\s+/).map((part) => shopPixels(part, label));
-  if (values.length < 1 || values.length > 4) fail(`Unparsable stock shop layout margin ${label}: ${value}`);
-  const [top, right = top, bottom = top, left = right] = values;
-  return { top, right, bottom, left };
-}
-
 async function extractShopLayout(localization, items) {
   const root = path.resolve('.tmp/custom-passive-shop-layout');
   await rm(root, { recursive: true, force: true });
@@ -521,22 +489,7 @@ async function extractShopLayout(localization, items) {
   for (const [category, showing] of [['weapon', 'Weapon'], ['spirit', 'Spirit'], ['vitality', 'Vitality']]) {
     categoryTiers[category] = {};
     for (let tier = 1; tier <= 4; tier += 1) {
-      const selector = `.Showing${showing}Only CitadelShopModsFiltered .tierRow.EModTier_${tier}`;
-      const costSelector = `${selector} .CostLabel`;
-      categoryTiers[category][tier] = {
-        x: pixels(selector, 'x'),
-        y: pixels(selector, 'y'),
-        width: pixels(selector, 'width'),
-        costLabel: {
-          fontSize: tier === 1 && rules.get(`${costSelector} Label`)?.['font-size'] === undefined
-            ? pixels('CitadelShopModsFiltered .tierRow .CostLabel Label', 'font-size')
-            : pixels(`${costSelector} Label`, 'font-size'),
-          marginLeft: pixels(costSelector, 'margin-left'),
-          marginTop: pixels(costSelector, 'margin-top'),
-          // Stock T1 omits margin-bottom; Panorama's panel margin defaults to zero.
-          marginBottom: tier === 1 && rules.get(costSelector)?.['margin-bottom'] === undefined ? 0 : pixels(costSelector, 'margin-bottom')
-        }
-      };
+      categoryTiers[category][tier] = categoryTierLayout(rules, showing, tier);
     }
   }
 

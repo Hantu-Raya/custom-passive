@@ -2,6 +2,7 @@
 // Styles stay in global.css (Removal loads it too). Without preset props the preset rows are left out.
 import { PRESET_TEMPLATES, REQUIRED_GAMEBANANA_TEMPLATE } from '../lib/presetTemplates.js';
 import { WEB_VERSION, formatBatch, formatBuildDate } from '../lib/webVersion.js';
+import { isWebCheckBusy } from '../lib/templateGateFlow.js';
 
 export const WEB_CHECK_STATES = Object.freeze({
   idle: { tone: 'idle', label: 'Not checked yet' },
@@ -11,10 +12,6 @@ export const WEB_CHECK_STATES = Object.freeze({
   reloading: { tone: 'update', label: 'Update found, reloading…' },
   error: { tone: 'warn', label: 'Check failed' }
 });
-
-export function isWebCheckBusy(webCheck) {
-  return webCheck.status === 'checking' || webCheck.status === 'reloading';
-}
 
 export function WebRefreshButton({ webCheck, onRefresh, class: className, testId }) {
   const isChecking = isWebCheckBusy(webCheck);

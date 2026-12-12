@@ -10,11 +10,12 @@ import { loadRemovalSelection, saveRemovalSelection } from '../lib/removalSelect
 import { readVpk } from '../lib/vpkReader.js';
 import PageSwitch from './PageSwitch.jsx';
 import CatalogSupportFooter from './SupportFooter.jsx';
-import TemplateGate, { isWebCheckBusy } from './TemplateGate.jsx';
+import TemplateGate from './TemplateGate.jsx';
 import { REQUIRED_GAMEBANANA_TEMPLATE } from '../lib/presetTemplates.js';
 import { loadShopPicks } from '../lib/shopStorage.js';
 import { isRequiredTemplateSha256, loadStoredTemplateVerification, storeTemplateVerification } from '../lib/templateVerification.js';
 import { WEB_VERSION, fetchDeployedWebVersion, formatBatch, isNewerWebVersion } from '../lib/webVersion.js';
+import { createTemplateGateFlow } from '../lib/templateGateFlow.js';
 
 const KNOWN_IDS = new Set(REMOVAL_EDITS.map((edit) => edit.id));
 // "Removals only" (no passive filter): its own VPK number so it never replaces a filter's pak03-pak05.
@@ -77,76 +78,21 @@ function sourceFromHandoff(record) {
 // The Shop's "Template required" gate, without its preset rows: a direct visit needs the same
 // verified template, and a verification from either page counts for 12 hours on both.
 function useTemplateGate() {
-  const [open, setOpen] = useState(() => !loadStoredTemplateVerification());
-  const [webCheck, setWebCheck] = useState({ status: 'idle', error: '' });
-  const [status, setStatus] = useState(`Template required. Upload ${REQUIRED_GAMEBANANA_TEMPLATE.fileName} to continue.`);
-  const actionSeq = useRef(0);
-
-  async function checkWebVersion() {
-    setWebCheck({ status: 'checking', error: '' });
-    try {
-      const deployed = await fetchDeployedWebVersion();
-      const isNewer = isNewerWebVersion(WEB_VERSION, deployed);
-      setWebCheck({ status: isNewer ? 'outdated' : 'current', error: '' });
-      return isNewer ? deployed : null;
-    } catch (error) {
-      const reason = error?.message || String(error);
-      setWebCheck({ status: 'error', error: reason });
-      throw new Error(reason.startsWith('Version check') ? reason : `Version check failed: ${reason}`);
-    }
-  }
-
-  async function onTemplateFile(file) {
-    if (!file) return;
-    const seq = ++actionSeq.current;
-    setStatus(`Checking ${file.name || 'template'} SHA-256...`);
-    try {
-      const hash = await sha256Hex(new Uint8Array(await file.arrayBuffer()));
-      if (seq !== actionSeq.current) return;
-      if (isRequiredTemplateSha256(hash)) {
-        storeTemplateVerification();
-        setOpen(false);
-        return;
-      }
-      const mismatch = `SHA-256 of ${file.name || 'this archive'} does not match ${REQUIRED_GAMEBANANA_TEMPLATE.fileName}.`;
-      // A template that fails the check is often newer than a cached page, so look for an update.
-      setStatus(`${mismatch} Checking for a newer web version...`);
-      const deployed = await checkWebVersion();
-      if (seq !== actionSeq.current) return;
-      setStatus(deployed
-        ? `${mismatch} A newer web version (batch ${formatBatch(deployed.batch)}) is live; press Update to load it, then link the template again.`
-        : `${mismatch} This page is current; download ${REQUIRED_GAMEBANANA_TEMPLATE.fileName} from GameBanana.`);
-    } catch (error) {
-      if (seq === actionSeq.current) setStatus(error?.message || String(error));
-    }
-  }
-
-  async function onRefresh() {
-    if (isWebCheckBusy(webCheck)) return;
-    const seq = ++actionSeq.current;
-    if (webCheck.status === 'outdated') {
-      setWebCheck({ status: 'reloading', error: '' });
-      window.location.reload();
-      return;
-    }
-    setStatus('Checking for a newer web version...');
-    try {
-      const deployed = await checkWebVersion();
-      if (seq !== actionSeq.current) return;
-      if (deployed) {
-        setWebCheck({ status: 'reloading', error: '' });
-        setStatus(`Newer web version found (batch ${formatBatch(deployed.batch)}, build ${deployed.commit}). Reloading.`);
-        window.location.reload();
-        return;
-      }
-      setOpen(!loadStoredTemplateVerification());
-      setStatus(`Web version is up to date (batch ${formatBatch(WEB_VERSION.batch)}). Upload ${REQUIRED_GAMEBANANA_TEMPLATE.fileName} to continue.`);
-    } catch (error) {
-      if (seq === actionSeq.current) setStatus(error?.message || String(error));
-    }
-  }
-
-  return { open, webCheck, status, onTemplateFile, onRefresh };
+  const [flow] = useState(() => createTemplateGateFlow({
+    requiredFileName: REQUIRED_GAMEBANANA_TEMPLATE.fileName,
+    currentVersion: WEB_VERSION,
+    sha256Hex,
+    isRequiredSha256: isRequiredTemplateSha256,
+    fetchDeployedWebVersion,
+    isNewerWebVersion,
+    storeVerification: storeTemplateVerification,
+    hasVerification: loadStoredTemplateVerification,
+    reload: () => window.location.reload(),
+    formatBatch,
+    onChange: (next) => setGate(next)
+  }));
+  const [gate, setGate] = useState(flow.getState);
+  return { ...gate, onTemplateFile: flow.onTemplateFile, onRefresh: flow.onRefresh };
 }
 
 function buildBlocker(source, selected, busy) {

@@ -1356,18 +1356,17 @@ export default function CustomPassiveShop() {
     }
     setStatus(`Loading ${selectedPresetTemplate.label} build template...`);
     // The build code (zstd, hashing, the KV3 walker) loads here, not at page load.
-    const [{ loadTemplateBytes }, { assertCompletePassiveFlagOffsets, readPassiveFlagTemplate }] = await Promise.all([
+    const [{ loadTemplateBytes }, { resolvePresetOffsets }] = await Promise.all([
       import('../lib/packageBuilder.js'),
-      import('../lib/source2PassiveFlags.js')
+      import('../lib/presetOffsets.js')
     ]);
     const bytes = await loadTemplateBytes({
       templatePath: selectedPresetTemplate.templatePath,
       templateSha256: selectedPresetTemplate.templateSha256,
       label: selectedPresetTemplate.label
     });
-    const parsed = readPassiveFlagTemplate(bytes, VALID_ITEM_IDS);
-    assertCompletePassiveFlagOffsets(parsed.offsets, VALID_ITEM_IDS);
-    const nextTemplateState = { status: 'ready', bytes, offsets: parsed.offsets, presetTemplateId: selectedPresetTemplate.id };
+    const offsets = await resolvePresetOffsets(selectedPresetTemplate, bytes);
+    const nextTemplateState = { status: 'ready', bytes, offsets, presetTemplateId: selectedPresetTemplate.id };
     setTemplateState(nextTemplateState);
     return nextTemplateState;
   }

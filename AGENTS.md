@@ -191,9 +191,15 @@ Prefer real generated data, real template bytes, real VPK round trips and real b
 - **Proven for all inputs generated** (bounds = the arbitraries: trees depth <= 3, <= 5 members, arrays <= 6, blobs <= 40 B, 100-1000 runs each):
   walker nodes/offsets/strings, passive-flag scan/patch round trip, LZ4 round trip and truncation, VPK round trip/ordering/duplicates/data-section,
   CRC-32, compress/uncompress size fields and zstd checksum, GameBanana classifier/URL/retry/fallback state machine, storage loaders, time labels.
+- **Template gate (APP-2), under fast-check's scheduler:** `src/lib/templateGateFlow.js` (Removal's gate) runs up to 6 uploads/Refreshes whose
+  starts, hashes and version checks complete in any order, following the UI rules (no action while the gate is closed; Refresh ignored during a
+  check). The last upload decides the status, and a superseded upload never starts a version check. The Shop's handlers stay in
+  `CustomPassiveShop.jsx` but use the same `createActionSequence` guard and `versionCheckFailureMessage` (APP-3, prefix never doubled).
+- **Shop layout extraction (DATA-2):** `scripts/lib/shopCss.mjs` resolves every category/tier from random stock-shaped CSS (tier 1 inherits the
+  generic label size and a zero margin-bottom; higher tiers missing either are refused).
 - **Proven exhaustively over shipped data (finite):** all 484 removal slots, all 127 card selections x with/without Shop file (VPK bytes equal the
   old locale-sorted writer in 7 locales), all 5 clip templates, all 3 preset templates (156 flags each), the item catalog, 12 template-fallback combinations.
-- **Not covered:** UI-1..UI-8 (visual), APP-2/APP-3 (logic still lives in `CustomPassiveShop.jsx`), DATA-1/DATA-3 randomisation, anything needing game files
-  or network. `todo` tests are known violations in files outside this change (`passiveFlagTemplate.js`, `removalEdits.js`).
+- **Not covered:** UI-1..UI-8 (visual), the Shop gate's own wiring (e2e covers it), DATA-1/DATA-3 randomisation, SYNC-9, anything needing game
+  files or network.
 - `helpers/legacyVpkWriter.js` is a frozen copy of the old writer used only to prove byte-identical output; delete it if the format changes on purpose.
 

@@ -47,6 +47,26 @@ const SHOP_BACKGROUNDS = Object.freeze({
   spirit: `${SHOP_ASSET_BASE}catalog_shop_bg_spirit_psd.webp`
 });
 const SHOP_ICON_URLS = Object.freeze([...new Set(DEADLOCK_ITEMS.map((item) => item.iconUrl).filter(Boolean))].map((path) => `${import.meta.env.BASE_URL}${path}`));
+const iconUrlsFor = (items) => Object.freeze([...new Set(items.map((item) => item.iconUrl).filter(Boolean))].map((path) => `${import.meta.env.BASE_URL}${path}`));
+// Icons are fetched when their tab is about to open (hover, focus or press on the tab), not all 156 at first paint.
+const TAB_ICON_URLS = Object.freeze({
+  weapon: iconUrlsFor(DEADLOCK_ITEMS.filter((item) => item.category === 'weapon')),
+  vitality: iconUrlsFor(DEADLOCK_ITEMS.filter((item) => item.category === 'vitality')),
+  spirit: iconUrlsFor(DEADLOCK_ITEMS.filter((item) => item.category === 'spirit')),
+  all: SHOP_ICON_URLS
+});
+const warmedIcons = new Map();
+
+function warmTabIcons(tabId) {
+  if (typeof window === 'undefined' || typeof window.Image !== 'function') return;
+  for (const src of TAB_ICON_URLS[tabId] || []) {
+    if (warmedIcons.has(src)) continue;
+    const image = new window.Image();
+    image.decoding = 'async';
+    image.src = src;
+    warmedIcons.set(src, image);
+  }
+}
 const SHOP_CARD_ASSET_BASE = `${SHOP_ASSET_BASE}cards/`;
 const SHOP_TOOLTIP_STAR = `${SHOP_ASSET_BASE}backer_star_test_png.webp`;
 const TABS = Object.freeze([
@@ -532,6 +552,8 @@ function ShopTabs({ activeTab, onTabChange }) {
           data-testid={`tab-${tab.id}`}
           aria-pressed={activeTab === tab.id}
           onClick={() => onTabChange(tab.id)}
+          onPointerEnter={() => warmTabIcons(tab.id)}
+          onFocus={() => warmTabIcons(tab.id)}
           aria-label={tab.label}
           title={tab.label}
         >
@@ -1097,15 +1119,17 @@ export default function CustomPassiveShop() {
   }, [selectedIds, selectionStorageReady]);
 
   useEffect(() => {
-    if (typeof window === 'undefined' || typeof window.Image !== 'function') return;
-    const preloadedImages = SHOP_ICON_URLS.map((src) => {
-      const image = new window.Image();
-      image.decoding = 'async';
-      image.src = src;
-      return image;
-    });
+    // The hover header art loads on the first input (a hidden element still fetches its background), so the
+    // first hover has it ready without paying for it at first paint.
+    const root = document.documentElement;
+    const events = ['pointermove', 'pointerdown', 'keydown', 'touchstart'];
+    const arm = () => {
+      root.classList.add('tooltip-art-ready');
+      for (const name of events) window.removeEventListener(name, arm);
+    };
+    for (const name of events) window.addEventListener(name, arm, { passive: true });
     return () => {
-      for (const image of preloadedImages) image.src = '';
+      for (const name of events) window.removeEventListener(name, arm);
     };
   }, []);
 
@@ -1436,6 +1460,7 @@ export default function CustomPassiveShop() {
   }
 
   function changeTab(tabId) {
+    warmTabIcons(tabId);
     if (tabId !== 'popular') popularRequest.cancel();
     if (tabId === 'popular' && activeTab !== 'popular') {
       setPopularState({ heroId: popularHeroId, status: 'loading', data: null, error: '' });

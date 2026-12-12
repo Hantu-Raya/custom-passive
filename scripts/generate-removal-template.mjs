@@ -86,7 +86,7 @@ const UNITS = Object.freeze([
       tracers(1),
       muzzleFlash(1),
       HIT_SPARK,
-      BEAM,
+      // The Guardian beam (m_BeamWeaponParticle) stays: the user wants to keep seeing who a Guardian is aiming at.
       // Base Guardians also strike up close; lane Guardians have no melee.
       { id: 'meleeSwing', match: ownKeys('m_MeleeActivateParticle', 'm_MeleeSwingParticle'), records: BASE_GUARDIANS, perRecord: 2 }
     ]

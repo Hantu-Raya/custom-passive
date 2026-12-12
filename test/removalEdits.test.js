@@ -99,8 +99,9 @@ const UNIT_CARDS = {
   'guardian-effects': {
     unit: 'guardians',
     records: (r) => ['npc_boss_tier1', 'alt_npc_boss_tier1', 'npc_barrack_boss', 'npc_barrack_boss_amber', 'npc_barrack_boss_sapphire'].includes(r),
-    keys: [...SHOTS, ownKey('m_BeamWeaponParticle', 'm_MeleeActivateParticle', 'm_MeleeSwingParticle')],
-    count: 46
+    // The beam toward a Guardian's target stays; the check below fails if it changes.
+    keys: [...SHOTS, ownKey('m_MeleeActivateParticle', 'm_MeleeSwingParticle')],
+    count: 41
   },
   'walker-effects': {
     unit: 'walkers',
@@ -189,7 +190,15 @@ test('all seven cards together patch one npc_units.vdata_c that still round-trip
   assert.equal(rest.length, 0);
   assert.equal(ALL_IDS.length, 7);
   const patched = stringNodes(file.bytes);
-  const differing = stringNodes(bytes).filter((node, index) => node.value !== patched[index].value);
+  // Lane and base Guardians keep their beam even with every card picked.
+  const stock = stringNodes(bytes);
+  const guardianBeams = stock.flatMap((node, index) => (/^(alt_)?npc_(boss_tier1|barrack_boss)/.test(node.path[0]) && node.path[1] === 'm_BeamWeaponParticle' ? [[node, patched[index]]] : []));
+  assert.equal(guardianBeams.length, 5);
+  for (const [before, after] of guardianBeams) {
+    assert.match(before.value, /beam\.vpcf$/, before.path[0]);
+    assert.equal(after.value, before.value, before.path[0]);
+  }
+  const differing = stock.filter((node, index) => node.value !== patched[index].value);
   assert.equal(differing.length, REMOVAL_EDITS.reduce((sum, edit) => sum + edit.slots.length, 0));
   const restored = uncompressSource2Resource(await compressSource2Resource(file.bytes), { decompressZstd: zstdDecompressSync });
   assert.deepEqual(stringNodes(restored).map((node) => node.value), stringNodes(file.bytes).map((node) => node.value));

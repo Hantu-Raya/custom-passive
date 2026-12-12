@@ -14,7 +14,17 @@ import { writeVpk } from '../src/lib/vpkWriter.js';
 const ABILITIES_TEMPLATE = new URL('../test/fixtures/templates/custom_passive/scripts/abilities.vdata_c.template', import.meta.url);
 const MEMBER = 'pak04_dir.vpk';
 
-async function openRemoval(page) {
+async function seedVerification(target) {
+  // Verification is cached for 12 hours after the template upload; start from that state.
+  await target.addInitScript((sha256) => {
+    if (!localStorage.getItem('custom-passive:template-verification:v1')) {
+      localStorage.setItem('custom-passive:template-verification:v1', JSON.stringify({ sha256, expiresAt: Date.now() + 3600000 }));
+    }
+  }, REQUIRED_GAMEBANANA_TEMPLATE.sha256);
+}
+
+async function openRemoval(page, { verified = true } = {}) {
+  if (verified) await seedVerification(page);
   await page.goto('removal/');
   // client:load hydrates after load; file inputs set before that are lost.
   await expect(page.locator('astro-island[ssr]')).toHaveCount(0);
@@ -101,11 +111,38 @@ function trooperTracerValues(npcUnitsBytes) {
 }
 
 async function startVerified(context) {
-  // Verification is cached for 12 hours after the template upload; start from that state.
-  await context.addInitScript((sha256) => {
-    localStorage.setItem('custom-passive:template-verification:v1', JSON.stringify({ sha256, expiresAt: Date.now() + 3600000 }));
-  }, REQUIRED_GAMEBANANA_TEMPLATE.sha256);
+  await seedVerification(context);
 }
+
+test('a direct visit to Removal without a verified template shows the Template required gate', async ({ page }) => {
+  await openRemoval(page, { verified: false });
+  const gate = page.getByTestId('template-gate');
+  await expect(gate).toBeVisible();
+  await expect(gate).toContainText('Template required');
+  await expect(gate).toContainText(REQUIRED_GAMEBANANA_TEMPLATE.fileName);
+  await expect(page.getByTestId('template-gate-link')).toHaveAttribute('href', REQUIRED_GAMEBANANA_TEMPLATE.downloadPageUrl);
+  // Removal builds no abilities file, so the Shop's preset rows would do nothing here.
+  await expect(page.getByTestId('template-gate-preset')).toHaveCount(0);
+  await expect(gate).not.toContainText('Preset selected');
+
+  // A wrong archive is rejected and the gate stays.
+  const wrong = await writeSevenZipArchive({ archiveFileName: 'wrong.7z', memberFileName: 'pak02_dir.vpk', memberBytes: writeVpk([{ path: 'scripts/heroes.vdata_c', bytes: new Uint8Array([1]) }]) });
+  await page.getByTestId('template-gate-file').setInputFiles({ name: 'wrong.7z', mimeType: 'application/x-7z-compressed', buffer: Buffer.from(wrong) });
+  await expect(page.getByTestId('template-gate-status')).toContainText(`SHA-256 of wrong.7z does not match ${REQUIRED_GAMEBANANA_TEMPLATE.fileName}.`);
+  await expect(gate).toBeVisible();
+});
+
+test('a template verified on the Shop also opens Removal', async ({ page }) => {
+  await seedVerification(page);
+  await page.goto('./');
+  await expect(page.locator('astro-island[ssr]')).toHaveCount(0);
+  await expect(page.getByTestId('template-gate')).toHaveCount(0);
+  await page.getByTestId('page-switch-removal').click();
+  await expect(page).toHaveURL(/\/removal\/$/);
+  await expect(page.locator('astro-island[ssr]')).toHaveCount(0);
+  await expect(page.getByTestId('template-gate')).toHaveCount(0);
+  await expect(page.getByTestId('removal-edit-trooper-effects')).toBeVisible();
+});
 
 for (const viewport of [{ width: 1280, height: 720 }, { width: 1920, height: 1080 }, { width: 390, height: 844 }]) {
   test(`the SHOP · REMOVAL switch sits on the same pixels on both pages at ${viewport.width}x${viewport.height}`, async ({ page, context }) => {

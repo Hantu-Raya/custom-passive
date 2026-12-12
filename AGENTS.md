@@ -31,7 +31,8 @@ src/pages/index.astro (imports supportFooter.css, global.css, pageSwitch.css in 
             -> source2ResourceCompression.js -> vpkWriter.js -> archiveWriter.js -> download.js
        -> src/lib/tierBoard.js, shopFilterSelection.js, popularItems.js, webVersion.js
        -> src/lib/buildHandoff.js, removalEdits.js, removalSelection.js (the removal question; see "Removal page")
-       -> src/components/PageSwitch.jsx, src/components/SupportFooter.jsx (shared with /removal)
+       -> src/components/PageSwitch.jsx, src/components/SupportFooter.jsx, src/components/TemplateGate.jsx (shared with /removal)
+       -> src/lib/templateVerification.js (required archive SHA-256 and the 12-hour verification record; shared with /removal)
 ```
 
 - `CustomPassiveShop.jsx` owns UI state: selected item IDs, active tab/search/filters, preset mode, template gate, status strings, predictive hover, the removal question, and build/download actions.
@@ -61,7 +62,7 @@ src/pages/index.astro (imports supportFooter.css, global.css, pageSwitch.css in 
 ## Removal page
 
 ```text
-src/pages/removal.astro (imports supportFooter.css, removal.css, pageSwitch.css)
+src/pages/removal.astro (imports supportFooter.css, global.css, removal.css, pageSwitch.css in that order)
   -> src/components/RemovalPage.jsx (client:load)
        -> src/lib/removalEdits.js (REMOVAL_EDITS registry, patching, VPK merge) <- src/data/trooperRemoval.generated.js
        -> src/lib/buildHandoff.js (last Shop build in IndexedDB), src/lib/removalSelection.js (picks in localStorage)
@@ -77,8 +78,22 @@ src/pages/removal.astro (imports supportFooter.css, removal.css, pageSwitch.css)
   `primary` is the rifle shot, `boss` the lobbed shot. Source2Viewer's decompile of the patched file differs from stock in exactly those 21 lines.
 - The download replaces the whole `npc_units.vdata_c`, so a stale template overrides new game data: run `npm run generate:removal` (part of `npm run check`) for every Deadlock update. It extracts the stock `scripts/npc_units.vdata_c` from `pak01` with vpkeditcli, decodes its LZ4 KV3 (`scripts/lib/lz4Block.mjs`), stores it uncompressed under `public/templates/removal/`, writes the slots per effect (`EFFECTS` table) to `src/data/trooperRemoval.generated.js`, and fails when a trooper record appears, disappears or changes its count of non-empty values. It also extracts the page's base-game art with Source2Viewer (`npcs/trooper_psd`, `main_menu/nav_bg_01`, `global/wash_rectangle_bg_psd`, `main_menu/text_speckle_mask_main_psd`, `textures/paper_tile_1k_02_dark_psd`; vsvgs are written with `preserveAspectRatio="none"`) and copies Reaver, Retail Demo and Jost from `<citadel>/panorama/fonts` into `public/assets/removal/`. A dev server keeps serving 404s for files the generator recreated; restart it.
 - Look: the Observer HUD editor (variant B) in the base game's painted language (`D:/deadlock-night-shift-hackathon/docs/guide/DESIGN.md` and `TASTE.md`). Base-game assets only. Retail Demo has letters, digits, space, comma and period only, so file names use Jost. The removal panel copies the `.shop-shell` / `.build-panel` geometry so the SHOP · REMOVAL switch sits on the same pixels on both pages (its 1px edge comes out of the padding); change both together, `e2e/removal.spec.js` checks the rects.
-- `supportFooter.css` must load before `global.css` and `removal.css`: each page's placement and phone overrides win by order.
+- `supportFooter.css` must load before `global.css` and `removal.css`: each page's placement and phone overrides win by order. Removal loads `global.css` only for the template gate's styles; `removal.css` loads after it and overrides the body, the focus ring (`:is(button, input, select, a, summary, label):focus-visible`, the same specificity as global's) and the strip's Shop placement.
+- Template gate: a visit without a stored verification (`custom-passive:template-verification:v1`) shows the Shop's "Template required" gate (`TemplateGate.jsx`) before anything else. Removal passes no preset props, so the gate leaves out the "Template type" and "Preset selected" rows (Removal builds no abilities file). Linking the archive on either page verifies both for 12 hours; a wrong archive keeps the gate and checks for a newer web version, like the Shop. Only the mismatch path is e2e-tested without `templete_MM_DD.7z`; the success path shares `storeTemplateVerification()` with the Shop.
 - Stable E2E selectors: `page-switch`, `page-switch-shop`, `page-switch-removal`, `build-removal-prompt`, `build-prompt-yes`, `build-prompt-no`, `build-removal-link`, `removal-file`, `removal-source` (`data-origin` `shop` or `file`), `removal-use-another`, `removal-edit-<id>` (the card, `aria-pressed`), `removal-slots`, `removal-build`, `removal-status`, `donation-link`, `supporter-leaderboard-link`.
+
+## Shipping changes (PR first)
+
+Never push changes straight to `main`: every push to `main` deploys GitHub Pages. Ship through a pull request and merge only after the user approves it.
+
+1. Work on a branch (`git switch -c <topic>`), run the checks in "Verification", commit, and `git push -u origin <topic>`.
+2. Capture before/after screenshots for every visual change with Playwright at a fixed viewport: **before** against the live site (`https://hantu-raya.github.io/custom-passive/`, add a `?cb=` cache-buster), **after** against the branch (`npm run dev`, or `npm run build && npm run preview` for what Pages will serve). Seed `custom-passive:template-verification:v1` in `localStorage` to get past the template gate when the archive is not at hand.
+3. Host the images on the orphan `pr-assets` branch, never on `main` or the topic branch: `git worktree add .tmp/pr-assets pr-assets` (first time: `git worktree add --orphan -b pr-assets .tmp/pr-assets`), copy them into `<topic>/`, commit and push. Embed them as `https://raw.githubusercontent.com/Hantu-Raya/custom-passive/pr-assets/<topic>/<file>.png` (the repo is public).
+4. Open the PR with `gh pr create --base main --head <topic> --body-file <file>`. The body follows the `pr` skill's template and nothing else (no preamble, brief prose, the user's words from this file):
+   - `## Summary`: the smallest view that makes the point (a `diff` of the component, file or call tree, a shallow file tree, pseudocode or a Mermaid diagram), each next to one line of text.
+   - `## Evidence`: **Before:** / **After:** pairs; screenshots for visual changes, then the exact tests that now pass (`npm test`, the relevant `npx playwright test` specs) with counts, and any independent oracle (for VData, the Source2Viewer decompile diff).
+   - `## Merge Danger`: **Door:** one-way or two-way (a revert plus redeploy makes most changes two-way; anything that rewrites user data, storage keys without aliases or published archives is one-way), then **Blast Radius:** in one word, with the ramifications (layout shift, mobile, other page, stored selections, game files).
+5. After the user approves: merge (`gh pr merge <n> --merge`, keep the branch's commits), then watch the Pages run (`gh run watch`) and confirm `version.json` reports the merge commit. Delete the topic branch afterwards; keep `pr-assets`.
 
 ## Runtime rules
 
@@ -143,4 +158,4 @@ Prefer real generated data, real template bytes, real VPK round trips and real b
 - **Put all four archives in `addons/`** under their GameBanana names and check their MD5s against `gamebananaSources.generated.js` (download with `https://gamebanana.com/dl/<fileId>`).
 - **Mods repo must match the upload.** `generate:presets` verifies the selections against the GameBanana archives using the mods repo's current scripts. If that fails, the local transforms have moved past the published batch: rebuild and upload first, or use `-- --template-archive <path> --skip-source-archive-verification` only when deliberately shipping ahead of the archives.
 - **Run `npm run check`** and commit the generated metadata, templates, fixture and assets together. Running the generators twice should produce no diff.
-- **Deploy.** Pages deploys automatically on every push to `main`; `gh workflow run deploy.yml -R Hantu-Raya/custom-passive` still works for a manual run. CI syncs with `-- --allow-stale-metadata`, which keeps the last verified data if GameBanana is unreachable; never use it for a manual update.
+- **Deploy.** Through a PR (see "Shipping changes"). Pages deploys automatically on every push to `main`; `gh workflow run deploy.yml -R Hantu-Raya/custom-passive` still works for a manual run. CI syncs with `-- --allow-stale-metadata`, which keeps the last verified data if GameBanana is unreachable; never use it for a manual update.

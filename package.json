@@ -16,7 +16,7 @@
     "pretest": "npm run derive:templates",
     "generate:removal": "node scripts/generate-removal-template.mjs",
     "sync:gamebanana": "node scripts/sync-gamebanana-mod.mjs",
-    "test": "node --test test/",
+    "test": "node --test \"test/**/*.test.js\"",
     "test:e2e": "playwright test",
     "check": "npm run generate:data && npm run generate:presets && npm run generate:removal && npm test && npm run build && npm run test:e2e"
   },

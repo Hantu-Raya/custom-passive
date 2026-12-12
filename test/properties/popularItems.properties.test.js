@@ -1,7 +1,7 @@
 // popularItems.js: the pure window/validation/selection functions, the cache and the "latest request wins" guard.
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { createLatestPopularRequest, createPopularItemsClient, getPopularItems, POPULAR_CACHE_TTL_MS, POPULAR_PLAYER_SHARE, popularCacheKey, popularityWindow, validatePopularRows } from '../../src/lib/popularItems.js';
+import { createLatestPopularRequest, createPopularItemsClient, getPopularItems, POPULAR_CACHE_TTL_MS, popularCacheKey, popularityWindow, validatePopularRows } from '../../src/lib/popularItems.js';
 import { check, fc } from './helpers/fc.js';
 
 const DAY = 86400;
@@ -37,11 +37,13 @@ test('validatePopularRows: sums players per known id, drops unknown ids, rejects
 
 test('getPopularItems: exactly the items with players > 0 and >= 22% of the maximum, sorted by label', () => {
   const arb = itemsArb.chain((items) => fc.array(fc.nat(1000), { minLength: items.length, maxLength: items.length }).map((counts) => ({ items, rows: items.map((item, i) => ({ item_id: item.statsId, players: counts[i] })) })));
-  check(fc.property(arb, ({ items, rows }) => {
+  // counts clustered around the 22% line (max fixed at 100) so a changed threshold is visible
+  const nearLine = itemsArb.chain((items) => fc.array(fc.integer({ min: 18, max: 26 }), { minLength: items.length, maxLength: items.length }).map((counts) => ({ items, rows: [{ item_id: items[0].statsId, players: 100 }, ...items.slice(1).map((item, i) => ({ item_id: item.statsId, players: counts[i + 1] }))] })));
+  check(fc.property(fc.oneof(arb, nearLine), ({ items, rows }) => {
     const out = getPopularItems(rows, items);
     const max = Math.max(0, ...rows.map((row) => row.players));
     const players = new Map(rows.map((row) => [row.item_id, row.players]));
-    const expected = items.filter((item) => players.get(item.statsId) > 0 && players.get(item.statsId) >= max * POPULAR_PLAYER_SHARE);
+    const expected = items.filter((item) => players.get(item.statsId) > 0 && players.get(item.statsId) >= max * 0.22);
     assert.deepEqual(new Set(out), new Set(expected));
     assert.equal(out.length, expected.length);
     for (let i = 1; i < out.length; i += 1) assert.ok(out[i - 1].label.localeCompare(out[i].label, 'en') <= 0);
@@ -66,7 +68,7 @@ function fakeWorld({ failStorage = false } = {}) {
 }
 
 test('cache: a result is reused for exactly the TTL, then refetched; concurrent calls share one fetch; storage failures only cost the cache', async () => {
-  await fc.assert(fc.asyncProperty(fc.integer({ min: 0, max: 2 * POPULAR_CACHE_TTL_MS }), fc.boolean(), async (wait, failStorage) => {
+  await fc.assert(fc.asyncProperty(fc.oneof(fc.integer({ min: 0, max: 2 * POPULAR_CACHE_TTL_MS }), fc.constantFrom(0, POPULAR_CACHE_TTL_MS - 1, POPULAR_CACHE_TTL_MS, POPULAR_CACHE_TTL_MS + 1)), fc.boolean(), async (wait, failStorage) => {
     const world = fakeWorld({ failStorage });
     const client = createPopularItemsClient({ items: [{ statsId: 1, label: 'a' }], fetch: world.fetch, storage: world.storage, clock: world.clock });
     await Promise.all([client.loadStats(null), client.loadStats(null)]);

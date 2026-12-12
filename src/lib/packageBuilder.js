@@ -1,4 +1,4 @@
-import { PASSIVE_FLAG_TYPE_OFFSETS } from '../data/deadlockItems.generated.js';
+import { PASSIVE_FLAG_TYPE_OFFSETS } from '../data/passiveFlagOffsets.generated.js';
 import { buildPassiveVdataBytes } from './passiveFlagTemplate.js';
 import { compressSource2Resource } from './source2ResourceCompression.js';
 import { sha256Hex } from './bytes.js';

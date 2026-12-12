@@ -7,7 +7,7 @@ import { downloadBytes } from '../lib/download.js';
 import { saveLastBuild } from '../lib/buildHandoff.js';
 import { REMOVAL_EDITS, REMOVAL_ID_ALIASES } from '../lib/removalEdits.js';
 import { pickRemovalsForYes } from '../lib/removalSelection.js';
-import { SHOP_SELECTION_KEY, loadShopPresetId, storeShopPresetId } from '../lib/shopBuild.js';
+import { SHOP_SELECTION_KEY, loadShopPresetId, storeShopPresetId } from '../lib/shopStorage.js';
 import PageSwitch from './PageSwitch.jsx';
 import CatalogSupportFooter from './SupportFooter.jsx';
 import TemplateGate, { WEB_CHECK_STATES, WebRefreshButton, isWebCheckBusy } from './TemplateGate.jsx';
@@ -19,8 +19,6 @@ import {
   storeTemplateVerification
 } from '../lib/templateVerification.js';
 import { sha256Hex } from '../lib/bytes.js';
-import { buildCompressedCustomPassivePackage, loadTemplateBytes } from '../lib/packageBuilder.js';
-import { assertCompletePassiveFlagOffsets, readPassiveFlagTemplate } from '../lib/source2PassiveFlags.js';
 import { PRESET_TEMPLATE_IDS, PRESET_TEMPLATES, REQUIRED_GAMEBANANA_TEMPLATE, getPresetTemplate } from '../lib/presetTemplates.js';
 import { CATEGORY_TIER_COLUMNS, TIER_BOARD_COLUMNS, groupTierBoard } from '../lib/tierBoard.js';
 import { createLatestPopularRequest, createPopularItemsClient, getPopularItems, popularityLabel } from '../lib/popularItems.js';
@@ -1357,6 +1355,11 @@ export default function CustomPassiveShop() {
       return templateState;
     }
     setStatus(`Loading ${selectedPresetTemplate.label} build template...`);
+    // The build code (zstd, hashing, the KV3 walker) loads here, not at page load.
+    const [{ loadTemplateBytes }, { assertCompletePassiveFlagOffsets, readPassiveFlagTemplate }] = await Promise.all([
+      import('../lib/packageBuilder.js'),
+      import('../lib/source2PassiveFlags.js')
+    ]);
     const bytes = await loadTemplateBytes({
       templatePath: selectedPresetTemplate.templatePath,
       templateSha256: selectedPresetTemplate.templateSha256,
@@ -1482,10 +1485,11 @@ export default function CustomPassiveShop() {
     setStatus(`Preparing ${selectedPresetTemplate.archiveOutputFileName}...`);
     setRemovalReady(false);
     try {
-      const [buildTemplate, { writeVpk }, { writeSevenZipArchive }] = await Promise.all([
+      const [buildTemplate, { writeVpk }, { writeSevenZipArchive }, { buildCompressedCustomPassivePackage }] = await Promise.all([
         loadCurrentBuildTemplate(),
         import('../lib/vpkWriter.js'),
-        import('../lib/archiveWriter.js')
+        import('../lib/archiveWriter.js'),
+        import('../lib/packageBuilder.js')
       ]);
       setStatus(`Building ${selectedPresetTemplate.archiveOutputFileName}...`);
       const { files, selectedItemIds: builtItemIds } = await buildCompressedCustomPassivePackage({

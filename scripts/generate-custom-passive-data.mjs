@@ -7,6 +7,7 @@ import { BINARY_KV3_BOOLEAN_FALSE } from '../src/lib/passiveFlagTemplate.js';
 import { readPassiveFlagTemplate } from '../src/lib/source2PassiveFlags.js';
 import { uncompressSource2Resource } from '../src/lib/source2BinaryKv3.js';
 import { injectStockExternalRefs } from './inject-stock-external-refs.mjs';
+import { deadlockItemIdsSource, deadlockItemsSource, passiveFlagOffsetsSource } from './lib/generatedItemData.mjs';
 import { murmurHash2 } from './lib/murmurhash2.mjs';
 import { deriveShopFilters, parseShopFilterRecord } from './lib/shopFilters.mjs';
 import { frozenSource, parseShopFilterTree } from './lib/shopFilterTree.mjs';
@@ -283,11 +284,6 @@ async function compileTemplate(vdataContent) {
   if (!existsSync(compiledPath)) fail(`Compiled template not found: ${compiledPath}`);
   injectStockExternalRefs(compiledPath, sourcePath);
   return new Uint8Array(await readFile(compiledPath));
-}
-
-
-function generatedDataSource(items, offsets) {
-  return `export const DEADLOCK_ITEMS = Object.freeze(${JSON.stringify(items, null, 2)});\n\nexport const PASSIVE_FLAG_TYPE_OFFSETS = Object.freeze(${JSON.stringify(offsets, null, 2)});\n\nexport const TIER_COSTS = Object.freeze(${JSON.stringify(TIER_COSTS, null, 2)});\n`;
 }
 
 function decompiledPngPath(imagePath) {
@@ -638,7 +634,9 @@ async function main() {
   await mkdir('test/fixtures/templates/custom_passive/scripts', { recursive: true });
   await mkdir('src/data', { recursive: true });
   await writeFile('test/fixtures/templates/custom_passive/scripts/abilities.vdata_c.template', template);
-  await writeFile('src/data/deadlockItems.generated.js', generatedDataSource(items, offsets));
+  await writeFile('src/data/deadlockItems.generated.js', deadlockItemsSource(items, TIER_COSTS));
+  await writeFile('src/data/passiveFlagOffsets.generated.js', passiveFlagOffsetsSource(offsets));
+  await writeFile('src/data/deadlockItemIds.generated.js', deadlockItemIdsSource(items));
   await writeFile('src/data/shopLayout.generated.js', `export const SHOP_LAYOUT = Object.freeze(${JSON.stringify(shopLayout, null, 2)});\n`);
   await writeFile('src/data/shopFilters.generated.js', `export const SHOP_FILTER_TREE = ${frozenSource(filters.tree)};\n\nexport const SHOP_FILTER_UI = ${frozenSource(filters.ui)};\n`);
   console.log(`Generated ${items.length} items and ${template.byteLength} template bytes.`);

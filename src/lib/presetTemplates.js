@@ -1,4 +1,4 @@
-import { DEADLOCK_ITEMS } from '../data/deadlockItems.generated.js';
+import { DEADLOCK_ITEM_IDS } from '../data/deadlockItemIds.generated.js';
 import {
   GAMEBANANA_MOD_SOURCE,
   GAMEBANANA_PRESET_SOURCES,
@@ -11,7 +11,8 @@ export const PRESET_TEMPLATE_IDS = Object.freeze({
   PASSIVE_ONLY: 'passive-only'
 });
 
-const ALL_ITEM_IDS = Object.freeze(DEADLOCK_ITEMS.map((item) => item.id).sort());
+// Sorted ids only: the catalog itself is large and Removal does not need it to list the presets.
+const ALL_ITEM_IDS = DEADLOCK_ITEM_IDS;
 
 
 

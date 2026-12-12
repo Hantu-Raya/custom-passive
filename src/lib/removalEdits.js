@@ -3,7 +3,7 @@
 // A removal can do three things: blank strings in a stock npc_units.vdata_c, replace particle files with the
 // game's empty particle (effects set on models and animation clips), and blank strings in the user's own
 // abilities.vdata_c (effects of units whose weapons live there, like the Walker's gun).
-import { NPC_REMOVAL } from '../data/npcRemoval.generated.js';
+import { NPC_REMOVAL_META as NPC_REMOVAL } from '../data/npcRemovalMeta.generated.js';
 import { KV3_EMPTY_STRING_ID, walkBinaryKv3Strings } from './source2Kv3Walker.js';
 import { sha256Hex } from './bytes.js';
 import { readVpk } from './vpkReader.js';
@@ -35,24 +35,45 @@ const ICONS = Object.freeze({
 });
 const LOOK_ONLY = 'Only the look changes. Damage, range and timing stay the same.';
 
+// The string slots of npc_units.vdata_c (about 100 KB) are only needed to build, so they load on demand:
+// `await loadRemovalUnits()` before reading `edit.slots` or calling `edit.patch`. buildRemovalFiles does it itself.
+let removalUnits = null;
+let removalUnitsPromise = null;
+
+export function loadRemovalUnits() {
+  removalUnitsPromise ??= import('../data/npcRemovalUnits.generated.js').then((module) => {
+    removalUnits = module.NPC_REMOVAL_UNITS;
+    return removalUnits;
+  });
+  return removalUnitsPromise;
+}
+
+function loadedUnits() {
+  if (!removalUnits) throw new Error('Removal slot data is not loaded yet: await loadRemovalUnits() first');
+  return removalUnits;
+}
+
 // Every string slot of one unit, in the order the generator recorded them.
+const slotsByUnit = new Map();
 function unitSlots(unit) {
-  const effects = NPC_REMOVAL.units[unit];
-  if (!effects) throw new Error(`No removal data for ${unit}`);
-  return Object.freeze(Object.values(effects).flat());
+  if (!slotsByUnit.has(unit)) {
+    const effects = loadedUnits()[unit];
+    if (!effects) throw new Error(`No removal data for ${unit}`);
+    slotsByUnit.set(unit, Object.freeze(Object.values(effects).flat()));
+  }
+  return slotsByUnit.get(unit);
 }
 
 // `overrides`: particle files the download replaces with the empty particle.
 // `clips`: death animation clips the download replaces with a zero-scale copy (the body vanishes).
 // `abilities`: [{ record, fields }] blanked in the user's abilities.vdata_c.
 function npcUnitsEdit({ unit, ...card }) {
-  const slots = unitSlots(unit);
   return Object.freeze({
     ...card,
     changes: Object.freeze(card.changes.map((change) => Object.freeze(change))),
     target: NPC_UNITS_TARGET,
-    slots,
-    patch: (bytes) => blankStringSlots(bytes, slots),
+    get slots() { return unitSlots(unit); },
+    patch: (bytes) => blankStringSlots(bytes, unitSlots(unit)),
     overrides: Object.freeze(Object.values(NPC_REMOVAL.particleOverrides[unit] || {}).flat()),
     // Zero-scale death clips: { path, templatePath, templateSha256, bones }, loaded like any template.
     clips: Object.freeze(Object.values(NPC_REMOVAL.clipOverrides[unit] || {}).flat().map((clip) => Object.freeze({ ...clip, vpkPath: clip.path }))),
@@ -233,7 +254,7 @@ export function blankStringSlots(bytes, slots) {
 }
 
 // Returns an uncompressed copy with each trooper tracer set to the empty string.
-export function buildTracerRemovalVdata({ templateBytes, slots = NPC_REMOVAL.units.troopers.tracers }) {
+export function buildTracerRemovalVdata({ templateBytes, slots = loadedUnits().troopers.tracers }) {
   if (!templateBytes || templateBytes.byteLength === 0) throw new Error('Missing npc_units.vdata_c template');
   return blankStringSlots(new Uint8Array(templateBytes), slots);
 }
@@ -246,6 +267,7 @@ export async function buildRemovalFiles(selectedIds, loadTemplate = loadRemovalT
   const unknown = selectedIds.filter((id) => !EDIT_BY_ID.has(id));
   if (unknown.length > 0) throw new Error(`Unknown removal: ${unknown.join(', ')}`);
   if (edits.length === 0) throw new Error('Pick at least one removal');
+  await loadRemovalUnits();
   const byTarget = new Map();
   for (const edit of edits) {
     const group = byTarget.get(edit.target.vpkPath) || { target: edit.target, edits: [] };

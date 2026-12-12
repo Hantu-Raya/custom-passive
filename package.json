@@ -10,10 +10,11 @@
     "preview": "astro preview",
     "generate:data": "node scripts/generate-custom-passive-data.mjs",
     "generate:presets": "node scripts/generate-preset-templates.mjs",
+    "generate:removal": "node scripts/generate-removal-template.mjs",
     "sync:gamebanana": "node scripts/sync-gamebanana-mod.mjs",
     "test": "node --test",
     "test:e2e": "playwright test",
-    "check": "npm run generate:data && npm run generate:presets && npm test && npm run build && npm run test:e2e"
+    "check": "npm run generate:data && npm run generate:presets && npm run generate:removal && npm test && npm run build && npm run test:e2e"
   },
   "dependencies": {
     "@bokuweb/zstd-wasm": "^0.0.27",

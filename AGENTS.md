@@ -4,6 +4,8 @@
 
 `custom-passive` is a static Astro + Preact app (<https://hantu-raya.github.io/custom-passive/>) for the GameBanana mod "Always Show Passive Items and Actives Icons" (mod 601444). Users verify the required GameBanana template archive, choose a preset, select shop items, and download a browser-built `.7z` containing one VPK with a patched `scripts/abilities.vdata_c`. Archive processing stays in the browser; there is no server runtime. Keep it that way: no server-only dependencies for build or download behavior.
 
+A second page, `/custom-passive/removal/`, adds removals (stock VData edits, trooper bullet tracers first) to a build the Shop already made; see "Removal page".
+
 The app deploys to GitHub Pages under `/custom-passive/`. Every runtime asset, template, WASM and Playwright URL must stay base-path safe.
 
 Upstream ownership: the four GameBanana archives come from `F:/Users/FoxOS_User/Desktop/Deadlock-mods-collection/build_abilities_paks.ps1` (see that repo's `abilities/AGENTS.md`). This repo's generators compile from that repo's VData baselines and transform scripts, so a transform change there makes the generated templates disagree with the published archives until they are rebuilt, uploaded and synced here.
@@ -49,6 +51,23 @@ src/pages/index.astro (imports src/styles/global.css)
   4. `source2ResourceCompression.js` zstd-compresses Binary KV3 buffers and updates the Source 2 compressed-size fields.
   5. `vpkWriter.js` writes a VPK v2 with `scripts/abilities.vdata_c`; `archiveWriter.js` wraps it in a `.7z`; `download.js` triggers the download.
 
+## Removal page
+
+```text
+src/pages/removal.astro (imports supportFooter.css, removal.css, pageSwitch.css)
+  -> src/components/RemovalPage.jsx (client:load)
+       -> src/lib/removalEdits.js (REMOVAL_EDITS registry, patching, VPK merge) <- src/data/trooperTracerRemoval.generated.js
+       -> src/lib/buildHandoff.js (last Shop build in IndexedDB), src/lib/removalSelection.js (picks in localStorage)
+       -> src/components/PageSwitch.jsx, src/components/SupportFooter.jsx (both shared with the Shop)
+```
+
+- Flow: the Shop's Build & Download asks "Remove trooper tracers?" (one question for all `REMOVAL_EDITS`). No downloads as before and saves the VPK for Removal ("Add removals →" in the status line). Yes builds, saves the VPK in IndexedDB (`custom-passive` / `handoff` / `last-build`), adds the offered removals to `custom-passive:removal-edits:v1` and opens Removal; without IndexedDB it falls back to the download. Removal can also take an uploaded `.7z` or `.vpk` that contains `scripts/abilities.vdata_c`. The output keeps the input's file name and VPK member and adds or replaces each target file (`scripts/npc_units.vdata_c`); every other file in the VPK is kept byte for byte.
+- A removal is one `REMOVAL_EDITS` entry: id, title, summary, scope, base-game icon, target file (template path and SHA-256) and a `patch(bytes)` that edits an uncompressed copy. Removals sharing a target are applied to one copy. Trooper tracers set `m_szBulletTravelTracerParticle` to the empty string (string id `-1`, the encoding the stock file already uses) in `m_mapWeaponInfos/primary` and `/boss` of `trooper_base`, `trooper_zipline_container`, `trooper_normal`, `trooper_medic` and `trooper_melee`; jungle `neutral_trooper_*` records are not lane troopers.
+- The download replaces the whole `npc_units.vdata_c`, so a stale template overrides new game data: run `npm run generate:removal` (part of `npm run check`) for every Deadlock update. It extracts the stock `scripts/npc_units.vdata_c` from `pak01` with vpkeditcli, decodes its LZ4 KV3 (`scripts/lib/lz4Block.mjs`), stores it uncompressed under `public/templates/removal/`, writes the slots to `src/data/trooperTracerRemoval.generated.js`, and fails when a trooper record appears or disappears. It also extracts the page's base-game art with Source2Viewer (`npcs/trooper_psd`, `main_menu/nav_bg_01`, `global/wash_rectangle_bg_psd`, `main_menu/text_speckle_mask_main_psd`, `textures/paper_tile_1k_02_dark_psd`; vsvgs are written with `preserveAspectRatio="none"`) and copies Reaver, Retail Demo and Jost from `<citadel>/panorama/fonts` into `public/assets/removal/`. A dev server keeps serving 404s for files the generator recreated; restart it.
+- Look: the Observer HUD editor (variant B) in the base game's painted language (`D:/deadlock-night-shift-hackathon/docs/guide/DESIGN.md` and `TASTE.md`). Base-game assets only. Retail Demo has letters, digits, space, comma and period only, so file names use Jost. The removal panel copies the `.shop-shell` / `.build-panel` geometry so the SHOP · REMOVAL switch sits on the same pixels on both pages (its 1px edge comes out of the padding); change both together, `e2e/removal.spec.js` checks the rects.
+- `supportFooter.css` must load before `global.css` and `removal.css`: each page's placement and phone overrides win by order.
+- Stable E2E selectors: `page-switch`, `page-switch-shop`, `page-switch-removal`, `build-removal-prompt`, `build-prompt-yes`, `build-prompt-no`, `build-removal-link`, `removal-file`, `removal-source` (`data-origin` `shop` or `file`), `removal-use-another`, `removal-edit-<id>`, `removal-slots`, `removal-build`, `removal-status`, `donation-link`, `supporter-leaderboard-link`.
+
 ## Runtime rules
 
 - ESM only (`type: module`; scripts and configs use `.mjs`). Use Node and npm, not Bun; Node 22.12+ locally, Node 22 in CI.
@@ -67,6 +86,7 @@ src/pages/index.astro (imports src/styles/global.css)
 
 ## Supporter leaderboard
 
+- The rows are `SUPPORTERS` in `src/components/SupportFooter.jsx`; the strip shows on the Shop and on Removal.
 - Treat the user-provided Ko-fi supporters CSV as authoritative for each update and include every row. Show blank, `Anonymous` and equivalent names as `Ko-fi Supporter`.
 - Sort by descending `Total`; equal totals share a competition rank and keep CSV order.
 - Publish only rank, display name and total USD. Keep every other CSV field out of source, tests, build output and browser output.
@@ -74,7 +94,7 @@ src/pages/index.astro (imports src/styles/global.css)
 
 ## Source and generated files
 
-Edit `src/components/`, `src/lib/`, `src/pages/`, `src/styles/`, `scripts/`, `test/` and `e2e/`. Never hand-edit `src/data/*.generated.js`, `public/templates/`, `public/assets/deadlock/` or `test/fixtures/templates/`; change the generators instead. Generated metadata stays `Object.freeze`d. `generate:data` deletes and repopulates `public/assets/deadlock/`, so review its diff.
+Edit `src/components/`, `src/lib/`, `src/pages/`, `src/styles/`, `scripts/`, `test/` and `e2e/`. Never hand-edit `src/data/*.generated.js`, `public/templates/`, `public/assets/deadlock/`, `public/assets/removal/` or `test/fixtures/templates/`; change the generators instead. Generated metadata stays `Object.freeze`d. `generate:data` deletes and repopulates `public/assets/deadlock/`, so review its diff.
 
 Never copy a GameBanana filter or template VData into `public/templates/`: newer archives can omit passive-flag fields, so templates are always rebuilt from the current local sources.
 

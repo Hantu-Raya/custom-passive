@@ -1,7 +1,7 @@
 // Read-only walk over an uncompressed Binary KV3 v5 resource. Reports every
 // scalar node with its key path and, for strings, the absolute offset of the
 // int32 string-id slot so callers can patch the value in a copy.
-// Prototype for /removal; mirrors the reader in source2PassiveFlags.js.
+// Used by /removal (generator, browser patching, tests); mirrors the reader in source2PassiveFlags.js.
 import { align, asBytes, BINARY_KV3_HEADER_SIZE, parseSource2Blocks } from './source2BinaryKv3.js';
 
 export const KV3_TYPE = Object.freeze({

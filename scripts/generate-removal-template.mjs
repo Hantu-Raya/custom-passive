@@ -1,4 +1,4 @@
-// Prototype for /removal: extracts the stock npc_units.vdata_c, stores it
+// /removal generator: extracts the stock npc_units.vdata_c, stores it
 // uncompressed as a template and records every lane-trooper tracer string slot.
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';

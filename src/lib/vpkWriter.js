@@ -40,8 +40,20 @@ function splitPath(path) {
   return {
     ext: file.slice(dot + 1),
     dir,
-    name: file.slice(0, dot)
+    name: file.slice(0, dot),
+    normalized: clean
   };
+}
+
+// Source 2 looks VPK paths up case-insensitively, so entries that differ only by case are the same file.
+function assertNoDuplicatePaths(files) {
+  const seen = new Map();
+  for (const file of files) {
+    const { ext, dir, name, normalized } = splitPath(file.path);
+    const key = [ext, dir, name].join("\0").toLowerCase();
+    if (seen.has(key)) throw new Error(`Duplicate VPK path: ${normalized} (also written as ${seen.get(key)})`);
+    seen.set(key, normalized);
+  }
 }
 
 function buildTree(files, offsets) {
@@ -84,6 +96,8 @@ export function writeVpk(inputFiles) {
     path: file.path,
     bytes: toUint8Array(file.bytes, `VPK file ${file.path}`)
   }));
+
+  assertNoDuplicatePaths(files);
 
   let offset = 0;
   const offsets = files.map((file) => {

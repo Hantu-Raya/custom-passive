@@ -59,8 +59,12 @@ export async function loadLastBuild() {
   }
 }
 
+const MAX_AGE_DAYS = 36500;
+
 export function describeAge(builtAt, now = Date.now()) {
   const minutes = Math.max(0, Math.round((now - builtAt) / 60000));
+  // An unknown time (NaN) or an absurd one (a corrupt record) has no honest "N days ago".
+  if (Number.isNaN(minutes) || minutes / (60 * 24) > MAX_AGE_DAYS) return 'a while ago';
   if (minutes < 1) return 'just now';
   if (minutes < 60) return `${minutes} min ago`;
   const hours = Math.round(minutes / 60);

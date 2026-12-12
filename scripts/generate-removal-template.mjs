@@ -2,7 +2,7 @@
 // uncompressed as a template and records every lane-trooper tracer string slot.
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { mkdir, readFile, writeFile } from 'node:fs/promises';
+import { copyFile, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { uncompressSource2Resource } from '../src/lib/source2BinaryKv3.js';
 import { KV3_TYPE, walkBinaryKv3Strings } from '../src/lib/source2Kv3Walker.js';
@@ -12,6 +12,19 @@ const MODS_REPO = (process.env.DEADLOCK_MODS_REPO || 'F:/Users/FoxOS_User/Deskto
 const CITADEL = (process.env.DEADLOCK_CITADEL || 'G:/SteamLibrary/steamapps/common/Deadlock/game/citadel').replace(/\\/g, '/').replace(/\/$/, '');
 const PAK01 = `${CITADEL}/pak01_dir.vpk`;
 const VPKEDIT_CLI = `${MODS_REPO}/vpk cli/vpkeditcli.exe`;
+const SOURCE2_VIEWER_CLI = `${MODS_REPO}/.tmp/source2viewer-cli/Source2Viewer-CLI.exe`;
+const FFMPEG = process.env.FFMPEG || 'ffmpeg';
+// Base-game art and fonts for the /removal page. Everything lands under public/assets/removal/.
+const ASSET_ROOT = 'public/assets/removal';
+const PAK_IMAGES = Object.freeze([
+  'npcs/trooper_psd.vtex_c',
+  'main_menu/nav_bg_01.vsvg_c',
+  'global/wash_rectangle_bg_psd.vtex_c',
+  'main_menu/text_speckle_mask_main_psd.vtex_c',
+  'textures/paper_tile_1k_02_dark_psd.vtex_c'
+]);
+// Retail Demo has letters, digits, space, comma and period only; Jost (full set, real underscore) covers file names and the rest.
+const GAME_FONTS = Object.freeze(['reaver-bold.otf', 'retaildemo-regular.otf', 'retaildemo-semibold.otf', 'retaildemo-bold.otf', 'jost-regular.ttf', 'jost-medium.ttf']);
 const VPK_MEMBER = 'scripts/npc_units.vdata_c';
 const TEMPLATE_PATH = 'templates/removal/scripts/npc_units.vdata_c.template';
 const GENERATED_PATH = 'src/data/trooperTracerRemoval.generated.js';
@@ -23,6 +36,26 @@ const EXPECTED_RECORDS = Object.freeze(['trooper_base', 'trooper_zipline_contain
 function fail(message) {
   console.error(message);
   process.exit(1);
+}
+
+// Decodes each pak01 image (vtex_c to PNG then WebP, vsvg_c to SVG) and copies the game fonts.
+async function extractStyleAssets() {
+  const scratch = path.resolve('.tmp/removal/assets');
+  await rm(scratch, { recursive: true, force: true });
+  await rm(ASSET_ROOT, { recursive: true, force: true });
+  for (const image of PAK_IMAGES) {
+    const member = `panorama/images/${image}`;
+    execFileSync(SOURCE2_VIEWER_CLI, ['-i', PAK01, '--vpk_filepath', member, '-o', scratch, '-d'], { stdio: 'pipe' });
+    const isSvg = image.endsWith('.vsvg_c');
+    const decoded = path.join(scratch, member.replace(/\.(vtex|vsvg)_c$/, isSvg ? '.svg' : '.png'));
+    const output = path.join(ASSET_ROOT, 'images', image.replace(/\.(vtex|vsvg)_c$/, isSvg ? '.svg' : '.webp'));
+    await mkdir(path.dirname(output), { recursive: true });
+    if (isSvg) await copyFile(decoded, output);
+    else execFileSync(FFMPEG, ['-y', '-loglevel', 'error', '-i', decoded, '-c:v', 'libwebp', '-quality', '82', '-compression_level', '6', output], { stdio: 'pipe' });
+  }
+  await mkdir(path.join(ASSET_ROOT, 'fonts'), { recursive: true });
+  for (const font of GAME_FONTS) await copyFile(`${CITADEL}/panorama/fonts/${font}`, path.join(ASSET_ROOT, 'fonts', font));
+  console.log(`Extracted ${PAK_IMAGES.length} base-game images and ${GAME_FONTS.length} fonts to ${ASSET_ROOT}.`);
 }
 
 async function main() {
@@ -64,6 +97,7 @@ async function main() {
   await writeFile(GENERATED_PATH, source);
   for (const slot of slots) console.log(`${slot.record}/${slot.weapon}: ${slot.value} @${slot.offset}`);
   console.log(`Generated ${slots.length} trooper tracer slots and ${template.byteLength} template bytes.`);
+  await extractStyleAssets();
 }
 
 await main();

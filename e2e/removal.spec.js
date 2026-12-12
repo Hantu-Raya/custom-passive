@@ -31,11 +31,19 @@ async function userBuildArchive() {
 test('removal adds a tracer-free npc_units.vdata_c to an existing Custom Passive build', async ({ page }) => {
   const { archive, abilitiesBytes } = await userBuildArchive();
   await openRemoval(page);
-  await expect(page.getByTestId('removal-slots').locator('li')).toHaveCount(TROOPER_TRACER_REMOVAL.slots.length);
+  const card = page.getByTestId('removal-edit-trooper-tracers');
+  await expect(card).toHaveAttribute('aria-pressed', 'false');
+  await expect(page.getByTestId('removal-slots').locator('li')).toHaveCount(0);
   await expect(page.getByTestId('removal-build')).toBeDisabled();
 
   await page.getByTestId('removal-file').setInputFiles({ name: 'filter_for_passive_items_12_11.7z', mimeType: 'application/x-7z-compressed', buffer: Buffer.from(archive) });
   await expect(page.getByTestId('removal-status')).toHaveText(`Loaded ${MEMBER} (1 file).`);
+  await expect(page.getByTestId('removal-build')).toBeDisabled();
+  await expect(page.locator('.rmWhy')).toHaveText('Pick at least one removal.');
+
+  await card.click();
+  await expect(card).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByTestId('removal-slots').locator('li')).toHaveCount(TROOPER_TRACER_REMOVAL.slots.length);
 
   const downloadPromise = page.waitForEvent('download');
   await page.getByTestId('removal-build').click();
@@ -65,6 +73,10 @@ test('removal returns an uploaded .vpk as a .vpk with the same name', async ({ p
     selectedItemIds: ['upgrade_headshot_booster']
   });
   await openRemoval(page);
+  await page.getByTestId('removal-edit-trooper-tracers').click();
+  // The pick is remembered across visits.
+  await openRemoval(page);
+  await expect(page.getByTestId('removal-edit-trooper-tracers')).toHaveAttribute('aria-pressed', 'true');
   await page.getByTestId('removal-file').setInputFiles({ name: MEMBER, mimeType: 'application/octet-stream', buffer: Buffer.from(writeVpk(built.files)) });
   await expect(page.getByTestId('removal-status')).toHaveText(`Loaded ${MEMBER} (1 file).`);
 

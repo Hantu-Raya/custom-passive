@@ -1,0 +1,151 @@
+/* /removal. The Observer HUD editor's look (menu-mockup-b, variant B) in the base game's painted language:
+   cream ink dimmed by alpha, flat near-black grounds, green only for "where am I" and "commit",
+   rows split by space not rules, base-game art only (paper, nav brush, wash, speckle; see removal.astro). */
+:root {
+  --offWhite: #FFEFD7; --offBlack: #10130D; --accent: #5FE69E; --accentText: #A6FFB5; --error: #FF7A7A;
+  --w87: #FFEFD7DD; --w80: #FFEFD7CC; --w67: #FFEFD7AA; --w60: #FFEFD799; --w53: #FFEFD788;
+  --w40: #FFEFD766; --w27: #FFEFD744; --w13: #FFEFD722; --w8: #FFEFD714; --w4: #FFEFD70A;
+  --b60: #10130D99; --b35: #10130D59;
+  --oracle: 'VALVEOracle', 'Reaver', sans-serif;
+  --reaver: 'Reaver', 'VALVEOracle', sans-serif;
+  --retail: 'Retail', 'Jost', sans-serif;
+  --mono: 'Jost', sans-serif;
+}
+
+html { background: #07080A; }
+body {
+  margin: 0; min-height: 100vh; color: var(--offWhite); font: 16px var(--retail);
+  background: radial-gradient(120% 90% at 70% 0%, #1B2620 0%, #0B0D10 55%, #07080A 100%);
+}
+/* Stock dark paper under everything, as the game's inputs and dropdowns use it. */
+body::before {
+  content: ''; position: fixed; inset: 0; z-index: -1; pointer-events: none;
+  background: var(--rm-paper) 0 0 / 512px 512px repeat; opacity: 0.35; filter: brightness(0.75);
+}
+* { box-sizing: border-box; }
+:focus-visible { outline: 2px solid #5FE69E99; outline-offset: 2px; }
+
+.rmShell { display: flex; max-width: 1180px; min-height: 100vh; margin: 0 auto; padding: 40px 24px; }
+
+/* Rail */
+.rmRail { flex: none; width: 230px; padding: 6px 12px 0 0; display: flex; flex-direction: column; }
+.rmKicker { margin: 0 0 0 24px; font: 600 14px var(--oracle); letter-spacing: 2px; text-transform: uppercase; color: var(--w40); }
+.rmRailNote { margin: 3px 0 18px 24px; font-size: 14px; color: var(--w53); }
+.rmNav {
+  position: relative; isolation: isolate; height: 44px; display: flex; align-items: center; padding-left: 24px;
+  font: 600 24px var(--oracle); text-transform: uppercase; color: var(--w53); text-decoration: none;
+  transition: color 0.2s;
+}
+.rmNav:hover { color: var(--offWhite); }
+.rmNav.is-current { color: var(--offBlack); }
+/* The stock Escape-menu brush band (main_menu/nav_bg_01.vsvg), filled green. */
+.rmNav.is-current::before {
+  content: ''; position: absolute; inset: 4px -4px 4px -8px; z-index: -1; background: var(--accent);
+  -webkit-mask: var(--rm-nav-brush) center / 100% 100% no-repeat; mask: var(--rm-nav-brush) center / 100% 100% no-repeat;
+}
+.rmCredits { margin: auto 0 0 24px; padding-top: 32px; font-size: 14px; color: var(--w27); }
+.rmCredits b { display: block; margin-top: 10px; font-weight: 600; font-size: 15px; color: var(--w53); }
+
+/* Content */
+.rmContent { flex: 1; min-width: 0; display: flex; flex-direction: column; padding-left: 8px; }
+.rmTitle {
+  margin: 0; font: 700 44px var(--oracle); letter-spacing: 1.5px; line-height: 1.05; text-transform: uppercase;
+  background: linear-gradient(var(--accent), var(--accentText)); -webkit-background-clip: text; background-clip: text; color: transparent;
+  /* Worn print: the stock speckle mask the main menu titles use. */
+  -webkit-mask: var(--rm-speckle) 0 0 / 600px auto; mask: var(--rm-speckle) 0 0 / 600px auto; mask-mode: luminance;
+}
+.rmDesc { margin: 2px 0 18px; font-size: 17px; color: var(--w60); }
+
+.rmCard { margin-bottom: 16px; padding: 2px 0 14px; background: var(--b35); border-radius: 4px; }
+.rmHead { display: flex; align-items: baseline; gap: 14px; margin: 16px 24px 10px; min-height: 28px; }
+.rmCardTitle { flex: none; margin: 0; font: 700 22px var(--retail); letter-spacing: 0.5px; color: var(--w80); white-space: nowrap; }
+.rmScope { margin-left: auto; font: 600 14px var(--oracle); letter-spacing: 2px; text-transform: uppercase; color: var(--w40); }
+.rmHint { font-size: 14px; color: var(--w53); opacity: 0; transition: opacity 0.12s; }
+.rmCard:hover .rmHint { opacity: 1; }
+/* File names and paths: Jost, whose underscore reads at every size. */
+.rmMono { font-family: var(--mono); font-weight: 400; }
+.rmDropName.rmMono { font-weight: 500; }
+
+/* Build input: the editor's entry box. */
+.rmDrop {
+  position: relative; display: block; margin: 0 24px; padding: 14px 16px; cursor: pointer;
+  background: var(--b60); border: 2px solid var(--w8); border-radius: 4px; transition: border-color 0.2s;
+}
+.rmDrop:hover, .rmDrop:focus-within { border-color: var(--w13); }
+.rmDrop.is-dragging { border-color: #5FE69E99; }
+.rmFileInput { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
+.rmDropBody { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 14px; pointer-events: none; }
+.rmDropName { font-size: 17px; font-weight: 600; color: var(--w87); }
+.rmDropMeta { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; font-size: 14px; color: var(--w53); }
+.rmChip { padding: 3px 8px; border: 2px solid var(--w13); border-radius: 4px; font-size: 12px; color: var(--w67); }
+.rmPill {
+  margin-left: auto; display: inline-flex; align-items: center; height: 32px; padding: 0 16px;
+  border: 2px solid var(--w27); border-radius: 17px; font: 12px var(--reaver); letter-spacing: 1px; text-transform: uppercase; color: var(--w80);
+}
+.rmDrop:hover .rmPill { border-color: var(--w60); color: var(--offWhite); }
+
+/* Removals: one painted tile per choice. The tile ground is the stock wash rectangle (ragged edges), no outline. */
+.rmGrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 12px; margin: 0 24px; }
+.rmEdit {
+  position: relative; isolation: isolate; display: flex; align-items: center; gap: 14px; min-height: 120px; padding: 12px 18px 12px 10px;
+  border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer;
+}
+.rmEdit::before {
+  content: ''; position: absolute; inset: 0; z-index: -1; background: var(--w8); transition: background-color 0.2s;
+  -webkit-mask: var(--rm-wash) center / 100% 100% no-repeat; mask: var(--rm-wash) center / 100% 100% no-repeat;
+}
+.rmEdit:hover::before { background: var(--w13); }
+.rmEdit.is-on::before { background: #5FE69E47; }
+.rmEdit.is-on:hover::before { background: #5FE69E5C; }
+.rmEditArt { flex: none; width: 96px; height: 96px; }
+.rmEditArt img { width: 100%; height: 100%; object-fit: contain; opacity: 0.7; transition: opacity 0.2s; filter: drop-shadow(0 6px 10px #000000B0); }
+.rmEdit:hover .rmEditArt img, .rmEdit.is-on .rmEditArt img { opacity: 1; }
+.rmEditText { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+.rmEditTitle { font: 600 22px var(--oracle); text-transform: uppercase; letter-spacing: 0.5px; color: var(--w87); }
+.rmEditSummary { font-size: 16px; color: var(--w67); }
+.rmEditScope { font-size: 14px; color: var(--w40); }
+.rmEditMark {
+  position: absolute; top: 10px; right: 14px; font: 12px var(--reaver); letter-spacing: 1px; text-transform: uppercase; color: var(--w40);
+}
+.rmEdit.is-on .rmEditMark { color: var(--accent); }
+.rmEdit.is-on .rmEditTitle { color: var(--offWhite); }
+
+.rmDetails { margin: 14px 24px 0; font-size: 14px; color: var(--w53); }
+.rmDetails summary { cursor: pointer; font: 600 13px var(--oracle); letter-spacing: 2px; text-transform: uppercase; color: var(--w40); }
+.rmDetails summary:hover { color: var(--offWhite); }
+.rmDetails ul { margin: 8px 0 0; padding: 0; list-style: none; columns: 2 260px; column-gap: 24px; }
+.rmDetails li { padding: 2px 0; font-size: 13px; color: var(--w53); }
+.rmDetails ul:empty::before { content: 'Pick a removal to see what it changes.'; }
+
+/* Footer: status strip, then the commit action in green, like the editor's SAVED ... DONE line. */
+.rmFooter { display: flex; align-items: center; gap: 18px; min-height: 56px; margin-top: auto; padding-top: 12px; }
+.rmStatus { flex: 1; min-width: 0; margin: 0; font-size: 15px; line-height: 1.35; color: var(--w40); }
+.rmStatus.is-error { color: var(--error); }
+.rmStatus.is-done { color: var(--w60); }
+.rmDone { margin-right: 10px; font: 18px var(--reaver); font-weight: normal; text-transform: uppercase; color: var(--accent); }
+.rmWhy { flex: none; font-size: 14px; color: var(--w40); }
+.rmBuild {
+  flex: none; padding: 4px 0; border: 0; background: none; cursor: pointer;
+  font: 20px var(--reaver); text-transform: uppercase; color: var(--accent); transition: color 0.15s;
+}
+.rmBuild:hover:not(:disabled) { color: var(--accentText); }
+.rmBuild:disabled { color: var(--w27); cursor: default; }
+
+@media (max-width: 760px) {
+  .rmShell { flex-direction: column; padding: 20px 12px; }
+  .rmRail { width: auto; flex-direction: row; flex-wrap: wrap; align-items: center; padding: 0 0 12px; }
+  .rmKicker, .rmRailNote { width: 100%; margin-left: 12px; }
+  .rmRailNote { margin-bottom: 8px; }
+  .rmNav { padding: 0 14px; font-size: 20px; }
+  .rmCredits { display: none; }
+  .rmContent { padding-left: 0; }
+  .rmTitle { font-size: 36px; }
+  .rmHint { display: none; }
+  .rmHead, .rmDrop, .rmGrid, .rmDetails { margin-left: 14px; margin-right: 14px; }
+  .rmFooter { flex-wrap: wrap; }
+  .rmStatus { flex-basis: 100%; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * { transition: none !important; }
+}

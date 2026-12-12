@@ -8,7 +8,7 @@ import { buildCustomPassivePackage, OUTPUT_VDATA_PATH } from '../src/lib/package
 import { uncompressSource2Resource } from '../src/lib/source2BinaryKv3.js';
 import { KV3_EMPTY_STRING_ID, walkBinaryKv3Strings } from '../src/lib/source2Kv3Walker.js';
 import { compressSource2Resource } from '../src/lib/source2ResourceCompression.js';
-import { buildTracerRemovalVdata, mergeIntoCustomPassiveVpk } from '../src/lib/trooperTracerRemoval.js';
+import { buildRemovalFiles, buildTracerRemovalVdata, mergeIntoCustomPassiveVpk, REMOVAL_EDITS } from '../src/lib/removalEdits.js';
 import { readVpk } from '../src/lib/vpkReader.js';
 import { writeVpk } from '../src/lib/vpkWriter.js';
 
@@ -82,20 +82,42 @@ test('merge keeps the user abilities.vdata_c byte-for-byte and adds npc_units.vd
   });
   const userPak = writeVpk(abilities.files);
   const npcUnits = buildTracerRemovalVdata({ templateBytes: new Uint8Array(await readFile(TEMPLATE_URL)) });
-  const merged = mergeIntoCustomPassiveVpk({ vpkBytes: userPak, vdataBytes: npcUnits });
-  assert.equal(merged.replaced, false);
+  const merged = mergeIntoCustomPassiveVpk({ vpkBytes: userPak, files: [{ path: TROOPER_TRACER_REMOVAL.vpkPath, bytes: npcUnits }] });
+  assert.deepEqual(merged.replaced, []);
   const files = readVpk(writeVpk(merged.files));
   const byPath = new Map(files.map((file) => [file.path, file.bytes]));
   assert.deepEqual([...byPath.keys()].sort(), [OUTPUT_VDATA_PATH, TROOPER_TRACER_REMOVAL.vpkPath].sort());
   assert.deepEqual(byPath.get(OUTPUT_VDATA_PATH), abilities.vdataBytes);
   assert.deepEqual(byPath.get(TROOPER_TRACER_REMOVAL.vpkPath), npcUnits);
 
-  const again = mergeIntoCustomPassiveVpk({ vpkBytes: writeVpk(merged.files), vdataBytes: npcUnits });
-  assert.equal(again.replaced, true);
+  const again = mergeIntoCustomPassiveVpk({ vpkBytes: writeVpk(merged.files), files: [{ path: TROOPER_TRACER_REMOVAL.vpkPath, bytes: npcUnits }] });
+  assert.deepEqual(again.replaced, [TROOPER_TRACER_REMOVAL.vpkPath]);
   assert.equal(again.files.length, 2);
 });
 
 test('merge rejects a VPK that is not a Custom Passive build', () => {
   const pak = writeVpk([{ path: 'scripts/heroes.vdata_c', bytes: new Uint8Array([1, 2, 3]) }]);
-  assert.throws(() => mergeIntoCustomPassiveVpk({ vpkBytes: pak, vdataBytes: new Uint8Array([0]) }), /no scripts\/abilities\.vdata_c/);
+  assert.throws(() => mergeIntoCustomPassiveVpk({ vpkBytes: pak, files: [] }), /no scripts\/abilities\.vdata_c/);
+});
+
+test('buildRemovalFiles applies the selected removals once per target file', async () => {
+  const template = new Uint8Array(await readFile(TEMPLATE_URL));
+  const loads = [];
+  const files = await buildRemovalFiles(['trooper-tracers'], async (target) => { loads.push(target.vpkPath); return template; });
+  assert.deepEqual(loads, [TROOPER_TRACER_REMOVAL.vpkPath]);
+  assert.equal(files.length, 1);
+  assert.deepEqual(files[0].bytes, buildTracerRemovalVdata({ templateBytes: template }));
+  assert.equal(createHash('sha256').update(template).digest('hex'), TROOPER_TRACER_REMOVAL.templateSha256, 'cached template bytes must not be patched in place');
+});
+
+test('buildRemovalFiles rejects an empty or unknown selection', async () => {
+  await assert.rejects(buildRemovalFiles([], async () => new Uint8Array()), /Pick at least one removal/);
+  await assert.rejects(buildRemovalFiles(['nope'], async () => new Uint8Array()), /Unknown removal: nope/);
+});
+
+test('every removal names a base-game icon that ships with the page', async () => {
+  for (const edit of REMOVAL_EDITS) {
+    const icon = await readFile(new URL(`../public/${edit.icon}`, import.meta.url));
+    assert.ok(icon.byteLength > 0, edit.id);
+  }
 });

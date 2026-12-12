@@ -1,13 +1,37 @@
 ---
 import RemovalPage from '../components/RemovalPage.jsx';
+import '../styles/removal.css';
+
+const base = import.meta.env.BASE_URL;
+const shopFonts = `${base}assets/deadlock/panorama/fonts/`;
+const removalAssets = `${base}assets/removal/`;
 ---
 
 <html lang="en">
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <meta name="robots" content="noindex" />
-    <title>Custom Passive Removal (prototype)</title>
+    <meta name="generator" content={Astro.generator} />
+    <title>Removal · Deadlock Custom Passive</title>
+    <link rel="preload" href={`${shopFonts}valveoracle-semibold.ttf`} as="font" type="font/ttf" crossorigin="anonymous" />
+    <link rel="preload" href={`${removalAssets}fonts/reaver-bold.otf`} as="font" type="font/otf" crossorigin="anonymous" />
+    <style is:inline set:html={`
+      @font-face { font-family: VALVEOracle; src: url("${shopFonts}valveoracle-semibold.ttf") format("truetype"); font-weight: 600 700; font-display: swap; }
+      @font-face { font-family: VALVEOracle; src: url("${shopFonts}valveoracle-medium.ttf") format("truetype"); font-weight: 500; font-display: swap; }
+      @font-face { font-family: Reaver; src: url("${removalAssets}fonts/reaver-bold.otf") format("opentype"); font-display: swap; }
+      /* Retail Demo has letters, digits, space, comma and period only; the stack falls back to Jost. */
+      @font-face { font-family: Retail; src: url("${removalAssets}fonts/retaildemo-regular.otf") format("opentype"); font-weight: 400; font-display: swap; }
+      @font-face { font-family: Retail; src: url("${removalAssets}fonts/retaildemo-semibold.otf") format("opentype"); font-weight: 600; font-display: swap; }
+      @font-face { font-family: Retail; src: url("${removalAssets}fonts/retaildemo-bold.otf") format("opentype"); font-weight: 700; font-display: swap; }
+      @font-face { font-family: Jost; src: url("${removalAssets}fonts/jost-regular.ttf") format("truetype"); font-weight: 400; font-display: swap; }
+      @font-face { font-family: Jost; src: url("${removalAssets}fonts/jost-medium.ttf") format("truetype"); font-weight: 500 700; font-display: swap; }
+      :root {
+        --rm-paper: url("${removalAssets}images/textures/paper_tile_1k_02_dark_psd.webp");
+        --rm-nav-brush: url("${removalAssets}images/main_menu/nav_bg_01.svg");
+        --rm-wash: url("${removalAssets}images/global/wash_rectangle_bg_psd.webp");
+        --rm-speckle: url("${removalAssets}images/main_menu/text_speckle_mask_main_psd.webp");
+      }
+    `} />
   </head>
   <body>
     <RemovalPage client:load />

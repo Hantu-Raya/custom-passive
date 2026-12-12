@@ -22,21 +22,27 @@ Presets only change the selected IDs and output template; every shop item stays 
 ## Source ownership
 
 ```text
-src/pages/index.astro (imports src/styles/global.css)
+src/pages/index.astro (imports supportFooter.css, global.css, pageSwitch.css in that order)
   -> src/components/CustomPassiveShop.jsx (client:load)
        -> src/data/deadlockItems.generated.js
        -> src/lib/presetTemplates.js <- src/data/gamebananaSources.generated.js
        -> src/lib/packageBuilder.js
             -> source2PassiveFlags.js -> passiveFlagTemplate.js
             -> source2ResourceCompression.js -> vpkWriter.js -> archiveWriter.js -> download.js
+       -> src/lib/tierBoard.js, shopFilterSelection.js, popularItems.js, webVersion.js
+       -> src/lib/buildHandoff.js, removalEdits.js, removalSelection.js (the removal question; see "Removal page")
+       -> src/components/PageSwitch.jsx, src/components/SupportFooter.jsx (shared with /removal)
 ```
 
-- `CustomPassiveShop.jsx` owns UI state: selected item IDs, active tab/search/filters, preset mode, template gate, status strings, predictive hover, and build/download actions.
+- `CustomPassiveShop.jsx` owns UI state: selected item IDs, active tab/search/filters, preset mode, template gate, status strings, predictive hover, the removal question, and build/download actions.
+- `tierBoard.js` groups the catalog into the tier boards; `popularItems.js` is the Popular tab's deadlock-api client (Runtime rules); `webVersion.js` reads and compares `version.json` (Runtime rules).
+- `filterImport.js` reads the selected IDs back out of a filter VPK or archive. Only `test/filterImport.test.js` uses it; no page imports it.
+- `bytes.js` normalizes byte inputs, `crc32.js` serves `vpkWriter.js`, and `nodeModuleShim.js` stands in for Node's `module` in the browser bundle (alias in `astro.config.mjs`).
 - `deadlockItems.generated.js` provides `DEADLOCK_ITEMS` (catalog, search, tabs, icons, costs, activation badges), `PASSIVE_FLAG_TYPE_OFFSETS` (item ID → Binary KV3 passive-flag offset), and `TIER_COSTS`.
 - `shopFilters.generated.js` provides deeply frozen `SHOP_FILTER_TREE` and `SHOP_FILTER_UI`, extracted from stock Panorama layouts/styles and English localization with oracle-verified memberships. `shopFilterSelection.js` shares the order-preserving group expansion, OR filtering and search predicate between UI and tests.
 - `presetTemplates.js` adapts generated GameBanana metadata into `REQUIRED_GAMEBANANA_TEMPLATE` (including `downloadPageUrl`, `https://gamebanana.com/mods/download/601444#FileInfo_<fileId>`), `PRESET_TEMPLATE_IDS`, `PRESET_TEMPLATES` and `getPresetTemplate()`.
 - `packageBuilder.js` loads templates and verifies their SHA-256, then assembles the package payload.
-- `source2BinaryKv3.js` parses and rebuilds Source 2 resources; `source2PassiveFlags.js` scans passive-flag offsets; `passiveFlagTemplate.js` patches and reads flag bytes.
+- `source2BinaryKv3.js` parses and rebuilds Source 2 resources and uncompresses zstd KV3 (our compiled templates) or LZ4 KV3 (stock game files, given `decompressLz4`); `source2PassiveFlags.js` scans passive-flag offsets; `passiveFlagTemplate.js` patches and reads flag bytes; `source2Kv3Walker.js` walks every string node with its key path and slot offset (Removal).
 - `vpkWriter.js`/`vpkReader.js` write and read browser-safe VPK v2. `archiveWriter.js`/`archiveExtractor.js`/`sevenZipWasm.js` wrap `7z-wasm` and depend on `public/7zz.wasm`.
 - `scripts/generate-custom-passive-data.mjs` is the authoritative catalog, default test template and WebP asset generator. `scripts/generate-preset-templates.mjs` generates the preset templates and verifies archive selections. `scripts/sync-gamebanana-mod.mjs` syncs GameBanana metadata. `scripts/inject-stock-external-refs.mjs` restores the stock RERL block after each compile.
 - Source2Viewer cannot decode some 6779 textures (KV3 value type 26 in their RED2 edit-info block). `generate:data` recovers any referenced PNG that is still missing by extracting the raw `vtex_c`, dropping the RED2 block entry and decoding that copy; it logs which textures it recovered. Source2Viewer writes `exceptions.txt` to the working directory on such failures (gitignored).
@@ -50,6 +56,7 @@ src/pages/index.astro (imports src/styles/global.css)
   3. `passiveFlagTemplate.js` copies the bytes, resets every known flag to false, then sets the selected IDs true.
   4. `source2ResourceCompression.js` zstd-compresses Binary KV3 buffers and updates the Source 2 compressed-size fields.
   5. `vpkWriter.js` writes a VPK v2 with `scripts/abilities.vdata_c`; `archiveWriter.js` wraps it in a `.7z`; `download.js` triggers the download.
+- Before any of that, Build & Download asks the removal question while `REMOVAL_EDITS` is not empty: No runs the steps above, Yes stops after step 5's VPK and hands it to `/removal/` (see "Removal page"). Clicking Build & Download again or Escape closes the question.
 
 ## Removal page
 
@@ -114,8 +121,12 @@ Generators assume these local paths. `DEADLOCK_MODS_REPO` replaces the mods chec
 npm test          # node:test unit/integration
 npm run build
 npm run test:e2e  # Playwright, http://127.0.0.1:4321/custom-passive/
-npm run check     # generate:data + generate:presets + test + build + test:e2e
+npm run check     # generate:data + generate:presets + generate:removal + test + build + test:e2e
 ```
+
+- After `npm run build` or a generator runs next to `npm run dev`, the dev server can fail with "Failed to fetch dynamically imported module .../.vite/deps/7z-wasm.js" (stale dependency cache) or 404 recreated public files. Restart it before trusting a failing e2e run. To test what Pages serves, `npm run build && npm run preview` and point Playwright's `baseURL` at it.
+- With `CI` set, Playwright does not reuse a running server and stops on "port already used"; stop the dev server first.
+- The `visual` project's baselines in `e2e/__screenshots__/` predate the SHOP · REMOVAL switch and the removal question in the build panel; refresh them (`npx playwright test --project=visual --update-snapshots`) on a machine with the template archive, then review the images.
 
 UI or browser-build changes need at least `npm test`, `npm run build` and `npm run test:e2e`. Generator, template or catalog changes need `npm run check`. Playwright starts `npm run dev -- --host 127.0.0.1`, reuses an existing server outside CI, and uploads `addons/${REQUIRED_GAMEBANANA_TEMPLATE.fileName}`, so that archive must be present.
 

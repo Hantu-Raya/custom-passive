@@ -16,6 +16,7 @@ Hosted app: <https://hantu-raya.github.io/custom-passive/>
 - Writes a browser-generated `.7z` archive containing one VPK with `scripts/abilities.vdata_c`.
 - Serves generated shop and item art as pruned WebP assets for lower bandwidth.
 - Keeps archive processing local. There is no server-side upload or build step.
+- Adds removals to a finished build on `/custom-passive/removal/` (trooper bullet tracers first). Build & Download asks first; Yes carries the build there without a re-upload, and the result keeps the Shop's file name.
 
 ## Supported inputs
 
@@ -50,6 +51,12 @@ npm run generate:data
 ```
 
 This also prunes unused extracted shop art, converts runtime assets to WebP with `ffmpeg`, and writes the default template fixture under `test/fixtures/`.
+
+Regenerate the Removal page's stock `npc_units.vdata_c` template, its tracer offsets, and its base-game art and fonts after every Deadlock update (the download replaces the whole file, so a stale template would ship old trooper data):
+
+```bash
+npm run generate:removal
+```
 
 ## Updating GameBanana templates
 

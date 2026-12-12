@@ -1,0 +1,42 @@
+{
+  "shopDefault": {
+    "fileName": "filter_for_passive_items_12_11.7z",
+    "vpks": [
+      {
+        "name": "pak04_dir.vpk",
+        "size": 470417,
+        "sha256": "f570817f2871b529723414fb7ed816b3068fb370c1fb229088e3d0bfe08a0139"
+      }
+    ]
+  },
+  "shopPlusAllRemovals": {
+    "fileName": "filter_for_passive_items_12_11.7z",
+    "vpks": [
+      {
+        "name": "pak04_dir.vpk",
+        "size": 756748,
+        "sha256": "515a5e802d63f64ed1411efe7c6904a50729c446f71946e3b320bdd4d7bb3256"
+      }
+    ]
+  },
+  "removalAutoWithShopPicks": {
+    "fileName": "filter_for_passive_items_12_11.7z",
+    "vpks": [
+      {
+        "name": "pak04_dir.vpk",
+        "size": 756748,
+        "sha256": "f86130c759f986b2db3daf7bbc47ddd2e06c5a6a5e822fe6095883128fcbebf3"
+      }
+    ]
+  },
+  "removalOnlyAllCards": {
+    "fileName": "removal_trooper_effects_12_11.7z",
+    "vpks": [
+      {
+        "name": "pak06_dir.vpk",
+        "size": 286362,
+        "sha256": "26048363b3f75c8f840db41f116742ab31b2f71f07e50350dbd7b6e7f389d92b"
+      }
+    ]
+  }
+}

@@ -538,5 +538,10 @@ export const NPC_REMOVAL = Object.freeze({
         Object.freeze({"record":"npc_super_neutral","weapon":null,"field":"m_DyingFinalExplosion","offset":72032,"stringId":376,"value":"particles/npc/npc_explode.vpcf"})
       ])
     })
-  })
+  }),
+  emptyParticle: "particles/generic/null.vpcf_c",
+  emptyParticleTemplatePath: "templates/removal/particles/null.vpcf_c.template",
+  emptyParticleSha256: "8803c78be0bd5e59d4e6b1405d727a5a75717b07eb5d88655c20a6578ac0324e",
+  particleOverrides: {"guardians":{"headFire":["particles/trooper/tier1_boss_head_ambient.vpcf_c","particles/trooper/tier1_boss_head_ambient_friendly.vpcf_c"],"wakeFlare":["particles/trooper/tier1_boss_head_ambient_start.vpcf_c"],"meleeHits":["particles/npc/tier1boss/tier1boss_melee.vpcf_c","particles/npc/tier1boss/tier1boss_melee_stomp_hit.vpcf_c","particles/npc/tier1boss/tier1boss_melee_staff.vpcf_c","particles/npc/tier1boss/tier1boss_melee_staff_backswing.vpcf_c"]},"walkers":{"headFire":["particles/npc/tier2boss/tier2_boss_head_ambient.vpcf_c","particles/npc/tier2boss/tier2_boss_head_enemy_ambient.vpcf_c"]}},
+  abilities: {"walkers":{"gun":{"record":"citadel_weapon_bosstier2_set","fields":["m_mapWeaponInfos/primary/m_szBulletTravelTracerParticle","m_mapWeaponInfos/primary/m_szMuzzleFlashEffectName","m_mapWeaponInfos/primary/m_mapImpactEffects/default/m_strParticle","m_mapWeaponInfos/primary/m_mapImpactEffects/concrete/m_strParticle","m_mapWeaponInfos/primary/m_mapImpactEffects/solidmetal/m_strParticle","m_mapWeaponInfos/primary/m_mapImpactEffects/wood/m_strParticle","m_mapWeaponInfos/primary/m_mapImpactEffects/wood_plank/m_strParticle","m_mapWeaponInfos/primary/m_mapImpactEffects/portals/m_strParticle","m_mapWeaponInfos/primary/m_strWeaponImpactEffect"]}}}
 });

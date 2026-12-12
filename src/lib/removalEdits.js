@@ -1,15 +1,24 @@
 // /removal: patch selected removals into stock vdata templates and add the
 // results to a VPK the user already built on the main page.
+// A removal can do three things: blank strings in a stock npc_units.vdata_c, replace particle files with the
+// game's empty particle (effects set on models and animation clips), and blank strings in the user's own
+// abilities.vdata_c (effects of units whose weapons live there, like the Walker's gun).
 import { NPC_REMOVAL } from '../data/npcRemoval.generated.js';
-import { KV3_EMPTY_STRING_ID } from './source2Kv3Walker.js';
+import { KV3_EMPTY_STRING_ID, walkBinaryKv3Strings } from './source2Kv3Walker.js';
 import { readVpk } from './vpkReader.js';
 
-const ABILITIES_PATH = 'scripts/abilities.vdata_c';
+export const ABILITIES_PATH = 'scripts/abilities.vdata_c';
 
 const NPC_UNITS_TARGET = Object.freeze({
   vpkPath: NPC_REMOVAL.vpkPath,
   templatePath: NPC_REMOVAL.templatePath,
   templateSha256: NPC_REMOVAL.templateSha256
+});
+
+const EMPTY_PARTICLE_TARGET = Object.freeze({
+  vpkPath: NPC_REMOVAL.emptyParticle,
+  templatePath: NPC_REMOVAL.emptyParticleTemplatePath,
+  templateSha256: NPC_REMOVAL.emptyParticleSha256
 });
 
 // Base-game icons extracted from pak01 by scripts/generate-removal-template.mjs (PAK_IMAGES).
@@ -32,6 +41,8 @@ function unitSlots(unit) {
   return Object.freeze(Object.values(effects).flat());
 }
 
+// `overrides`: particle files the download replaces with the empty particle.
+// `abilities`: [{ record, fields }] blanked in the user's abilities.vdata_c.
 function npcUnitsEdit({ unit, ...card }) {
   const slots = unitSlots(unit);
   return Object.freeze({
@@ -39,7 +50,9 @@ function npcUnitsEdit({ unit, ...card }) {
     changes: Object.freeze(card.changes.map((change) => Object.freeze(change))),
     target: NPC_UNITS_TARGET,
     slots,
-    patch: (bytes) => blankStringSlots(bytes, slots)
+    patch: (bytes) => blankStringSlots(bytes, slots),
+    overrides: Object.freeze(Object.values(NPC_REMOVAL.particleOverrides[unit] || {}).flat()),
+    abilities: Object.freeze(Object.values(NPC_REMOVAL.abilities[unit] || {}))
   });
 }
 
@@ -69,16 +82,18 @@ export const REMOVAL_EDITS = Object.freeze([
     units: 'Guardians',
     title: 'Guardian effects',
     question: 'Remove Guardian effects?',
-    summary: 'Guardians fire and strike without the bullet trail, muzzle flash, hit spark and swing effect.',
+    summary: 'Guardians fire and strike without the bullet trail, muzzle flash, hit spark and strike effects, and their head fire is out.',
     scope: 'Every Guardian, in the lanes and at the bases',
     icon: ICONS.guardian,
     changes: [
       { label: 'Bullet trail', text: 'Guardian shots leave no bullet trail. Lane Guardians and the Guardians at each base.' },
       { label: 'Muzzle flash', text: 'No flash at the gun when a Guardian fires.' },
       { label: 'Hit spark', text: 'No spark where a Guardian shot hits the ground, a wall or metal. Blood on a hit hero still shows.' },
-      { label: 'Melee swing', text: 'Base Guardians strike up close without the wind-up and hit effect. Lane Guardians have no melee.' }
+      { label: 'Melee swing', text: 'Base Guardians strike up close without the wind-up and hit effect.' },
+      { label: 'Melee hits', text: "Lane Guardians' punch, stomp and staff strikes land without the glow, dust, shockwave and swing trail. The glow before each strike still shows." },
+      { label: 'Head fire', text: "No fire, embers or glow on a lane Guardian's head, for either team, and no flare when it wakes up." }
     ],
-    note: `${LOOK_ONLY} The beam toward a Guardian's target stays, so you can still see who it is aiming at.`
+    note: `${LOOK_ONLY} The beam toward a Guardian's target stays, so you can still see who it is aiming at, and so does the glow that warns of a strike.`
   }),
   npcUnitsEdit({
     id: 'walker-effects',
@@ -86,14 +101,16 @@ export const REMOVAL_EDITS = Object.freeze([
     units: 'Walkers',
     title: 'Walker effects',
     question: 'Remove Walker effects?',
-    summary: 'Walkers strike without the wind-up and swing effect, and show no effect while staggered.',
+    summary: 'Walkers fire and strike without the bullet trail, muzzle flash, hit spark and swing effect, show no effect while staggered, and their head fire is out.',
     scope: 'Every Walker',
     icon: ICONS.walker,
     changes: [
       { label: 'Melee swing', text: 'Walkers strike up close without the wind-up and swing effect.' },
-      { label: 'Stagger', text: 'No effect on a Walker while it is staggered.' }
+      { label: 'Stagger', text: 'No effect on a Walker while it is staggered.' },
+      { label: 'Head fire', text: "No fire, smoke, embers or glow on a Walker's head, for either team." },
+      { label: 'Gun', text: 'Walker shots leave no bullet trail, muzzle flash or hit spark. Blood on a hit hero still shows. Needs a build with the passive filter: a removals-only download leaves the gun as is.' }
     ],
-    note: `${LOOK_ONLY} The stomp warning and range ring stay; you can no longer see when a Walker is staggered.`
+    note: `${LOOK_ONLY} The stomp warning, range ring, laser, rockets and shockwave stay; you can no longer see when a Walker is staggered.`
   }),
   npcUnitsEdit({
     id: 'shrine-effects',
@@ -216,7 +233,9 @@ export function buildTracerRemovalVdata({ templateBytes, slots = NPC_REMOVAL.uni
   return blankStringSlots(new Uint8Array(templateBytes), slots);
 }
 
-// Applies the selected removals and returns uncompressed [{ path, bytes }], one per target file.
+// Applies the selected removals' npc_units edits and particle overrides. Returns [{ path, bytes, compiled }]:
+// npc_units.vdata_c comes back uncompressed (compiled: false) for the caller to compress; each override is the
+// stock empty particle as is (compiled: true). Abilities edits need the user's own file: see patchAbilitiesVdata.
 export async function buildRemovalFiles(selectedIds, loadTemplate = loadRemovalTemplate) {
   const edits = REMOVAL_EDITS.filter((edit) => selectedIds.includes(edit.id));
   const unknown = selectedIds.filter((id) => !EDIT_BY_ID.has(id));
@@ -232,9 +251,59 @@ export async function buildRemovalFiles(selectedIds, loadTemplate = loadRemovalT
   for (const { target, edits: group } of byTarget.values()) {
     const bytes = new Uint8Array(await loadTemplate(target));
     for (const edit of group) edit.patch(bytes);
-    files.push({ path: target.vpkPath, bytes });
+    files.push({ path: target.vpkPath, bytes, compiled: false });
+  }
+  const overrides = [...new Set(edits.flatMap((edit) => edit.overrides))];
+  if (overrides.length > 0) {
+    const empty = new Uint8Array(await loadTemplate(EMPTY_PARTICLE_TARGET));
+    for (const overridePath of overrides) files.push({ path: overridePath, bytes: empty, compiled: true });
   }
   return files;
+}
+
+// The abilities.vdata_c edits of the selected removals, as [{ record, fields }]; empty when none.
+export function abilitiesEditsFor(selectedIds) {
+  return REMOVAL_EDITS.filter((edit) => selectedIds.includes(edit.id)).flatMap((edit) => edit.abilities);
+}
+
+// Blanks each { record, fields } string in an uncompressed abilities.vdata_c, in place, found by walking it, so any
+// preset or item build works. A field already blank (a build that went through Removal before) is left as is;
+// a missing record or field fails, since the edit would be partial.
+export function blankAbilitiesFields(bytes, abilityEdits) {
+  const wanted = new Map(abilityEdits.flatMap(({ record, fields }) => fields.map((field) => [`${record}/${field}`, null])));
+  walkBinaryKv3Strings(bytes, (node) => {
+    const key = node.path.join('/');
+    if (wanted.has(key)) wanted.set(key, node);
+  });
+  const missing = [...wanted].filter(([, node]) => !node).map(([key]) => key);
+  if (missing.length > 0) throw new Error(`This build's ${ABILITIES_PATH} has no ${missing.join(', ')}; rebuild it on the Shop`);
+  const slots = [...wanted.values()]
+    .filter((node) => node.value !== '')
+    .map((node) => ({ record: node.path[0], field: node.path.slice(1).join('/'), offset: node.slotOffset, stringId: node.stringId }));
+  return blankStringSlots(bytes, slots);
+}
+
+// Applies the abilities edits to a compiled (zstd) abilities.vdata_c from a Shop build and recompresses it.
+export async function patchAbilitiesVdata(compiledBytes, abilityEdits) {
+  const { compressSource2Resource, uncompressSource2ResourceZstd } = await import('./source2ResourceCompression.js');
+  const bytes = await uncompressSource2ResourceZstd(compiledBytes);
+  blankAbilitiesFields(bytes, abilityEdits);
+  return compressSource2Resource(bytes);
+}
+
+// Finds abilities.vdata_c among a build's files and returns it with the abilities edits applied.
+export async function patchAbilitiesInFiles(files, abilityEdits) {
+  const abilities = files.find((file) => normalizePath(file.path) === ABILITIES_PATH);
+  if (!abilities) throw new Error(`This build has no ${ABILITIES_PATH} to edit`);
+  return { path: abilities.path, bytes: await patchAbilitiesVdata(abilities.bytes, abilityEdits) };
+}
+
+// "scripts/npc_units.vdata_c and 9 effect files": file paths for the status line, particle overrides counted.
+export function describeFilePaths(paths) {
+  const effects = paths.filter((filePath) => normalizePath(filePath).startsWith('particles/'));
+  const named = paths.filter((filePath) => !effects.includes(filePath));
+  const parts = [...named, effects.length > 0 && `${effects.length} effect file${effects.length === 1 ? '' : 's'}`].filter(Boolean);
+  return parts.length > 1 ? `${parts.slice(0, -1).join(', ')} and ${parts.at(-1)}` : parts[0] || '';
 }
 
 // Reads the user's VPK, keeps every file, and adds or replaces each given file.

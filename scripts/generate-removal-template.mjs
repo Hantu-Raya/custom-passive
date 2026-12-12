@@ -9,6 +9,7 @@ import path from 'node:path';
 import { uncompressSource2Resource } from '../src/lib/source2BinaryKv3.js';
 import { KV3_TYPE, walkBinaryKv3Strings } from '../src/lib/source2Kv3Walker.js';
 import { decompressLz4Block } from './lib/lz4Block.mjs';
+import { zstdDecompressSync } from 'node:zlib';
 
 const MODS_REPO = (process.env.DEADLOCK_MODS_REPO || 'F:/Users/FoxOS_User/Desktop/Deadlock-mods-collection').replace(/\\/g, '/').replace(/\/$/, '');
 const CITADEL = (process.env.DEADLOCK_CITADEL || 'G:/SteamLibrary/steamapps/common/Deadlock/game/citadel').replace(/\\/g, '/').replace(/\/$/, '');
@@ -142,6 +143,48 @@ const UNITS = Object.freeze([
   }
 ]);
 
+// Effects set outside npc_units.vdata_c, on the unit's model and animation clips. Each listed particle is
+// replaced in the download by the game's own empty particle, so it and every child it starts draw nothing.
+// Only particles these units alone use belong here (each is named for its unit; see AGENTS.md for the check).
+const EMPTY_PARTICLE = 'particles/generic/null.vpcf_c';
+const EMPTY_PARTICLE_TEMPLATE = 'templates/removal/particles/null.vpcf_c.template';
+const PARTICLE_OVERRIDES = Object.freeze({
+  guardians: {
+    // Team-coloured fire, embers and light on the brazier head, all match long (model).
+    headFire: ['particles/trooper/tier1_boss_head_ambient.vpcf_c', 'particles/trooper/tier1_boss_head_ambient_friendly.vpcf_c'],
+    // Flare when a Guardian wakes up (dormant_to_active_idle clip).
+    wakeFlare: ['particles/trooper/tier1_boss_head_ambient_start.vpcf_c'],
+    // Where each melee strike lands (melee_close_range_01/02 and melee_long_range_attack clips).
+    // The wind-ups before them (tier1boss_melee_start, _staff_start, _stomp) stay: they warn of the hit.
+    meleeHits: [
+      'particles/npc/tier1boss/tier1boss_melee.vpcf_c',
+      'particles/npc/tier1boss/tier1boss_melee_stomp_hit.vpcf_c',
+      'particles/npc/tier1boss/tier1boss_melee_staff.vpcf_c',
+      'particles/npc/tier1boss/tier1boss_melee_staff_backswing.vpcf_c'
+    ]
+  },
+  walkers: {
+    // Team-coloured fire, smoke, embers and light on the Walker's head, all match long (model).
+    headFire: ['particles/npc/tier2boss/tier2_boss_head_ambient.vpcf_c', 'particles/npc/tier2boss/tier2_boss_head_enemy_ambient.vpcf_c']
+  }
+});
+
+// Effects set in scripts/abilities.vdata_c, the file the Shop builds. Removal blanks them in the user's own build,
+// found by record and field, so every preset works. The fields come from the Shop's preset templates.
+const PRESET_ABILITIES_TEMPLATES = Object.freeze(['passive-only', 'passive-and-active', 'passive-and-active-no-behavior']
+  .map((preset) => `public/templates/gamebanana/${preset}/scripts/abilities.vdata_c.template`));
+const ABILITY_EDITS = Object.freeze({
+  walkers: {
+    // The Walker's gun: bullet trail, muzzle flash and the spark per surface. Blood on a hit hero stays.
+    gun: {
+      record: 'citadel_weapon_bosstier2_set',
+      match: (p) => weaponKey('m_szBulletTravelTracerParticle')(p) || weaponKey('m_szMuzzleFlashEffectName')(p) || weaponKey('m_strWeaponImpactEffect')(p)
+        || (p.length === 6 && p[1] === 'm_mapWeaponInfos' && p[3] === 'm_mapImpactEffects' && p[4] !== 'flesh' && p[5] === 'm_strParticle'),
+      count: 9
+    }
+  }
+});
+
 function fail(message) {
   console.error(message);
   process.exit(1);
@@ -190,6 +233,57 @@ async function extractTemplate() {
   execFileSync(VPKEDIT_CLI, ['--no-progress', '--extract', VPK_MEMBER, '--output', extracted, PAK01], { stdio: 'pipe' });
   const stock = new Uint8Array(await readFile(extracted));
   return { template: uncompressSource2Resource(stock, { decompressLz4: decompressLz4Block }), stockSha256: createHash('sha256').update(stock).digest('hex') };
+}
+
+// The empty particle and a check that every override target still exists in pak01.
+async function collectParticleOverrides() {
+  if (REUSE_TEMPLATE) {
+    const generated = await readFile(GENERATED_PATH, 'utf8').catch(() => '');
+    const recorded = generated.match(/emptyParticleSha256: "([0-9a-f]{64})"/)?.[1] || fail('--reuse-template needs emptyParticleSha256 from an earlier full run');
+    const bytes = new Uint8Array(await readFile(`public/${EMPTY_PARTICLE_TEMPLATE}`));
+    if (createHash('sha256').update(bytes).digest('hex') !== recorded) fail(`public/${EMPTY_PARTICLE_TEMPLATE} is not the recorded empty particle; run without --reuse-template`);
+    return bytes;
+  }
+  const scratch = path.resolve('.tmp/removal/overrides');
+  await rm(scratch, { recursive: true, force: true });
+  for (const target of [EMPTY_PARTICLE, ...Object.values(PARTICLE_OVERRIDES).flatMap((unit) => Object.values(unit).flat())]) {
+    const output = path.join(scratch, target);
+    try {
+      execFileSync(VPKEDIT_CLI, ['--no-progress', '--extract', target, '--output', output, PAK01], { stdio: 'pipe' });
+      await readFile(output);
+    } catch {
+      fail(`pak01 has no ${target}; the game renamed or dropped it, review PARTICLE_OVERRIDES`);
+    }
+  }
+  const bytes = new Uint8Array(await readFile(path.join(scratch, EMPTY_PARTICLE)));
+  // particles/generic/null.vpcf is m_nMaxParticles = 0 with no operators or children; keep it that small.
+  if (bytes.byteLength > 4096) fail(`${EMPTY_PARTICLE} is ${bytes.byteLength} bytes; check it is still empty`);
+  await mkdir(path.dirname(`public/${EMPTY_PARTICLE_TEMPLATE}`), { recursive: true });
+  await writeFile(`public/${EMPTY_PARTICLE_TEMPLATE}`, bytes);
+  return bytes;
+}
+
+// The field paths each abilities edit blanks; every preset template must have the same ones.
+async function collectAbilityFields() {
+  const found = {};
+  for (const templatePath of PRESET_ABILITIES_TEMPLATES) {
+    const template = uncompressSource2Resource(new Uint8Array(await readFile(templatePath)), { decompressLz4: decompressLz4Block, decompressZstd: zstdDecompressSync });
+    for (const [unit, edits] of Object.entries(ABILITY_EDITS)) {
+      for (const [id, edit] of Object.entries(edits)) {
+        const fields = [];
+        walkBinaryKv3Strings(template, (node) => {
+          if (node.path[0] !== edit.record || !edit.match(node.path)) return;
+          if (node.type !== KV3_TYPE.STRING || !node.value.endsWith('.vpcf')) fail(`${templatePath}: ${node.path.join('/')} is not a particle`);
+          fields.push(node.path.slice(1).join('/'));
+        });
+        if (fields.length !== edit.count) fail(`${templatePath}: ${unit}.${id} has ${fields.length} fields, expected ${edit.count}`);
+        const key = `${unit}.${id}`;
+        if (found[key] && JSON.stringify(found[key]) !== JSON.stringify(fields)) fail(`${templatePath}: ${key} fields differ between presets`);
+        found[key] = fields;
+      }
+    }
+  }
+  return found;
 }
 
 // Every record name in the file, for units given by recordPattern.
@@ -252,7 +346,7 @@ function collectSlots(template) {
   return slots;
 }
 
-function generatedSource({ template, stockSha256, slots }) {
+function generatedSource({ template, stockSha256, slots, emptyParticle, abilityFields }) {
   const freezeList = (list, indent) => [
     'Object.freeze([',
     list.map((slot) => `${indent}  Object.freeze(${JSON.stringify(slot)})`).join(',\n'),
@@ -271,7 +365,14 @@ function generatedSource({ template, stockSha256, slots }) {
       unit.effects.map((effect) => `      ${effect.id}: ${freezeList(slots[unit.id][effect.id], '      ')}`).join(',\n'),
       '    })'
     ].join('\n')).join(',\n'),
-    '  })',
+    '  }),',
+    `  emptyParticle: ${JSON.stringify(EMPTY_PARTICLE)},`,
+    `  emptyParticleTemplatePath: ${JSON.stringify(EMPTY_PARTICLE_TEMPLATE)},`,
+    `  emptyParticleSha256: ${JSON.stringify(createHash('sha256').update(emptyParticle).digest('hex'))},`,
+    // Particle files the download replaces with the empty particle, per unit and effect.
+    `  particleOverrides: ${JSON.stringify(PARTICLE_OVERRIDES)},`,
+    // scripts/abilities.vdata_c strings blanked in the user's build: { record, fields }.
+    `  abilities: ${JSON.stringify(Object.fromEntries(Object.entries(ABILITY_EDITS).map(([unit, edits]) => [unit, Object.fromEntries(Object.entries(edits).map(([id, edit]) => [id, { record: edit.record, fields: abilityFields[`${unit}.${id}`] }]))])))}`,
     '});',
     ''
   ].join('\n');
@@ -280,15 +381,18 @@ function generatedSource({ template, stockSha256, slots }) {
 async function main() {
   const { template, stockSha256 } = REUSE_TEMPLATE ? await reuseTemplate() : await extractTemplate();
   const slots = collectSlots(template);
+  const emptyParticle = await collectParticleOverrides();
+  const abilityFields = await collectAbilityFields();
   if (!REUSE_TEMPLATE) {
     await mkdir(path.dirname(`public/${TEMPLATE_PATH}`), { recursive: true });
     await writeFile(`public/${TEMPLATE_PATH}`, template);
   }
-  await writeFile(GENERATED_PATH, generatedSource({ template, stockSha256, slots }));
+  await writeFile(GENERATED_PATH, generatedSource({ template, stockSha256, slots, emptyParticle, abilityFields }));
   await rm(LEGACY_GENERATED_PATH, { force: true });
   for (const unit of UNITS) {
     console.log(`${unit.id}: ${unit.effects.map((effect) => `${slots[unit.id][effect.id].length} ${effect.id}`).join(', ')}`);
   }
+  console.log(`Overrides: ${Object.entries(PARTICLE_OVERRIDES).map(([unit, effects]) => `${unit} ${Object.values(effects).flat().length}`).join(', ')}; abilities: ${Object.entries(abilityFields).map(([key, fields]) => `${key} ${fields.length}`).join(', ')}.`);
   console.log(`Generated ${GENERATED_PATH} from ${template.byteLength} template bytes.`);
   if (!REUSE_TEMPLATE) await extractStyleAssets();
 }

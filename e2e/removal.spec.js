@@ -143,6 +143,17 @@ async function downloadVpk(page, archiveName, member) {
   return new Map(readVpk(vpk).map((file) => [file.path, file.bytes]));
 }
 
+// Every string of a compiled (zstd) vdata file, as "path=value" in file order.
+function vdataStrings(bytes) {
+  const out = [];
+  walkBinaryKv3Strings(uncompressSource2Resource(bytes, { decompressZstd: zstdDecompressSync }), (node) => out.push(`${node.path.join('/')}=${node.value}`));
+  return out;
+}
+
+const EMPTY_PARTICLE = readFile(new URL(`../public/${NPC_REMOVAL.emptyParticleTemplatePath}`, import.meta.url));
+const OVERRIDE_PATHS = Object.values(NPC_REMOVAL.particleOverrides).flatMap((unit) => Object.values(unit).flat());
+const WALKER_GUN = NPC_REMOVAL.abilities.walkers.gun;
+
 function selectedPassiveIds(abilitiesBytes) {
   const uncompressed = uncompressSource2Resource(abilitiesBytes, { decompressZstd: zstdDecompressSync });
   return [...readPassiveFlagSelectedItemIds(uncompressed, DEADLOCK_ITEMS.map((item) => item.id))].sort();
@@ -240,6 +251,14 @@ test('with no Shop picks, Removal warns and can leave the passive filter out', a
   const removalsOnly = await downloadVpk(page, 'removal_trooper_effects_12_11.7z', 'pak06_dir.vpk');
   expect([...removalsOnly.keys()]).toEqual([NPC_REMOVAL.vpkPath]);
   expect(trooperEffectsEmpty(removalsOnly.get(NPC_REMOVAL.vpkPath))).toBe(true);
+
+  // The Walker's head fire comes along; its gun lives in abilities.vdata_c, which a removals-only download can't carry.
+  await page.getByTestId('removal-edit-walker-effects').click();
+  const withWalker = await downloadVpk(page, 'removal_trooper_effects_12_11.7z', 'pak06_dir.vpk');
+  const walkerOverrides = Object.values(NPC_REMOVAL.particleOverrides.walkers).flat();
+  expect([...withWalker.keys()].sort()).toEqual([NPC_REMOVAL.vpkPath, ...walkerOverrides].sort());
+  await expect(page.getByTestId('removal-status')).toContainText("The Walker's gun effects need the passive filter, so this download leaves them out.");
+  await expect(page.getByTestId('removal-status')).toContainText('scripts/npc_units.vdata_c and 2 effect files only');
 });
 
 test('a template verified on the Shop also opens Removal', async ({ page }) => {
@@ -340,8 +359,17 @@ test('Yes carries the Shop build to Removal with every removal picked on a first
   expect(download.suggestedFilename()).toBe(shopName);
 
   const files = new Map(readVpk(await extractArchiveMember(await readFile(await download.path()), 'removal.7z', shopMember)).map((file) => [file.path, file.bytes]));
-  expect([...files.keys()].sort()).toEqual([OUTPUT_VDATA_PATH, NPC_REMOVAL.vpkPath].sort());
-  expect(Buffer.from(files.get(OUTPUT_VDATA_PATH)).equals(Buffer.from(shopAbilities))).toBe(true);
+  expect([...files.keys()].sort()).toEqual([OUTPUT_VDATA_PATH, NPC_REMOVAL.vpkPath, ...OVERRIDE_PATHS].sort());
+  // The Guardian and Walker model effects are the stock empty particle.
+  const empty = await EMPTY_PARTICLE;
+  for (const overridePath of OVERRIDE_PATHS) expect(Buffer.from(files.get(overridePath)).equals(empty), overridePath).toBe(true);
+  // The Shop's abilities.vdata_c, with only the Walker gun blanked.
+  const before = vdataStrings(shopAbilities);
+  const after = vdataStrings(files.get(OUTPUT_VDATA_PATH));
+  expect(after).toHaveLength(before.length);
+  const changed = before.flatMap((entry, index) => (entry === after[index] ? [] : [[entry, after[index]]]));
+  expect(changed.map(([, now]) => now).sort()).toEqual(WALKER_GUN.fields.map((field) => `${WALKER_GUN.record}/${field}=`).sort());
+  expect(selectedPassiveIds(files.get(OUTPUT_VDATA_PATH))).toEqual(selectedPassiveIds(shopAbilities));
   const npcUnits = uncompressSource2Resource(files.get(NPC_REMOVAL.vpkPath), { decompressZstd: zstdDecompressSync });
   const effects = { m_szBulletTravelTracerParticle: [], m_szMuzzleFlashEffectName: [], m_MeleeSwingParticle: [] };
   walkBinaryKv3Strings(npcUnits, (node) => {

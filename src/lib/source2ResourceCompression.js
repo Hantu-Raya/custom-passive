@@ -1,4 +1,4 @@
-import { compress, init } from '@bokuweb/zstd-wasm';
+import { compress, decompress, init } from '@bokuweb/zstd-wasm';
 import xxhash from 'xxhash-wasm';
 import {
   BINARY_KV3_COMPRESSION_ZSTD,
@@ -6,7 +6,8 @@ import {
   parseSource2Blocks,
   rebuildSource2Resource,
   source2DataBlockIndex,
-  splitUncompressedKv3Data
+  splitUncompressedKv3Data,
+  uncompressSource2Resource
 } from './source2BinaryKv3.js';
 
 const ZSTD_LEVEL = 10;
@@ -32,6 +33,13 @@ async function addZstdContentChecksum(compressedBytes, uncompressedBytes) {
   out[4] |= 0x04;
   new DataView(out.buffer).setUint32(out.byteLength - 4, checksum, true);
   return out;
+}
+
+// The inverse for our own (zstd) resources, such as a Shop build's abilities.vdata_c. Stock LZ4 resources are not
+// supported here; the Removal page only reads files the Shop compiled.
+export async function uncompressSource2ResourceZstd(resourceBytes) {
+  await ensureZstdReady();
+  return uncompressSource2Resource(resourceBytes, { decompressZstd: (bytes) => decompress(bytes) });
 }
 
 export async function compressSource2Resource(resourceBytes) {

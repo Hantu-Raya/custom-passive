@@ -4,7 +4,7 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { describeAge, loadLastBuild } from '../lib/buildHandoff.js';
 import { downloadBytes } from '../lib/download.js';
-import { buildRemovalFiles, mergeIntoCustomPassiveVpk, REMOVAL_EDITS, REMOVAL_ID_ALIASES } from '../lib/removalEdits.js';
+import { abilitiesEditsFor, buildRemovalFiles, describeFilePaths, mergeIntoCustomPassiveVpk, patchAbilitiesInFiles, REMOVAL_EDITS, REMOVAL_ID_ALIASES } from '../lib/removalEdits.js';
 import { loadRemovalSelection, saveRemovalSelection } from '../lib/removalSelection.js';
 import { readVpk } from '../lib/vpkReader.js';
 import PageSwitch from './PageSwitch.jsx';
@@ -294,10 +294,17 @@ export default function RemovalPage() {
         import('../lib/archiveWriter.js')
       ]);
       const built = await buildRemovalFiles([...selected]);
-      const files = await Promise.all(built.map(async (file) => ({ path: file.path, bytes: await compressSource2Resource(file.bytes) })));
+      // Override particles are stock compiled files already; only npc_units.vdata_c needs compressing.
+      const files = await Promise.all(built.map(async (file) => ({ path: file.path, bytes: file.compiled ? file.bytes : await compressSource2Resource(file.bytes) })));
+      const abilityEdits = abilitiesEditsFor([...selected]);
       if (source.origin === 'auto') {
-        await buildAutomatic({ files, writeVpk, writeSevenZipArchive });
+        await buildAutomatic({ files, abilityEdits, writeVpk, writeSevenZipArchive });
         return;
+      }
+      // Effects set in abilities.vdata_c (the Walker's gun) are blanked in the user's own copy, which then replaces it.
+      if (abilityEdits.length > 0) {
+        const { readVpk } = await import('../lib/vpkReader.js');
+        files.push(await patchAbilitiesInFiles(readVpk(source.vpkBytes), abilityEdits));
       }
       const merged = mergeIntoCustomPassiveVpk({ vpkBytes: source.vpkBytes, files });
       const pak = writeVpk(merged.files);
@@ -308,9 +315,10 @@ export default function RemovalPage() {
         : pak;
       downloadBytes(outputFileName, outputBytes);
       const added = files.map((file) => file.path).filter((filePath) => !merged.replaced.includes(filePath));
-      const changes = [added.length && `adds ${added.join(', ')}`, merged.replaced.length && `replaces ${merged.replaced.join(', ')}`].filter(Boolean).join(' and ');
+      const changes = [added.length && `adds ${describeFilePaths(added)}`, merged.replaced.length && `replaces ${describeFilePaths(merged.replaced)}`].filter(Boolean).join(' and ');
+      const kept = merged.keptPaths.length > 0 ? ` keeps ${describeFilePaths(merged.keptPaths)} and` : '';
       const placement = source.archiveName ? `Extract ${source.memberName} into addons.` : 'Put it in addons.';
-      setStatus({ tone: 'done', text: `Built ${outputFileName}: ${source.memberName} keeps ${merged.keptPaths.join(', ')} and ${changes} (${outputBytes.byteLength.toLocaleString()} bytes). ${placement}` });
+      setStatus({ tone: 'done', text: `Built ${outputFileName}: ${source.memberName}${kept} ${changes} (${outputBytes.byteLength.toLocaleString()} bytes). ${placement}` });
     } catch (error) {
       setStatus({ tone: 'error', text: error?.message || String(error) });
     } finally {
@@ -319,22 +327,30 @@ export default function RemovalPage() {
   }
 
   // The automatic build: the Shop's abilities.vdata_c for the saved picks plus the removals, or the removals only.
-  async function buildAutomatic({ files, writeVpk, writeSevenZipArchive }) {
+  async function buildAutomatic({ files, abilityEdits, writeVpk, writeSevenZipArchive }) {
     const removalsOnly = autoMode === 'removalsOnly' && !source.picks.saved;
     let vpkFiles = files;
     if (!removalsOnly) {
       setStatus({ tone: 'quiet', text: `Building ${source.presetLabel} with ${source.picks.ids.length} items...` });
       const { buildShopAbilitiesFiles } = await import('../lib/shopBuild.js');
-      vpkFiles = [...await buildShopAbilitiesFiles(source.picks.ids, source.preset), ...files];
+      const shopFiles = await buildShopAbilitiesFiles(source.picks.ids, source.preset);
+      if (abilityEdits.length > 0) {
+        const patched = await patchAbilitiesInFiles(shopFiles, abilityEdits);
+        vpkFiles = [...shopFiles.map((file) => (file.path === patched.path ? patched : file)), ...files];
+      } else {
+        vpkFiles = [...shopFiles, ...files];
+      }
     }
     const archiveName = removalsOnly ? REMOVALS_ONLY.archiveName : source.archiveName;
     const memberName = removalsOnly ? REMOVALS_ONLY.memberName : source.memberName;
     const archive = await writeSevenZipArchive({ archiveFileName: archiveName, memberFileName: memberName, memberBytes: writeVpk(vpkFiles) });
     downloadBytes(archiveName, archive);
     const contents = removalsOnly
-      ? `${files.map((file) => file.path).join(', ')} only, no passive filter`
-      : `the ${source.presetLabel} filter (${source.picks.ids.length} items) and ${files.map((file) => file.path).join(', ')}`;
-    setStatus({ tone: 'done', text: `Built ${archiveName}: ${memberName} with ${contents} (${archive.byteLength.toLocaleString()} bytes). Extract ${memberName} into addons.` });
+      ? `${describeFilePaths(files.map((file) => file.path))} only, no passive filter`
+      : `the ${source.presetLabel} filter (${source.picks.ids.length} items) and ${describeFilePaths(files.map((file) => file.path))}`;
+    // Without the filter there is no abilities.vdata_c to edit, and shipping a stock one would replace the user's filter.
+    const skipped = removalsOnly && abilityEdits.length > 0 ? " The Walker's gun effects need the passive filter, so this download leaves them out." : '';
+    setStatus({ tone: 'done', text: `Built ${archiveName}: ${memberName} with ${contents} (${archive.byteLength.toLocaleString()} bytes). Extract ${memberName} into addons.${skipped}` });
   }
 
   const blocker = buildBlocker(source, selected, busy);

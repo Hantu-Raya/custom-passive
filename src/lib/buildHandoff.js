@@ -33,10 +33,12 @@ function run(mode, action) {
 // Resolves true when saved; false when this browser cannot keep it (the download is unaffected).
 export async function saveLastBuild(record) {
   try {
+    const vpkBytes = toUint8Array(record.vpkBytes, 'Build').slice();
+    if (vpkBytes.byteLength === 0) return false;
     const value = {
       archiveFileName: String(record.archiveFileName),
       memberFileName: String(record.memberFileName),
-      vpkBytes: toUint8Array(record.vpkBytes, 'Build').slice(),
+      vpkBytes,
       presetLabel: String(record.presetLabel || ''),
       selectedCount: Number(record.selectedCount) || 0,
       builtAt: Date.now()
@@ -52,7 +54,7 @@ export async function saveLastBuild(record) {
 export async function loadLastBuild() {
   try {
     const value = await run('readonly', (store) => store.get(HANDOFF_KEY));
-    if (!value || !(value.vpkBytes instanceof Uint8Array) || !value.archiveFileName || !value.memberFileName) return null;
+    if (!value || !(value.vpkBytes instanceof Uint8Array) || value.vpkBytes.byteLength === 0 || !value.archiveFileName || !value.memberFileName) return null;
     return value;
   } catch {
     return null;

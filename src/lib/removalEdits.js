@@ -1,42 +1,156 @@
 // /removal: patch selected removals into stock vdata templates and add the
 // results to a VPK the user already built on the main page.
-import { TROOPER_REMOVAL } from '../data/trooperRemoval.generated.js';
+import { NPC_REMOVAL } from '../data/npcRemoval.generated.js';
 import { KV3_EMPTY_STRING_ID } from './source2Kv3Walker.js';
 import { readVpk } from './vpkReader.js';
 
 const ABILITIES_PATH = 'scripts/abilities.vdata_c';
 
 const NPC_UNITS_TARGET = Object.freeze({
-  vpkPath: TROOPER_REMOVAL.vpkPath,
-  templatePath: TROOPER_REMOVAL.templatePath,
-  templateSha256: TROOPER_REMOVAL.templateSha256
+  vpkPath: NPC_REMOVAL.vpkPath,
+  templatePath: NPC_REMOVAL.templatePath,
+  templateSha256: NPC_REMOVAL.templateSha256
 });
 
-const TROOPER_SLOTS = Object.freeze([
-  ...TROOPER_REMOVAL.effects.tracers,
-  ...TROOPER_REMOVAL.effects.muzzleFlash,
-  ...TROOPER_REMOVAL.effects.meleeSwing
-]);
+const TROOPER_ICON = 'assets/removal/images/npcs/trooper_psd.webp';
+const WALKER_ICON = 'assets/removal/images/npcs/tier_2_boss_psd.webp';
+// Stand-in until the unit's own base-game icon is extracted from pak01 (see AGENTS.md).
+const PLACEHOLDER_ICON = TROOPER_ICON;
+const LOOK_ONLY = 'Only the look changes. Damage, range and timing stay the same.';
+
+// Every string slot of one unit, in the order the generator recorded them.
+function unitSlots(unit) {
+  const effects = NPC_REMOVAL.units[unit];
+  if (!effects) throw new Error(`No removal data for ${unit}`);
+  return Object.freeze(Object.values(effects).flat());
+}
+
+function npcUnitsEdit({ unit, ...card }) {
+  const slots = unitSlots(unit);
+  return Object.freeze({
+    ...card,
+    changes: Object.freeze(card.changes.map((change) => Object.freeze(change))),
+    target: NPC_UNITS_TARGET,
+    slots,
+    patch: (bytes) => blankStringSlots(bytes, slots)
+  });
+}
 
 // One entry per card. Removals that share a target file are applied to one copy of its template, in this order.
-// Every player-facing field (title, question, summary, scope, changes, note) avoids file, key and record names.
+// Every player-facing field (title, question, summary, scope, changes, note, units) avoids file, key and record names.
+// `units` names who the card covers, for the Shop's question when it offers several cards.
 export const REMOVAL_EDITS = Object.freeze([
-  Object.freeze({
+  npcUnitsEdit({
     id: 'trooper-effects',
+    unit: 'troopers',
+    units: 'troopers',
     title: 'Trooper effects',
     question: 'Remove trooper effects?',
     summary: 'Troopers fire and swing without the bullet trail, muzzle flash and swing effect.',
     scope: 'Every lane trooper',
-    icon: 'assets/removal/images/npcs/trooper_psd.webp',
-    changes: Object.freeze([
-      Object.freeze({ label: 'Bullet trail', text: 'Trooper shots leave no bullet trail, for their rifle shots and their lobbed shots. Every lane trooper: regular, medic, melee and the ones arriving by zipline.' }),
-      Object.freeze({ label: 'Muzzle flash', text: 'No flash at the gun when a trooper fires, for rifle shots and lobbed shots. Every lane trooper.' }),
-      Object.freeze({ label: 'Melee swing', text: 'Melee troopers attack without the swing effect. The other troopers have no swing to remove.' })
-    ]),
-    note: 'Only the look changes. Damage, range and timing stay the same, and heroes, guardians, walkers and jungle creatures are untouched.',
-    target: NPC_UNITS_TARGET,
-    slots: TROOPER_SLOTS,
-    patch: (bytes) => blankStringSlots(bytes, TROOPER_SLOTS)
+    icon: TROOPER_ICON,
+    changes: [
+      { label: 'Bullet trail', text: 'Trooper shots leave no bullet trail, for their rifle shots and their lobbed shots. Every lane trooper: regular, medic, melee and the ones arriving by zipline.' },
+      { label: 'Muzzle flash', text: 'No flash at the gun when a trooper fires, for rifle shots and lobbed shots. Every lane trooper.' },
+      { label: 'Melee swing', text: 'Melee troopers attack without the swing effect. The other troopers have no swing to remove.' }
+    ],
+    note: `${LOOK_ONLY} Heroes and every other unit are untouched.`
+  }),
+  npcUnitsEdit({
+    id: 'guardian-effects',
+    unit: 'guardians',
+    units: 'Guardians',
+    title: 'Guardian effects',
+    question: 'Remove Guardian effects?',
+    summary: 'Guardians fire and strike without the bullet trail, muzzle flash, hit spark, beam and swing effect.',
+    scope: 'Every Guardian, in the lanes and at the bases',
+    icon: PLACEHOLDER_ICON,
+    changes: [
+      { label: 'Bullet trail', text: 'Guardian shots leave no bullet trail. Lane Guardians and the Guardians at each base.' },
+      { label: 'Muzzle flash', text: 'No flash at the gun when a Guardian fires.' },
+      { label: 'Hit spark', text: 'No spark where a Guardian shot hits the ground, a wall or metal. Blood on a hit hero still shows.' },
+      { label: 'Beam', text: 'No beam from a Guardian toward its target.' },
+      { label: 'Melee swing', text: 'Base Guardians strike up close without the wind-up and hit effect. Lane Guardians have no melee.' }
+    ],
+    note: `${LOOK_ONLY} Without the beam it is harder to see who a Guardian is aiming at.`
+  }),
+  npcUnitsEdit({
+    id: 'walker-effects',
+    unit: 'walkers',
+    units: 'Walkers',
+    title: 'Walker effects',
+    question: 'Remove Walker effects?',
+    summary: 'Walkers strike without the wind-up and swing effect, and show no effect while staggered.',
+    scope: 'Every Walker',
+    icon: WALKER_ICON,
+    changes: [
+      { label: 'Melee swing', text: 'Walkers strike up close without the wind-up and swing effect.' },
+      { label: 'Stagger', text: 'No effect on a Walker while it is staggered.' }
+    ],
+    note: `${LOOK_ONLY} The stomp warning and range ring stay; you can no longer see when a Walker is staggered.`
+  }),
+  npcUnitsEdit({
+    id: 'shrine-effects',
+    unit: 'shrines',
+    units: 'Shrines',
+    title: 'Shrine effects',
+    question: 'Remove Shrine effects?',
+    summary: 'Shrines fall without the destruction effect.',
+    scope: "Both teams' Shrines",
+    icon: PLACEHOLDER_ICON,
+    changes: [
+      { label: 'Destruction', text: 'No explosion when a Shrine is destroyed, for either team.' }
+    ],
+    note: 'Only the look changes. Shrines fall at the same moment, and their shield still shows.'
+  }),
+  npcUnitsEdit({
+    id: 'patron-effects',
+    unit: 'patrons',
+    units: 'the Patron',
+    title: 'Patron effects',
+    question: 'Remove Patron effects?',
+    summary: 'The Patron goes down without its death explosions.',
+    scope: "Both teams' Patron",
+    icon: PLACEHOLDER_ICON,
+    changes: [
+      { label: 'Death', text: 'No dying glow, blasts, beams or final explosion when a Patron goes down, for either team.' }
+    ],
+    note: "Only the look changes. The fight and its timing stay the same, and the Patron's attacks and shields still show."
+  }),
+  npcUnitsEdit({
+    id: 'jungle-effects',
+    unit: 'jungle',
+    units: 'jungle creatures',
+    title: 'Jungle creature effects',
+    question: 'Remove jungle creature effects?',
+    summary: 'Jungle creatures fire and die without the bullet trail, muzzle flash, hit spark and death burst.',
+    scope: 'Every jungle camp',
+    icon: PLACEHOLDER_ICON,
+    changes: [
+      { label: 'Bullet trail', text: "Jungle creature shots leave no trail. Every camp, small to large, and the Sinner's Sacrifice vault." },
+      { label: 'Muzzle flash', text: 'No flash when a jungle creature fires.' },
+      { label: 'Hit spark', text: 'No spark where a jungle creature shot hits the ground, a wall or metal. Blood on a hit hero still shows.' },
+      { label: 'Death burst', text: 'Jungle creatures die without the burst effect.' }
+    ],
+    note: `${LOOK_ONLY} Rewards are untouched, and the Mid-Boss has its own card.`
+  }),
+  npcUnitsEdit({
+    id: 'mid-boss-effects',
+    unit: 'midBoss',
+    units: 'the Mid-Boss',
+    title: 'Mid-Boss effects',
+    question: 'Remove Mid-Boss effects?',
+    summary: 'The Mid-Boss fires and dies without its bullet trail, muzzle flash, hit spark, beam and death explosions.',
+    scope: 'The Mid-Boss',
+    icon: PLACEHOLDER_ICON,
+    changes: [
+      { label: 'Bullet trail', text: 'Mid-Boss shots leave no bullet trail.' },
+      { label: 'Muzzle flash', text: 'No flash at the gun when the Mid-Boss fires.' },
+      { label: 'Hit spark', text: 'No spark where a Mid-Boss shot hits the ground, a wall or metal. Blood on a hit hero still shows.' },
+      { label: 'Beam', text: 'No beam from the Mid-Boss toward its target.' },
+      { label: 'Death explosions', text: 'No blasts or final explosion when the Mid-Boss dies.' }
+    ],
+    note: `${LOOK_ONLY} The Rejuvenator it drops is untouched.`
   })
 ]);
 
@@ -81,16 +195,17 @@ export function loadRemovalTemplate(target) {
 export function blankStringSlots(bytes, slots) {
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
   for (const slot of slots) {
-    if (!Number.isInteger(slot.offset) || slot.offset < 0 || slot.offset + 4 > bytes.byteLength) throw new Error(`Invalid string offset for ${slot.record}${slot.weapon ? `/${slot.weapon}` : ''}`);
+    const where = `${slot.record}/${slot.field ?? slot.weapon ?? ''}`;
+    if (!Number.isInteger(slot.offset) || slot.offset < 0 || slot.offset + 4 > bytes.byteLength) throw new Error(`Invalid string offset for ${where}`);
     const current = view.getInt32(slot.offset, true);
-    if (current !== slot.stringId) throw new Error(`Template string for ${slot.record}${slot.weapon ? `/${slot.weapon}` : ''} is ${current}, expected ${slot.stringId}`);
+    if (current !== slot.stringId) throw new Error(`Template string for ${where} is ${current}, expected ${slot.stringId}`);
     view.setInt32(slot.offset, KV3_EMPTY_STRING_ID, true);
   }
   return bytes;
 }
 
 // Returns an uncompressed copy with each trooper tracer set to the empty string.
-export function buildTracerRemovalVdata({ templateBytes, slots = TROOPER_REMOVAL.effects.tracers }) {
+export function buildTracerRemovalVdata({ templateBytes, slots = NPC_REMOVAL.units.troopers.tracers }) {
   if (!templateBytes || templateBytes.byteLength === 0) throw new Error('Missing npc_units.vdata_c template');
   return blankStringSlots(new Uint8Array(templateBytes), slots);
 }

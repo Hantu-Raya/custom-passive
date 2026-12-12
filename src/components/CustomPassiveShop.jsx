@@ -742,9 +742,11 @@ function BuildRemovalPrompt({ onYes, onNo, onCancel }) {
   const noRef = useRef(null);
   useEffect(() => { noRef.current?.focus(); }, []);
   const title = REMOVAL_EDITS.length === 1 ? REMOVAL_EDITS[0].question : 'Add removals to this build?';
-  // "Bullet trail, muzzle flash and melee swing."
-  const labels = REMOVAL_EDITS.flatMap((edit) => edit.changes.map((change) => change.label.toLowerCase()));
-  const offered = labels.length > 1 ? `${labels.slice(0, -1).join(', ')} and ${labels.at(-1)}` : labels[0];
+  // One card: "Bullet trail, muzzle flash and melee swing." Several: "Effects of troopers, Guardians, ... and the Mid-Boss."
+  const joinList = (words) => (words.length > 1 ? `${words.slice(0, -1).join(', ')} and ${words.at(-1)}` : words[0]);
+  const offered = REMOVAL_EDITS.length === 1
+    ? joinList(REMOVAL_EDITS[0].changes.map((change) => change.label.toLowerCase()))
+    : `effects of ${joinList(REMOVAL_EDITS.map((edit) => edit.units))}`;
   return (
     <div
       class="build-removal-prompt"

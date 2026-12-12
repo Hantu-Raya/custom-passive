@@ -1,12 +1,10 @@
+import { toUint8Array } from "./bytes.js";
+
 const VPK_MAGIC = 0x55aa1234;
 const VPK_VERSION = 2;
 const HEADER_SIZE = 28;
 const EMBEDDED_ARCHIVE_INDEX = 0x7fff;
 const ENTRY_TERMINATOR = 0xffff;
-
-function asBytes(input) {
-  return input instanceof Uint8Array ? input : new Uint8Array(input);
-}
 
 function readCString(bytes, cursor, limit) {
   let end = cursor;
@@ -87,7 +85,7 @@ function readDirectoryEntries(bytes, view, cursor, treeEnd, dataStart, ext, file
 }
 
 export function readVpk(input) {
-  const bytes = asBytes(input);
+  const bytes = toUint8Array(input, 'VPK');
   const { view, treeStart, treeEnd, dataStart } = readHeader(bytes);
   const files = [];
   let cursor = treeStart;

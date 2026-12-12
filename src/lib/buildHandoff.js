@@ -1,3 +1,5 @@
+import { toUint8Array } from './bytes.js';
+
 // Hands the last Shop build to /removal without a re-upload. The exact VPK the
 // Shop downloaded is kept in this browser's IndexedDB; nothing leaves the device.
 export const HANDOFF_DB = 'custom-passive';
@@ -30,15 +32,15 @@ function run(mode, action) {
 // record: { archiveFileName, memberFileName, vpkBytes, presetLabel, selectedCount }
 // Resolves true when saved; false when this browser cannot keep it (the download is unaffected).
 export async function saveLastBuild(record) {
-  const value = {
-    archiveFileName: String(record.archiveFileName),
-    memberFileName: String(record.memberFileName),
-    vpkBytes: new Uint8Array(record.vpkBytes),
-    presetLabel: String(record.presetLabel || ''),
-    selectedCount: Number(record.selectedCount) || 0,
-    builtAt: Date.now()
-  };
   try {
+    const value = {
+      archiveFileName: String(record.archiveFileName),
+      memberFileName: String(record.memberFileName),
+      vpkBytes: toUint8Array(record.vpkBytes, 'Build').slice(),
+      presetLabel: String(record.presetLabel || ''),
+      selectedCount: Number(record.selectedCount) || 0,
+      builtAt: Date.now()
+    };
     await run('readwrite', (store) => store.put(value, HANDOFF_KEY));
     return true;
   } catch {

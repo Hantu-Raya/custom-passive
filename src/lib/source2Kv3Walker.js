@@ -5,7 +5,8 @@
 // `onNode` (optional) sees every node with the absolute offset of its type byte, so a caller can swap
 // same-size types (e.g. DOUBLE_ONE for DOUBLE_ZERO). Binary blobs (animation clips) are skipped, not read.
 // Used by /removal (generator, browser patching, tests) and by source2PassiveFlags.js (the one KV3 parser).
-import { align, asBytes, BINARY_KV3_HEADER_SIZE, parseSource2Blocks } from './source2BinaryKv3.js';
+import { toUint8Array } from './bytes.js';
+import { align, BINARY_KV3_HEADER_SIZE, parseSource2Blocks } from './source2BinaryKv3.js';
 
 export const KV3_TYPE = Object.freeze({
   NULL: 1,
@@ -191,7 +192,7 @@ function walkArray(ctx, length, path) {
 
 // visit({ path, type, flag, slotOffset, stringId, value }) is called for every string node.
 export function walkBinaryKv3Strings(resourceBytes, visit, { onNode, onStrings } = {}) {
-  const bytes = asBytes(resourceBytes);
+  const bytes = toUint8Array(resourceBytes, 'Source 2 resource');
   const dataBlock = parseSource2Blocks(bytes).find((block) => block.type === 'DATA');
   if (!dataBlock) fail('Compiled resource has no DATA block');
   const data = bytes.subarray(dataBlock.offset, dataBlock.offset + dataBlock.size);

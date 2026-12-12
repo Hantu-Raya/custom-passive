@@ -1,3 +1,4 @@
+import { toUint8Array } from "./bytes.js";
 import { crc32 } from "./crc32.js";
 
 const VPK_MAGIC = 0x55aa1234;
@@ -81,7 +82,7 @@ function buildTree(files, offsets) {
 export function writeVpk(inputFiles) {
   const files = inputFiles.map((file) => ({
     path: file.path,
-    bytes: file.bytes instanceof Uint8Array ? file.bytes : new Uint8Array(file.bytes)
+    bytes: toUint8Array(file.bytes, `VPK file ${file.path}`)
   }));
 
   let offset = 0;

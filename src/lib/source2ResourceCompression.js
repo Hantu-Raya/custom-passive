@@ -1,5 +1,6 @@
 import { compress, decompress, init } from '@bokuweb/zstd-wasm';
 import xxhash from 'xxhash-wasm';
+import { toUint8Array } from './bytes.js';
 import {
   BINARY_KV3_COMPRESSION_ZSTD,
   BINARY_KV3_HEADER_SIZE,
@@ -52,7 +53,7 @@ export async function compressSource2Resource(resourceBytes) {
   const blocks = parseSource2Blocks(resourceBytes);
   const dataIndex = source2DataBlockIndex(blocks);
   const kv3 = splitUncompressedKv3Data(blocks[dataIndex].bytes);
-  if (!kv3) return resourceBytes instanceof Uint8Array ? resourceBytes : new Uint8Array(resourceBytes);
+  if (!kv3) return toUint8Array(resourceBytes, 'Source 2 resource');
 
   await ensureZstdReady();
   const compressedBuffer1 = await addZstdContentChecksum(compress(kv3.buffer1, ZSTD_LEVEL), kv3.buffer1);

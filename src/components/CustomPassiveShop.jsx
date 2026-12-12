@@ -10,7 +10,8 @@ import { pickRemovalsForYes } from '../lib/removalSelection.js';
 import { SHOP_SELECTION_KEY, loadShopPresetId, storeShopPresetId } from '../lib/shopStorage.js';
 import PageSwitch from './PageSwitch.jsx';
 import CatalogSupportFooter from './SupportFooter.jsx';
-import TemplateGate, { WEB_CHECK_STATES, WebRefreshButton, isWebCheckBusy } from './TemplateGate.jsx';
+import TemplateGate, { WEB_CHECK_STATES, WebRefreshButton } from './TemplateGate.jsx';
+import { isWebCheckBusy } from '../lib/templateGateFlow.js';
 import {
   TemplateMismatchError,
   isRequiredTemplateSha256,
@@ -22,7 +23,8 @@ import { sha256Hex } from '../lib/bytes.js';
 import { PRESET_TEMPLATE_IDS, PRESET_TEMPLATES, REQUIRED_GAMEBANANA_TEMPLATE, getPresetTemplate } from '../lib/presetTemplates.js';
 import { CATEGORY_TIER_COLUMNS, TIER_BOARD_COLUMNS, groupTierBoard } from '../lib/tierBoard.js';
 import { createLatestPopularRequest, createPopularItemsClient, getPopularItems, popularityLabel } from '../lib/popularItems.js';
-import { WEB_VERSION, fetchDeployedWebVersion, formatBatch, formatBuildDate, formatTimeLeft, isNewerWebVersion } from '../lib/webVersion.js';
+import { WEB_VERSION, fetchDeployedWebVersion, formatBatch, formatBuildDate, formatTimeLeft, isNewerWebVersion, versionCheckFailureMessage } from '../lib/webVersion.js';
+import { createActionSequence } from '../lib/actionSequence.js';
 
 // Shared with Removal's automatic build (src/lib/shopBuild.js).
 const STORAGE_KEY = SHOP_SELECTION_KEY;
@@ -1100,7 +1102,7 @@ export default function CustomPassiveShop() {
   const [predictedHoverItemId, setPredictedHoverItemId] = useState(null);
   const [directHoverItemId, setDirectHoverItemId] = useState(null);
   const pointerSampleRef = useRef(null);
-  const verificationActionSeqRef = useRef(0);
+  const [verificationActions] = useState(createActionSequence);
   const selectedPresetTemplate = useMemo(() => getPresetTemplate(presetTemplateId), [presetTemplateId]);
   const supportedItemIds = useMemo(() => new Set(selectedPresetTemplate.supportedItemIds), [selectedPresetTemplate]);
 
@@ -1373,7 +1375,7 @@ export default function CustomPassiveShop() {
 
   async function linkTemplateFile(file) {
     if (!file) return;
-    const actionSeq = ++verificationActionSeqRef.current;
+    const isLatestAction = verificationActions.start();
     setStatus(`Checking ${file.name || 'template'} SHA-256...`);
     try {
       const fileBytes = new Uint8Array(await file.arrayBuffer());
@@ -1388,12 +1390,12 @@ export default function CustomPassiveShop() {
       setTemplateLinked(true);
     } catch (error) {
       // A newer upload or Refresh owns the gate now; a superseded failure changes nothing.
-      if (actionSeq !== verificationActionSeqRef.current) return;
+      if (!isLatestAction()) return;
       setTemplateLinked(false);
       setTemplateState({ status: 'error', bytes: null, offsets: null });
       setTemplateGateOpen(true);
       const message = error?.message || String(error);
-      if (error instanceof TemplateMismatchError && !isWebCheckBusy(webCheck)) await explainTemplateMismatch(message, actionSeq);
+      if (error instanceof TemplateMismatchError && !isWebCheckBusy(webCheck)) await explainTemplateMismatch(message, isLatestAction);
       else setStatus(message);
     }
   }
@@ -1409,14 +1411,13 @@ export default function CustomPassiveShop() {
     } catch (error) {
       const reason = error?.message || String(error);
       setWebCheck({ status: 'error', error: reason });
-      throw new Error(reason.startsWith('Version check') ? reason : `Version check failed: ${reason}`);
+      throw new Error(versionCheckFailureMessage(reason));
     }
   }
 
   async function refreshVerification() {
     if (isWebCheckBusy(webCheck)) return;
-    const actionSeq = ++verificationActionSeqRef.current;
-    const isLatestAction = () => actionSeq === verificationActionSeqRef.current;
+    const isLatestAction = verificationActions.start();
     const expiresAt = loadStoredTemplateVerificationExpiry();
     setTemplateExpiresAt(expiresAt);
     setClockNow(Date.now());
@@ -1447,8 +1448,7 @@ export default function CustomPassiveShop() {
 
   // A template that fails the SHA check is often newer than a cached page, so look for an update.
   // Only the latest upload or Refresh may write the status; a later one supersedes a slow check.
-  async function explainTemplateMismatch(mismatchMessage, actionSeq) {
-    const isLatestAction = () => actionSeq === verificationActionSeqRef.current;
+  async function explainTemplateMismatch(mismatchMessage, isLatestAction) {
     setStatus(`${mismatchMessage} Checking for a newer web version...`);
     try {
       const deployed = await checkWebVersion();

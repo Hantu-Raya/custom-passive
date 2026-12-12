@@ -4,7 +4,9 @@ import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import { NPC_REMOVAL } from '../../src/data/npcRemoval.generated.js';
-import { blankStringSlots, buildRemovalFiles, REMOVAL_EDITS, REMOVAL_ID_ALIASES } from '../../src/lib/removalEdits.js';
+import { blankStringSlots, buildRemovalFiles, loadRemovalUnits, REMOVAL_EDITS, REMOVAL_ID_ALIASES } from '../../src/lib/removalEdits.js';
+
+await loadRemovalUnits();
 import { bytesEqual, check, fc } from './helpers/fc.js';
 
 const sha = (bytes) => createHash('sha256').update(bytes).digest('hex');
@@ -33,7 +35,6 @@ test('removal data: all 484 slots point at a 4-byte word inside the template tha
   for (let i = 1; i < offsets.length; i += 1) assert.ok(offsets[i] - offsets[i - 1] >= 4);
 });
 
-// NOTE: edit.slots needs `await loadRemovalUnits()` first on the perf branch (units load lazily there).
 const slotsOf = (edit) => edit.slots;
 const ALL_OFFSETS = new Set(ALL_SLOTS.map((slot) => slot.offset));
 
@@ -82,7 +83,7 @@ test('BIN-12: a slot whose recorded string id no longer matches (stale template)
   }), 200);
 });
 
-test('BIN-12 (unowned file, finding): blankStringSlots validates and writes slot by slot, so a failure part-way leaves the buffer half blanked', { todo: 'removalEdits.js belongs to another change: check every slot first, then write' }, () => {
+test('BIN-12: a blanking that fails on any slot leaves the buffer untouched (every slot is checked before any is written)', () => {
   const copy = TEMPLATE.slice();
   const [first, second] = ALL_SLOTS;
   assert.throws(() => blankStringSlots(copy, [first, { ...second, stringId: second.stringId + 1 }]));

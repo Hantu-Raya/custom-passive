@@ -1,9 +1,7 @@
+import { toUint8Array } from './bytes.js';
+
 export const BINARY_KV3_BOOLEAN_TRUE = 13;
 export const BINARY_KV3_BOOLEAN_FALSE = 14;
-
-function asBytes(input) {
-  return input instanceof Uint8Array ? input : new Uint8Array(input);
-}
 
 function isStringFlagOffset(offset) {
   return offset && typeof offset === 'object' && offset.type === 'string';
@@ -32,7 +30,7 @@ export function buildPassiveVdataBytes({ templateBytes, selectedItemIds, offsets
   if (!templateBytes || templateBytes.byteLength === 0) {
     throw new Error('Missing abilities.vdata_c template');
   }
-  const out = new Uint8Array(templateBytes);
+  const out = toUint8Array(templateBytes, 'abilities.vdata_c template').slice();
   const offsetEntries = Object.entries(offsets || {});
   for (const [, offset] of offsetEntries) writePassiveFlag(out, offset, false);
 

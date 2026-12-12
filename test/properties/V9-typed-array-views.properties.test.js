@@ -91,7 +91,7 @@ test('V9: decompressLz4Block reads any view of the compressed bytes', () => {
   }), 200);
 });
 
-test('V9 (finding, unowned file): buildPassiveVdataBytes copies its template with new Uint8Array(view)', { todo: 'src/lib/passiveFlagTemplate.js is outside this change: replace `new Uint8Array(templateBytes)` with `toUint8Array(templateBytes).slice()`' }, async () => {
+test('V9: buildPassiveVdataBytes copies the bytes of a typed-array view, not its elements', async () => {
   const { buildPassiveVdataBytes } = await import('../../src/lib/passiveFlagTemplate.js');
   const template = new Uint16Array([0x0d0d, 0x0e0e]); // four bytes: 0d 0d 0e 0e
   const out = buildPassiveVdataBytes({ templateBytes: template, selectedItemIds: [], offsets: { a: 0 } });

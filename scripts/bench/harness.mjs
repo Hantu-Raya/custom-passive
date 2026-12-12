@@ -78,13 +78,17 @@ export const SCENARIOS = {
     await page.goto(base);
     await page.getByTestId('build-download').waitFor();
     await page.waitForFunction(() => !document.querySelector('astro-island[ssr]'));
+    // A user moves the pointer before clicking: let the first input's fetches (hover art) finish before timing the build.
+    await page.mouse.move(5, 5);
+    await page.waitForLoadState('networkidle');
+    await page.waitForTimeout(500);
     const builds = [];
     for (let run = 0; run < times; run += 1) {
       await page.getByTestId('build-download').click();
       const before = log.length;
       const started = Date.now();
       const { fileName, archive } = await downloadVpk(page, () => page.getByTestId('build-prompt-no').click());
-      builds.push({ ms: Date.now() - started, bytes: archive.length, fileName, archive, net: summarize(log.slice(before)) , requests: log.slice(before).map((entry) => entry.url.split('/custom-passive/')[1] || entry.url) });
+      builds.push({ ms: Date.now() - started, bytes: archive.length, fileName, archive, net: summarize(log.slice(before)) , requests: log.slice(before).map((entry) => entry.url.split('/custom-passive/')[1] || entry.url), entries: log.slice(before).map((entry) => [entry.url.split('/custom-passive/')[1] || entry.url, entry.raw, entry.gz]) });
     }
     await context.close();
     return builds;
@@ -116,6 +120,7 @@ export const SCENARIOS = {
     await page.waitForFunction(() => !document.querySelector('astro-island[ssr]'));
     await page.getByTestId('removal-build').waitFor();
     await pressAllRemovalCards(page);
+    await page.waitForLoadState('networkidle');
     const builds = [];
     for (let run = 0; run < times; run += 1) {
       await page.waitForFunction(() => !document.querySelector('[data-testid="removal-build"]').disabled);
@@ -134,6 +139,7 @@ export const SCENARIOS = {
     await page.waitForFunction(() => !document.querySelector('astro-island[ssr]'));
     await page.getByTestId('removal-auto-removals-only').click();
     await pressAllRemovalCards(page);
+    await page.waitForLoadState('networkidle');
     const builds = [];
     for (let run = 0; run < times; run += 1) {
       await page.waitForFunction(() => !document.querySelector('[data-testid="removal-build"]').disabled);
@@ -154,6 +160,11 @@ export async function pageWeight(browser, url, settleMs = 4000) {
   await page.waitForLoadState('networkidle');
   await page.waitForTimeout(settleMs);
   const summary = summarize(log);
+  // The same page after the first pointer input: what a visitor has downloaded by the time they click anything.
+  await page.mouse.move(5, 5);
+  await page.waitForLoadState('networkidle');
+  await page.waitForTimeout(1000);
+  const afterInput = summarize(log);
   const byKind = {};
   for (const entry of log.filter((e) => e.status < 400)) {
     const kind = (entry.url.match(/\.(\w+)(\?|$)/) || [, 'html'])[1];
@@ -162,5 +173,5 @@ export async function pageWeight(browser, url, settleMs = 4000) {
   }
   const urls = log.filter((e) => e.status < 400).map((e) => e.url.split('/custom-passive/')[1] ?? e.url);
   await context.close();
-  return { ...summary, byKind, urls };
+  return { ...summary, afterInput, byKind, urls };
 }

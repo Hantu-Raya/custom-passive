@@ -40,7 +40,7 @@ const failureArb = fc.oneof(
   fc.integer({ min: 300, max: 599 }).map((status) => ({ kind: 'http', status })),
   fc.string().map((message) => ({ kind: 'throws', message })),
   fc.constant({ kind: 'badJson' }),
-  fc.constantFrom({}, { buildId: 'x' }, { buildId: 'x', commit: 'c', batch: '12_11', builtAt: 5 }, null, 3).map((body) => ({ kind: 'body', body })),
+  fc.constantFrom({}, { buildId: 'x' }, { buildId: 'x', commit: 'c', batch: '99_01', builtAt: 5 }, null, 3).map((body) => ({ kind: 'body', body })),
   fc.constant({ kind: 'abort' }),
   fc.constant({ kind: 'noFetch' })
 );

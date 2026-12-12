@@ -199,7 +199,12 @@ Prefer real generated data, real template bytes, real VPK round trips and real b
   generic label size and a zero margin-bottom; higher tiers missing either are refused).
 - **Proven exhaustively over shipped data (finite):** all 484 removal slots, all 127 card selections x with/without Shop file (VPK bytes equal the
   old locale-sorted writer in 7 locales), all 5 clip templates, all 3 preset templates (156 flags each), the item catalog, 12 template-fallback combinations.
-- **Not covered:** UI-1..UI-8 (visual), the Shop gate's own wiring (e2e covers it), DATA-1/DATA-3 randomisation, SYNC-9, anything needing game
-  files or network.
+- **Shop filters (DATA-1, DATA-3):** `parseShopFilterTree` on generated stock layouts (labels on the button or nested at any depth among
+  decoys, extra wrappers, comments; oracle drift refused). `filterItems` over the real catalog: OR of filter sets, groups = their leaves, search
+  intersects and is idempotent. `deriveShopFilters` on generated VData records: outputs are stock leaves, unlisted/negative/zero/disabled
+  properties and order change nothing, additions then exclusions, _base/m_strBase/_multibase splits derive the same, text KV3 round-trips.
+- **No batch literals (SYNC-9):** no file in `test/` or `e2e/` may contain a batch tag from the current metadata (MM_DD or MM/DD, file names
+  included). Derive names from the metadata (`archiveOutputFileName`, `WEB_VERSION.batch`); use made-up tags like `99_01` for inputs.
+- **Not covered:** UI-1..UI-8 (visual), the Shop gate's own wiring (e2e covers it), anything needing game files or network.
 - `helpers/legacyVpkWriter.js` is a frozen copy of the old writer used only to prove byte-identical output; delete it if the format changes on purpose.
 

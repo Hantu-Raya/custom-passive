@@ -1,4 +1,4 @@
-const FILTER_BY_ENUM = Object.freeze({
+export const FILTER_BY_ENUM = Object.freeze({
   EShopFilterWeaponDamage: 'Physical/Weapon Damage',
   EShopFilterWeaponFireRate: 'Physical/Fire Rate',
   EShopFilterWeaponAmmo: 'Physical/Ammo',
@@ -47,7 +47,7 @@ const FILTER_BY_ENUM = Object.freeze({
   EShopFilterImbue: 'Misc/Imbue Items'
 });
 
-const FILTER_BY_PROPERTY = Object.freeze({
+export const FILTER_BY_PROPERTY = Object.freeze({
   WEAPON_DAMAGE_INCREASE: 'Physical/Weapon Damage',
   WEAPON_POWER: 'Physical/Weapon Damage',
   CLOSE_RANGE_WEAPON_DAMAGE_INCREASE: 'Physical/Weapon Damage',

@@ -76,13 +76,6 @@ export const NPC_REMOVAL = Object.freeze({
         Object.freeze({"record":"alt_npc_boss_tier1","weapon":"primary","field":"m_mapWeaponInfos/primary/m_mapImpactEffects/portals/m_strParticle","offset":70888,"stringId":64,"value":"particles/impact_fx/impact_spark_spray_large.vpcf"}),
         Object.freeze({"record":"alt_npc_boss_tier1","weapon":"primary","field":"m_mapWeaponInfos/primary/m_strWeaponImpactEffect","offset":70936,"stringId":239,"value":"particles/weapon_fx/tier1boss/tier1boss_tracer_impact.vpcf"})
       ]),
-      beam: Object.freeze([
-        Object.freeze({"record":"npc_boss_tier1","weapon":null,"field":"m_BeamWeaponParticle","offset":67100,"stringId":252,"value":"particles/weapon_fx/npc/t1_guardian_beam.vpcf"}),
-        Object.freeze({"record":"npc_barrack_boss","weapon":null,"field":"m_BeamWeaponParticle","offset":67996,"stringId":252,"value":"particles/weapon_fx/npc/t1_guardian_beam.vpcf"}),
-        Object.freeze({"record":"npc_barrack_boss_amber","weapon":null,"field":"m_BeamWeaponParticle","offset":68928,"stringId":252,"value":"particles/weapon_fx/npc/t1_guardian_beam.vpcf"}),
-        Object.freeze({"record":"npc_barrack_boss_sapphire","weapon":null,"field":"m_BeamWeaponParticle","offset":69860,"stringId":321,"value":"particles/npc/tier2boss/tier2_boss_beam.vpcf"}),
-        Object.freeze({"record":"alt_npc_boss_tier1","weapon":null,"field":"m_BeamWeaponParticle","offset":71088,"stringId":252,"value":"particles/weapon_fx/npc/t1_guardian_beam.vpcf"})
-      ]),
       meleeSwing: Object.freeze([
         Object.freeze({"record":"npc_barrack_boss","weapon":null,"field":"m_MeleeActivateParticle","offset":68044,"stringId":307,"value":"particles/npc/tier3boss/tier3_raven_melee_preview.vpcf"}),
         Object.freeze({"record":"npc_barrack_boss","weapon":null,"field":"m_MeleeSwingParticle","offset":68052,"stringId":308,"value":"particles/npc/tier3boss/tier3_raven_melee_hit.vpcf"}),

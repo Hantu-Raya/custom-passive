@@ -355,6 +355,13 @@ test('Yes carries the Shop build to Removal with every removal picked on a first
   const slots = Object.values(NPC_REMOVAL.units).flatMap((unit) => Object.values(unit).flat());
   expect(slots.length).toBeGreaterThan(400);
   expect(slots.filter((slot) => valueAt.get(slot.offset) !== '').map((slot) => `${slot.record}/${slot.field}`)).toEqual([]);
+  // Lane and base Guardians keep their beam.
+  const guardianBeams = [];
+  walkBinaryKv3Strings(npcUnits, (node) => {
+    if (/^(alt_)?npc_(boss_tier1|barrack_boss)/.test(node.path[0]) && node.path[1] === 'm_BeamWeaponParticle') guardianBeams.push(node.value);
+  });
+  expect(guardianBeams).toHaveLength(5);
+  expect(guardianBeams.every((value) => value.endsWith('beam.vpcf'))).toBe(true);
 });
 
 test('Removal shows the same Ko-fi strip and Donate link as the Shop', async ({ page }) => {

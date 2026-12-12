@@ -69,17 +69,16 @@ export const REMOVAL_EDITS = Object.freeze([
     units: 'Guardians',
     title: 'Guardian effects',
     question: 'Remove Guardian effects?',
-    summary: 'Guardians fire and strike without the bullet trail, muzzle flash, hit spark, beam and swing effect.',
+    summary: 'Guardians fire and strike without the bullet trail, muzzle flash, hit spark and swing effect.',
     scope: 'Every Guardian, in the lanes and at the bases',
     icon: ICONS.guardian,
     changes: [
       { label: 'Bullet trail', text: 'Guardian shots leave no bullet trail. Lane Guardians and the Guardians at each base.' },
       { label: 'Muzzle flash', text: 'No flash at the gun when a Guardian fires.' },
       { label: 'Hit spark', text: 'No spark where a Guardian shot hits the ground, a wall or metal. Blood on a hit hero still shows.' },
-      { label: 'Beam', text: 'No beam from a Guardian toward its target.' },
       { label: 'Melee swing', text: 'Base Guardians strike up close without the wind-up and hit effect. Lane Guardians have no melee.' }
     ],
-    note: `${LOOK_ONLY} Without the beam it is harder to see who a Guardian is aiming at.`
+    note: `${LOOK_ONLY} The beam toward a Guardian's target stays, so you can still see who it is aiming at.`
   }),
   npcUnitsEdit({
     id: 'walker-effects',

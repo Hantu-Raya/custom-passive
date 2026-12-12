@@ -27,14 +27,8 @@ export function parseWebVersion(value) {
   return Object.freeze({ buildId: value.buildId, commit: value.commit, builtAt: value.builtAt, batch: value.batch });
 }
 
-// A different build counts as newer only when it was built after the running one. When either build time is
-// unknown (a local dev build has none) the builds cannot be ordered, so any other build counts.
 export function isNewerWebVersion(current, deployed) {
-  if (!deployed || deployed.buildId === current.buildId) return false;
-  const deployedAt = Date.parse(deployed.builtAt);
-  const currentAt = Date.parse(current.builtAt);
-  if (Number.isNaN(deployedAt) || Number.isNaN(currentAt)) return true;
-  return deployedAt > currentAt;
+  return Boolean(deployed) && deployed.buildId !== current.buildId;
 }
 
 export async function fetchDeployedWebVersion({ fetchImpl = globalThis.fetch, now = Date.now() } = {}) {

@@ -59,11 +59,14 @@ export default function RemovalPage() {
       const vdataBytes = await compressSource2Resource(buildTracerRemovalVdata({ templateBytes }));
       const merged = mergeIntoCustomPassiveVpk({ vpkBytes: source.vpkBytes, vdataBytes });
       const pak = writeVpk(merged.files);
-      const base = (source.archiveName || source.memberName).replace(/\.(7z|zip|vpk)$/i, '');
-      const archiveFileName = `${base}_no_trooper_tracers.7z`;
-      const archive = await writeSevenZipArchive({ archiveFileName, memberFileName: source.memberName, memberBytes: pak });
-      downloadBytes(archiveFileName, archive);
-      setStatus(`Built ${archiveFileName}: ${source.memberName} keeps ${merged.keptPaths.join(', ')} and ${merged.replaced ? 'replaces' : 'adds'} ${TROOPER_TRACER_REMOVAL.vpkPath} (${archive.byteLength.toLocaleString()} bytes). Extract ${source.memberName} into addons.`);
+      // Keep the uploaded file name so the result drops in where the original went.
+      const outputFileName = source.fileName;
+      const outputBytes = source.archiveName
+        ? await writeSevenZipArchive({ archiveFileName: outputFileName, memberFileName: source.memberName, memberBytes: pak })
+        : pak;
+      downloadBytes(outputFileName, outputBytes);
+      const placement = source.archiveName ? `Extract ${source.memberName} into addons.` : 'Put it in addons.';
+      setStatus(`Built ${outputFileName}: ${source.memberName} keeps ${merged.keptPaths.join(', ')} and ${merged.replaced ? 'replaces' : 'adds'} ${TROOPER_TRACER_REMOVAL.vpkPath} (${outputBytes.byteLength.toLocaleString()} bytes). ${placement}`);
     } catch (error) {
       setStatus(error?.message || String(error));
     } finally {

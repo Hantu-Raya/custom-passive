@@ -40,7 +40,7 @@ test('removal adds a tracer-free npc_units.vdata_c to an existing Custom Passive
   const downloadPromise = page.waitForEvent('download');
   await page.getByTestId('removal-build').click();
   const download = await downloadPromise;
-  expect(download.suggestedFilename()).toBe('filter_for_passive_items_12_11_no_trooper_tracers.7z');
+  expect(download.suggestedFilename()).toBe('filter_for_passive_items_12_11.7z');
   await expect(page.getByTestId('removal-status')).toContainText(`adds ${TROOPER_TRACER_REMOVAL.vpkPath}`);
 
   const vpk = await extractArchiveMember(await readFile(await download.path()), 'download.7z', MEMBER);
@@ -57,6 +57,23 @@ test('removal adds a tracer-free npc_units.vdata_c to an existing Custom Passive
   expect(trooperTracers).toHaveLength(TROOPER_TRACER_REMOVAL.slots.length);
   expect(trooperTracers.every(([, value]) => value === '')).toBe(true);
   expect(tracers.find(([record]) => record === 'weapon_base')?.[1]).toBe('particles/weapon_fx/default_tracer.vpcf');
+});
+
+test('removal returns an uploaded .vpk as a .vpk with the same name', async ({ page }) => {
+  const built = await buildCompressedCustomPassivePackage({
+    templateBytes: new Uint8Array(await readFile(ABILITIES_TEMPLATE)),
+    selectedItemIds: ['upgrade_headshot_booster']
+  });
+  await openRemoval(page);
+  await page.getByTestId('removal-file').setInputFiles({ name: MEMBER, mimeType: 'application/octet-stream', buffer: Buffer.from(writeVpk(built.files)) });
+  await expect(page.getByTestId('removal-status')).toHaveText(`Loaded ${MEMBER} (1 file).`);
+
+  const downloadPromise = page.waitForEvent('download');
+  await page.getByTestId('removal-build').click();
+  const download = await downloadPromise;
+  expect(download.suggestedFilename()).toBe(MEMBER);
+  const paths = readVpk(await readFile(await download.path())).map((file) => file.path).sort();
+  expect(paths).toEqual([OUTPUT_VDATA_PATH, TROOPER_TRACER_REMOVAL.vpkPath].sort());
 });
 
 test('removal rejects an archive without a Custom Passive VPK', async ({ page }) => {

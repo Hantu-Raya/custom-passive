@@ -10,6 +10,7 @@ import { injectStockExternalRefs } from './inject-stock-external-refs.mjs';
 import { murmurHash2 } from './lib/murmurhash2.mjs';
 import { deriveShopFilters, parseShopFilterRecord } from './lib/shopFilters.mjs';
 import { frozenSource, parseShopFilterTree } from './lib/shopFilterTree.mjs';
+import { subsetFont } from './lib/subsetFont.mjs';
 
 // The Deadlock-mods-collection checkout (DEADLOCK_MODS_REPO overrides it).
 const MODS_REPO = (process.env.DEADLOCK_MODS_REPO || 'F:/Users/FoxOS_User/Desktop/Deadlock-mods-collection').replace(/\\/g, '/').replace(/\/$/, '');
@@ -476,7 +477,8 @@ async function maybeExtractAssets(items, filterAssets) {
   if (missingSurfaces.length > 0) fail(`Missing required shop surface WebP(s): ${missingSurfaces.join(', ')}`);
   const fontRoot = path.join(assetRoot, 'panorama/fonts');
   await mkdir(fontRoot, { recursive: true });
-  for (const name of SHOP_FONT_NAMES) await copyFile(path.join(SHOP_FONT_ROOT, name), path.join(fontRoot, name));
+  // Subset to the glyphs the site renders and stored as WOFF2 (scripts/subset-font.py).
+  for (const name of SHOP_FONT_NAMES) subsetFont(path.join(SHOP_FONT_ROOT, name), path.join(fontRoot, name.replace(/\.(?:ttf|otf)$/, '.woff2')));
   for (const item of items) {
     const pngPath = decompiledPngPath(item.imagePath);
     const itemWebpPath = webpPath(pngPath);

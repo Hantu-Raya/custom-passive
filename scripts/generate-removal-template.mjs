@@ -4,13 +4,14 @@
 // generated data) and keeps the recorded stock hash and the extracted art.
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { copyFile, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { uncompressSource2Resource } from '../src/lib/source2BinaryKv3.js';
 import { KV3_TYPE, walkBinaryKv3Strings } from '../src/lib/source2Kv3Walker.js';
 import { decompressLz4Block } from './lib/lz4Block.mjs';
 import { zeroScaleClip } from './lib/zeroScaleClip.mjs';
+import { subsetFont } from './lib/subsetFont.mjs';
 import { zstdDecompressSync } from 'node:zlib';
 
 const MODS_REPO = (process.env.DEADLOCK_MODS_REPO || 'F:/Users/FoxOS_User/Desktop/Deadlock-mods-collection').replace(/\\/g, '/').replace(/\/$/, '');
@@ -259,7 +260,8 @@ async function extractStyleAssets() {
     else execFileSync(FFMPEG, ['-y', '-loglevel', 'error', '-i', decoded, '-c:v', 'libwebp', '-quality', '82', '-compression_level', '6', output], { stdio: 'pipe' });
   }
   await mkdir(path.join(ASSET_ROOT, 'fonts'), { recursive: true });
-  for (const font of GAME_FONTS) await copyFile(`${CITADEL}/panorama/fonts/${font}`, path.join(ASSET_ROOT, 'fonts', font));
+  // Subset to the glyphs the site renders and stored as WOFF2 (scripts/subset-font.py).
+  for (const font of GAME_FONTS) subsetFont(`${CITADEL}/panorama/fonts/${font}`, path.join(ASSET_ROOT, 'fonts', font.replace(/\.(?:ttf|otf)$/, '.woff2')));
   console.log(`Extracted ${PAK_IMAGES.length} base-game images and ${GAME_FONTS.length} fonts to ${ASSET_ROOT}.`);
 }
 

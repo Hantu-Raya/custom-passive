@@ -27,3 +27,23 @@ test('archive writer compresses the generated VPK for distribution', async () =>
   const files = readVpk(extracted);
   assert.deepEqual(files.map((file) => file.path), ['scripts/abilities.vdata_c']);
 });
+
+test('one 7z-wasm instance serves every archive on the page', async () => {
+  const { withSevenZip } = await import('../src/lib/sevenZipWasm.js');
+  const { extractArchiveVpks } = await import('../src/lib/archiveExtractor.js');
+  const first = await withSevenZip((sevenZip) => sevenZip);
+  for (const size of [10, 5000, 300]) {
+    const bytes = new Uint8Array(size).map((_, index) => (index * 31 + size) & 255);
+    const archive = await writeSevenZipArchive({ archiveFileName: 'a.7z', memberFileName: 'pak04_dir.vpk', memberBytes: bytes });
+    const [vpk] = await extractArchiveVpks(archive, 'a.7z');
+    assert.equal(vpk.name, 'pak04_dir.vpk');
+    assert.deepEqual(vpk.bytes, bytes);
+  }
+  assert.equal(await withSevenZip((sevenZip) => sevenZip), first, 'the instance is reused, not re-created');
+  // Nothing is left in the instance's file system between uses.
+  assert.deepEqual(first.FS.readdir('/').filter((name) => /\.(7z|vpk)$/.test(name) || name === 'in' || name === 'out'), []);
+  // A bad archive fails once; the next use starts a fresh instance and works.
+  await assert.rejects(extractArchiveVpks(new Uint8Array(64), 'bad.7z'));
+  const archive = await writeSevenZipArchive({ archiveFileName: 'b.7z', memberFileName: 'pak04_dir.vpk', memberBytes: new Uint8Array(20) });
+  assert.equal((await extractArchiveVpks(archive, 'b.7z')).length, 1);
+});

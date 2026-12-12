@@ -18,7 +18,17 @@ export function saveRemovalSelection(ids) {
   }
 }
 
-// "Yes" in the Shop's prompt: keep earlier picks and add the removals it offered.
-export function addRemovalsToSelection(ids, knownIds) {
-  saveRemovalSelection([...loadRemovalSelection(knownIds), ...ids.filter((id) => knownIds.has(id))]);
+// "Yes" in the Shop's question: keep the picks saved last time on Removal (even none);
+// only when nothing was ever saved, pick every removal it offered. Returns the picks Removal will open with.
+export function pickRemovalsForYes(offeredIds, knownIds) {
+  let saved = null;
+  try {
+    saved = globalThis.localStorage?.getItem(REMOVAL_SELECTION_KEY) ?? null;
+  } catch {
+    saved = null;
+  }
+  if (saved !== null) return loadRemovalSelection(knownIds);
+  const all = offeredIds.filter((id) => knownIds.has(id));
+  saveRemovalSelection(all);
+  return all;
 }

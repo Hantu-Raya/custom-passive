@@ -5,8 +5,8 @@ import { SHOP_FILTER_TREE, SHOP_FILTER_UI } from '../data/shopFilters.generated.
 import { filterItems, filterSlug, flattenFilters } from '../lib/shopFilterSelection.js';
 import { downloadBytes } from '../lib/download.js';
 import { saveLastBuild } from '../lib/buildHandoff.js';
-import { REMOVAL_EDITS } from '../lib/removalEdits.js';
-import { addRemovalsToSelection } from '../lib/removalSelection.js';
+import { REMOVAL_EDITS, REMOVAL_GROUPS } from '../lib/removalEdits.js';
+import { pickRemovalsForYes } from '../lib/removalSelection.js';
 import PageSwitch from './PageSwitch.jsx';
 import CatalogSupportFooter from './SupportFooter.jsx';
 import { buildCompressedCustomPassivePackage, loadTemplateBytes, sha256Hex } from '../lib/packageBuilder.js';
@@ -798,7 +798,10 @@ function VerificationPanel({ templateExpiresAt, now, webCheck, onRefresh }) {
 function BuildRemovalPrompt({ onYes, onNo, onCancel }) {
   const noRef = useRef(null);
   useEffect(() => { noRef.current?.focus(); }, []);
-  const title = REMOVAL_EDITS.length === 1 ? `Remove ${REMOVAL_EDITS[0].title.toLowerCase()}?` : 'Add removals to this build?';
+  const title = REMOVAL_GROUPS.length === 1 ? REMOVAL_GROUPS[0].question : 'Add removals to this build?';
+  // "Bullet trail, muzzle flash and melee swing."
+  const labels = REMOVAL_EDITS.map((edit) => edit.label.toLowerCase());
+  const offered = labels.length > 1 ? `${labels.slice(0, -1).join(', ')} and ${labels.at(-1)}` : labels[0];
   return (
     <div
       class="build-removal-prompt"
@@ -808,12 +811,12 @@ function BuildRemovalPrompt({ onYes, onNo, onCancel }) {
       onKeyDown={(event) => { if (event.key === 'Escape') onCancel(); }}
     >
       <div class="build-removal-prompt-icons" aria-hidden="true">
-        {REMOVAL_EDITS.map((edit) => <img key={edit.id} src={`${import.meta.env.BASE_URL}${edit.icon}`} alt="" width="44" height="44" />)}
+        {REMOVAL_GROUPS.map((group) => <img key={group.id} src={`${import.meta.env.BASE_URL}${group.icon}`} alt="" width="44" height="44" />)}
       </div>
       <div class="build-removal-prompt-body">
         <p class="build-removal-prompt-title" id="build-removal-prompt-title">{title}</p>
         <p class="build-removal-prompt-text">
-          {REMOVAL_EDITS.length === 1 ? `${REMOVAL_EDITS[0].summary} ` : ''}Yes takes this build to Removal; No downloads it as is.
+          {offered.charAt(0).toUpperCase()}{offered.slice(1)}. Yes takes this build to Removal; No downloads it as is.
         </p>
         <div class="build-removal-prompt-actions">
           <button type="button" class="build-removal-prompt-yes" data-testid="build-prompt-yes" onClick={onYes}>Yes</button>
@@ -1638,7 +1641,7 @@ export default function CustomPassiveShop() {
       if (carryToRemoval) {
         // Removal makes the final .7z, so this path skips the archive and the download.
         if (await saveLastBuild(handoff)) {
-          addRemovalsToSelection(REMOVAL_EDITS.map((edit) => edit.id), new Set(REMOVAL_EDITS.map((edit) => edit.id)));
+          pickRemovalsForYes(REMOVAL_EDITS.map((edit) => edit.id), new Set(REMOVAL_EDITS.map((edit) => edit.id)));
           setStatus(`Built ${selectedPresetTemplate.outputFileName}; opening Removal...`);
           window.location.assign(`${import.meta.env.BASE_URL}removal/`);
           return;

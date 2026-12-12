@@ -69,6 +69,10 @@ function scanPassiveFlags(resourceBytes, candidateIds, options = {}) {
   }
   const trueStringId = strings.indexOf('true');
   const falseStringId = strings.indexOf('false');
+  // Patching writes these ids; without both words in the table a "true" would be written as the empty string.
+  if (options.forPatching && stringFlags.length > 0 && (trueStringId < 0 || falseStringId < 0)) {
+    fail('Template uses string flags but its string table lacks "true" and "false", so selections cannot be written');
+  }
   for (const entry of stringFlags) {
     entry.trueStringId = trueStringId;
     entry.falseStringId = falseStringId;
@@ -81,7 +85,7 @@ function scanPassiveFlags(resourceBytes, candidateIds, options = {}) {
 }
 
 export function readPassiveFlagTemplate(resourceBytes, candidateIds) {
-  return scanPassiveFlags(resourceBytes, candidateIds);
+  return scanPassiveFlags(resourceBytes, candidateIds, { forPatching: true });
 }
 
 export function readPassiveFlagSelectedItemIds(resourceBytes, candidateIds) {

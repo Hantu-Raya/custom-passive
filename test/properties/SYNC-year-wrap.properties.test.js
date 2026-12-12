@@ -5,6 +5,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { batchDateRank, isBatchDowngrade, selectLatestGameBananaFiles } from '../../scripts/sync-gamebanana-mod.mjs';
+import { GAMEBANANA_MOD_SOURCE } from '../../src/data/gamebananaSources.generated.js';
 import { check, fc } from './helpers/fc.js';
 
 const DAY = 86400;
@@ -34,8 +35,9 @@ test('SYNC year wrap: December then January is an upgrade, January then December
   assert.equal(isBatchDowngrade({ tag: '01_05', uploadedAtMs: jan }, { tag: '12_28', uploadedAtMs: dec }), false);
   assert.equal(isBatchDowngrade({ tag: '12_28', uploadedAtMs: dec }, { tag: '01_05', uploadedAtMs: jan }), true);
   assert.equal(isBatchDowngrade({ tag: '12_28', uploadedAtMs: dec }, { tag: '12_28', uploadedAtMs: dec }), false);
-  // the generated metadata's own pair: tag 12_11 recorded as synced a day before the tag date
-  assert.equal(isBatchDowngrade({ tag: '12_11', uploadedAtMs: Date.UTC(2026, 11, 10, 22, 57) }, { tag: '12_11', uploadedAtMs: Date.UTC(2026, 11, 10, 22, 57) }), false);
+  // the generated metadata's own pair (its batch tag, synced around the tag date) is never a downgrade of itself
+  const current = { tag: GAMEBANANA_MOD_SOURCE.batchDateTag, uploadedAtMs: Date.parse(GAMEBANANA_MOD_SOURCE.syncedAt) };
+  assert.equal(isBatchDowngrade(current, { ...current }), false);
 });
 
 test('SYNC year wrap: within one year the ranking is the old MM/DD order, and an unparsable tag ranks lowest', () => {

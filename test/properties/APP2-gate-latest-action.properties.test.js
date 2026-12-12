@@ -9,10 +9,10 @@ import { createTemplateGateFlow, isWebCheckBusy } from '../../src/lib/templateGa
 import { versionCheckFailureMessage } from '../../src/lib/webVersion.js';
 import { fc, SEED } from './helpers/fc.js';
 
-const REQUIRED = 'templete_12_11.7z';
+const REQUIRED = 'templete_99_01.7z';
 const GOOD = 'good-sha';
-const CURRENT = Object.freeze({ buildId: 'b0', commit: 'c0', batch: '12_11', builtAt: null });
-const DEPLOYED = Object.freeze({ buildId: 'b1', commit: 'c1', batch: '12_18', builtAt: null });
+const CURRENT = Object.freeze({ buildId: 'b0', commit: 'c0', batch: '99_01', builtAt: null });
+const DEPLOYED = Object.freeze({ buildId: 'b1', commit: 'c1', batch: '99_02', builtAt: null });
 const batch = (value) => value.replace('_', '/');
 
 // One version-check outcome per run (the deployed site does not change mid-run); an error message may already carry

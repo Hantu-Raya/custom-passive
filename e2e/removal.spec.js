@@ -12,9 +12,14 @@ import { uncompressSource2Resource } from '../src/lib/source2BinaryKv3.js';
 import { walkBinaryKv3Strings } from '../src/lib/source2Kv3Walker.js';
 import { readVpk } from '../src/lib/vpkReader.js';
 import { writeVpk } from '../src/lib/vpkWriter.js';
+import { WEB_VERSION } from '../src/lib/webVersion.js';
 
 const ABILITIES_TEMPLATE = new URL('../test/fixtures/templates/custom_passive/scripts/abilities.vdata_c.template', import.meta.url);
 const MEMBER = 'pak04_dir.vpk';
+// Batch-dated names come from the generated metadata, never literals (SYNC-9): the Shop's passive-only download, and
+// Removal's removals-only download.
+const SHOP_ARCHIVE = getPresetTemplate(PRESET_TEMPLATE_IDS.PASSIVE_ONLY).archiveOutputFileName;
+const REMOVALS_ONLY_ARCHIVE = `removal_trooper_effects_${WEB_VERSION.batch}.7z`;
 
 async function seedVerification(target) {
   // Verification is cached for 12 hours after the template upload; start from that state.
@@ -37,7 +42,7 @@ async function userBuildArchive() {
     templateBytes: new Uint8Array(await readFile(ABILITIES_TEMPLATE)),
     selectedItemIds: ['upgrade_headshot_booster', 'upgrade_spirit_bubble']
   });
-  const archive = await writeSevenZipArchive({ archiveFileName: 'filter_for_passive_items_12_11.7z', memberFileName: MEMBER, memberBytes: writeVpk(built.files) });
+  const archive = await writeSevenZipArchive({ archiveFileName: SHOP_ARCHIVE, memberFileName: MEMBER, memberBytes: writeVpk(built.files) });
   return { archive, abilitiesBytes: built.vdataBytes };
 }
 
@@ -49,7 +54,7 @@ test('removal adds a tracer-free npc_units.vdata_c to an existing Custom Passive
   await expect(page.getByTestId('removal-slots').locator('li')).toHaveCount(0);
   await expect(page.getByTestId('removal-build')).toBeDisabled();
 
-  await page.getByTestId('removal-file').setInputFiles({ name: 'filter_for_passive_items_12_11.7z', mimeType: 'application/x-7z-compressed', buffer: Buffer.from(archive) });
+  await page.getByTestId('removal-file').setInputFiles({ name: SHOP_ARCHIVE, mimeType: 'application/x-7z-compressed', buffer: Buffer.from(archive) });
   await expect(page.getByTestId('removal-status')).toHaveText(`Loaded ${MEMBER} (1 file).`);
   await expect(page.getByTestId('removal-build')).toBeDisabled();
   await expect(page.locator('.rmWhy')).toHaveText('Pick at least one removal.');
@@ -63,7 +68,7 @@ test('removal adds a tracer-free npc_units.vdata_c to an existing Custom Passive
   const downloadPromise = page.waitForEvent('download');
   await page.getByTestId('removal-build').click();
   const download = await downloadPromise;
-  expect(download.suggestedFilename()).toBe('filter_for_passive_items_12_11.7z');
+  expect(download.suggestedFilename()).toBe(SHOP_ARCHIVE);
   await expect(page.getByTestId('removal-status')).toContainText(`adds ${NPC_REMOVAL.vpkPath}`);
 
   const vpk = await extractArchiveMember(await readFile(await download.path()), 'download.7z', MEMBER);
@@ -239,14 +244,14 @@ test('with no Shop picks, Removal warns and can leave the passive filter out', a
   await page.getByTestId('removal-auto-removals-only').click();
   await expect(page.getByTestId('removal-auto-removals-only')).toHaveAttribute('aria-checked', 'true');
   await expect(warning).toContainText('This download has no passive filter.');
-  await expect(page.getByTestId('removal-source')).toContainText('removal_trooper_effects_12_11.7z');
-  const removalsOnly = await downloadVpk(page, 'removal_trooper_effects_12_11.7z', 'pak06_dir.vpk');
+  await expect(page.getByTestId('removal-source')).toContainText(REMOVALS_ONLY_ARCHIVE);
+  const removalsOnly = await downloadVpk(page, REMOVALS_ONLY_ARCHIVE, 'pak06_dir.vpk');
   expect([...removalsOnly.keys()]).toEqual([NPC_REMOVAL.vpkPath]);
   expect(trooperEffectsEmpty(removalsOnly.get(NPC_REMOVAL.vpkPath))).toBe(true);
 
   // The Walker's head fire and death clips come along; its gun lives in abilities.vdata_c, which a removals-only download can't carry.
   await page.getByTestId('removal-edit-walker-effects').click();
-  const withWalker = await downloadVpk(page, 'removal_trooper_effects_12_11.7z', 'pak06_dir.vpk');
+  const withWalker = await downloadVpk(page, REMOVALS_ONLY_ARCHIVE, 'pak06_dir.vpk');
   const walkerOverrides = Object.values(NPC_REMOVAL.particleOverrides.walkers).flat();
   const walkerClips = NPC_REMOVAL.clipOverrides.walkers.body.map((clip) => clip.path);
   expect([...withWalker.keys()].sort()).toEqual([NPC_REMOVAL.vpkPath, ...walkerOverrides, ...walkerClips].sort());
@@ -308,7 +313,7 @@ test('Build & Download asks about removals; No downloads as before', async ({ pa
   const downloadPromise = page.waitForEvent('download');
   await page.getByTestId('build-prompt-no').click();
   const download = await downloadPromise;
-  expect(download.suggestedFilename()).toBe('filter_for_passive_items_12_11.7z');
+  expect(download.suggestedFilename()).toBe(SHOP_ARCHIVE);
   await expect(prompt).toHaveCount(0);
   await expect(page).not.toHaveURL(/\/removal\/$/);
   await expect(page.getByTestId('build-removal-link')).toBeVisible();

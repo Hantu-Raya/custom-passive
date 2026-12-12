@@ -64,10 +64,31 @@ function hash(bytes, algorithm) {
   return createHash(algorithm).update(bytes).digest('hex');
 }
 
-function dateTagRank(dateTag) {
+const WEEK_MS = 7 * 24 * 60 * 60 * 1000;
+
+// Batch tags are "MM_DD" with no year. A tag is dated in the year it was uploaded, or the year before when that would
+// put it more than a week after the upload (a 12_28 batch re-uploaded on 2 January). Without an upload time the rank
+// is the bare month/day. Returns -1 for something that is not a tag.
+export function batchDateRank(dateTag, uploadedAtMs) {
   const match = /^(\d{2})_(\d{2})$/.exec(dateTag || '');
   if (!match) return -1;
-  return Number(match[1]) * 100 + Number(match[2]);
+  const month = Number(match[1]);
+  const day = Number(match[2]);
+  let year = 0;
+  if (Number.isFinite(uploadedAtMs) && uploadedAtMs > 0) {
+    year = new Date(uploadedAtMs).getUTCFullYear();
+    if (Date.UTC(year, month - 1, day) > uploadedAtMs + WEEK_MS) year -= 1;
+  }
+  return year * 10000 + month * 100 + day;
+}
+
+// `selected` and `current` are { tag, uploadedAtMs }.
+export function isBatchDowngrade(selected, current) {
+  return batchDateRank(selected.tag, selected.uploadedAtMs) < batchDateRank(current.tag, current.uploadedAtMs);
+}
+
+function batchUploadedAtMs(group) {
+  return Math.max(...REQUIRED_FILTER_KEYS.map((key) => group[key].dateAdded)) * 1000;
 }
 
 function sortObjectKeys(value) {
@@ -146,11 +167,9 @@ export function selectLatestGameBananaFiles(files, options = {}) {
     const leftActive = REQUIRED_FILTER_KEYS.every((key) => !left.group[key].isArchived);
     const rightActive = REQUIRED_FILTER_KEYS.every((key) => !right.group[key].isArchived);
     if (leftActive !== rightActive) return leftActive ? -1 : 1;
-    const dateDelta = dateTagRank(right.dateTag) - dateTagRank(left.dateTag);
+    const dateDelta = batchDateRank(right.dateTag, batchUploadedAtMs(right.group)) - batchDateRank(left.dateTag, batchUploadedAtMs(left.group));
     if (dateDelta !== 0) return dateDelta;
-    const leftTs = Math.max(...REQUIRED_FILTER_KEYS.map((key) => left.group[key].dateAdded));
-    const rightTs = Math.max(...REQUIRED_FILTER_KEYS.map((key) => right.group[key].dateAdded));
-    return rightTs - leftTs;
+    return batchUploadedAtMs(right.group) - batchUploadedAtMs(left.group);
   });
 
   const selected = completeGroups[0];
@@ -159,6 +178,7 @@ export function selectLatestGameBananaFiles(files, options = {}) {
 
   return Object.freeze({
     batchDateTag: selected.dateTag,
+    batchUploadedAtMs: batchUploadedAtMs(selected.group),
     filters: Object.freeze({
       passiveOnly: selected.group.passiveOnly,
       passiveAndActive: selected.group.passiveAndActive,
@@ -357,11 +377,13 @@ function currentBatchDateTag() {
   return CURRENT_MOD_SOURCE.batchDateTag || CURRENT_PRESET_SOURCES.passiveOnly.dateTag || null;
 }
 
-function assertNoDowngrade(selectedDateTag, allowDowngrade) {
+function assertNoDowngrade(selection, allowDowngrade) {
   const current = currentBatchDateTag();
   if (!current || allowDowngrade) return;
-  if (dateTagRank(selectedDateTag) < dateTagRank(current)) {
-    fail(`GameBanana latest complete batch ${selectedDateTag} is older than current generated batch ${current}. Re-run with --allow-downgrade if this is intentional.`);
+  const selectedBatch = { tag: selection.batchDateTag, uploadedAtMs: selection.batchUploadedAtMs };
+  const currentBatch = { tag: current, uploadedAtMs: Date.parse(CURRENT_MOD_SOURCE.syncedAt) };
+  if (isBatchDowngrade(selectedBatch, currentBatch)) {
+    fail(`GameBanana latest complete batch ${selection.batchDateTag} is older than current generated batch ${current}. Re-run with --allow-downgrade if this is intentional.`);
   }
 }
 
@@ -450,7 +472,7 @@ async function syncGameBananaModFresh(options) {
   const selection = selectLatestGameBananaFiles(files, {
     requireTemplate: options.allowMissingTemplate !== true
   });
-  assertNoDowngrade(selection.batchDateTag, options.allowDowngrade === true);
+  assertNoDowngrade(selection, options.allowDowngrade === true);
 
   if (!selection.requiredTemplate && options.allowMissingTemplate) {
     console.warn(`[warn] GameBanana did not publish a template archive for ${selection.batchDateTag}; keeping ${CURRENT_REQUIRED_TEMPLATE_SOURCE.fileName}.`);

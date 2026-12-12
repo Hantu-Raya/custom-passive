@@ -2,7 +2,8 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import test from 'node:test';
 import { DEADLOCK_ITEMS, PASSIVE_FLAG_TYPE_OFFSETS } from '../src/data/deadlockItems.generated.js';
-import { BINARY_KV3_BOOLEAN_FALSE, BINARY_KV3_BOOLEAN_TRUE, buildPassiveVdataBytes, readPassiveSelectedItemIds } from '../src/lib/passiveFlagTemplate.js';
+import { readPassiveFlagSelectedItemIds } from '../src/lib/source2PassiveFlags.js';
+import { BINARY_KV3_BOOLEAN_FALSE, BINARY_KV3_BOOLEAN_TRUE, buildPassiveVdataBytes } from '../src/lib/passiveFlagTemplate.js';
 
 const TEMPLATE_PATH = new URL('fixtures/templates/custom_passive/scripts/abilities.vdata_c.template', import.meta.url);
 const SAMPLE_IDS = ['upgrade_headshot_booster', 'upgrade_spirit_bubble'];
@@ -38,5 +39,5 @@ test('reads selected passive ids from compiled template bytes', async () => {
     offsets: PASSIVE_FLAG_TYPE_OFFSETS
   });
 
-  assert.deepEqual(readPassiveSelectedItemIds({ vdataBytes: patched, offsets: PASSIVE_FLAG_TYPE_OFFSETS }), [...SAMPLE_IDS].sort());
+  assert.deepEqual(readPassiveFlagSelectedItemIds(patched, DEADLOCK_ITEMS.map((item) => item.id)), [...SAMPLE_IDS].sort());
 });

@@ -28,15 +28,6 @@ function writePassiveFlag(bytes, offset, selected) {
   bytes[offset] = selected ? BINARY_KV3_BOOLEAN_TRUE : BINARY_KV3_BOOLEAN_FALSE;
 }
 
-function isPassiveFlagSelected(bytes, offset) {
-  if (isStringFlagOffset(offset)) {
-    assertStringOffset(offset, bytes.byteLength);
-    return new DataView(bytes.buffer, bytes.byteOffset + offset.offset, 4).getInt32(0, true) === offset.trueStringId;
-  }
-  assertByteOffset(offset, bytes.byteLength);
-  return bytes[offset] === BINARY_KV3_BOOLEAN_TRUE;
-}
-
 export function buildPassiveVdataBytes({ templateBytes, selectedItemIds, offsets }) {
   if (!templateBytes || templateBytes.byteLength === 0) {
     throw new Error('Missing abilities.vdata_c template');
@@ -52,16 +43,4 @@ export function buildPassiveVdataBytes({ templateBytes, selectedItemIds, offsets
   }
 
   return out;
-}
-
-export function readPassiveSelectedItemIds({ vdataBytes, offsets }) {
-  if (!vdataBytes || vdataBytes.byteLength === 0) {
-    throw new Error('Missing abilities.vdata_c bytes');
-  }
-  const bytes = asBytes(vdataBytes);
-  const selected = [];
-  for (const [id, offset] of Object.entries(offsets || {})) {
-    if (isPassiveFlagSelected(bytes, offset)) selected.push(id);
-  }
-  return selected.sort();
 }

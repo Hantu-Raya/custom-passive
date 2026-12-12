@@ -37,7 +37,6 @@ src/pages/index.astro (imports supportFooter.css, global.css, pageSwitch.css in 
 
 - `CustomPassiveShop.jsx` owns UI state: selected item IDs, active tab/search/filters, preset mode, template gate, status strings, predictive hover, the removal question, and build/download actions.
 - `tierBoard.js` groups the catalog into the tier boards; `popularItems.js` is the Popular tab's deadlock-api client (Runtime rules); `webVersion.js` reads and compares `version.json` (Runtime rules).
-- `filterImport.js` reads the selected IDs back out of a filter VPK or archive. Only `test/filterImport.test.js` uses it; no page imports it.
 - `bytes.js` normalizes byte inputs, `crc32.js` serves `vpkWriter.js`, and `nodeModuleShim.js` stands in for Node's `module` in the browser bundle (alias in `astro.config.mjs`).
 - `deadlockItems.generated.js` provides `DEADLOCK_ITEMS` (catalog, search, tabs, icons, costs, activation badges), `PASSIVE_FLAG_TYPE_OFFSETS` (item ID → Binary KV3 passive-flag offset), and `TIER_COSTS`.
 - `shopFilters.generated.js` provides deeply frozen `SHOP_FILTER_TREE` and `SHOP_FILTER_UI`, extracted from stock Panorama layouts/styles and English localization with oracle-verified memberships. `shopFilterSelection.js` shares the order-preserving group expansion, OR filtering and search predicate between UI and tests.

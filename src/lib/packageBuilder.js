@@ -1,16 +1,12 @@
 import { PASSIVE_FLAG_TYPE_OFFSETS } from '../data/deadlockItems.generated.js';
 import { buildPassiveVdataBytes } from './passiveFlagTemplate.js';
 import { compressSource2Resource } from './source2ResourceCompression.js';
+import { sha256Hex } from './bytes.js';
 
 export const OUTPUT_VDATA_PATH = 'scripts/abilities.vdata_c';
 
 const templatePromises = new Map();
 
-export async function sha256Hex(bytes) {
-  const digest = await globalThis.crypto?.subtle?.digest('SHA-256', bytes);
-  if (!digest) throw new Error('SHA-256 verification is unavailable in this browser');
-  return [...new Uint8Array(digest)].map((byte) => byte.toString(16).padStart(2, '0')).join('');
-}
 
 async function fetchTemplateBytes(templatePath, label) {
   const templateUrl = `${import.meta.env.BASE_URL}${templatePath}`;

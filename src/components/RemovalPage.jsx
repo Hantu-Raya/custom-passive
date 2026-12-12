@@ -3,6 +3,7 @@
 // so the SHOP · REMOVAL switch is in the same place on both pages. Styles: src/styles/removal.css.
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { describeAge, loadLastBuild } from '../lib/buildHandoff.js';
+import { sha256Hex } from '../lib/bytes.js';
 import { downloadBytes } from '../lib/download.js';
 import { abilitiesEditsFor, buildRemovalFiles, describeFilePaths, mergeIntoCustomPassiveVpk, patchAbilitiesInFiles, REMOVAL_EDITS, REMOVAL_ID_ALIASES } from '../lib/removalEdits.js';
 import { loadRemovalSelection, saveRemovalSelection } from '../lib/removalSelection.js';
@@ -71,12 +72,6 @@ function sourceFromHandoff(record) {
     selectedCount: record.selectedCount,
     builtAt: record.builtAt
   };
-}
-
-async function sha256Hex(bytes) {
-  const digest = await globalThis.crypto?.subtle?.digest('SHA-256', bytes);
-  if (!digest) throw new Error('SHA-256 verification is unavailable in this browser');
-  return [...new Uint8Array(digest)].map((byte) => byte.toString(16).padStart(2, '0')).join('');
 }
 
 // The Shop's "Template required" gate, without its preset rows: a direct visit needs the same

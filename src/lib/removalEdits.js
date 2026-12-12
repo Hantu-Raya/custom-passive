@@ -5,6 +5,7 @@
 // abilities.vdata_c (effects of units whose weapons live there, like the Walker's gun).
 import { NPC_REMOVAL } from '../data/npcRemoval.generated.js';
 import { KV3_EMPTY_STRING_ID, walkBinaryKv3Strings } from './source2Kv3Walker.js';
+import { sha256Hex } from './bytes.js';
 import { readVpk } from './vpkReader.js';
 
 export const ABILITIES_PATH = 'scripts/abilities.vdata_c';
@@ -198,12 +199,6 @@ const EDIT_BY_ID = new Map(REMOVAL_EDITS.map((edit) => [edit.id, edit]));
 
 function normalizePath(filePath) {
   return String(filePath || '').replaceAll('\\', '/').replace(/^\/+/, '').toLowerCase();
-}
-
-async function sha256Hex(bytes) {
-  const digest = await globalThis.crypto?.subtle?.digest('SHA-256', bytes);
-  if (!digest) throw new Error('SHA-256 verification is unavailable in this browser');
-  return [...new Uint8Array(digest)].map((byte) => byte.toString(16).padStart(2, '0')).join('');
 }
 
 const templatePromises = new Map();

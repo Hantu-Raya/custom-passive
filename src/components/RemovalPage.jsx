@@ -19,17 +19,20 @@ const KNOWN_IDS = new Set(REMOVAL_EDITS.map((edit) => edit.id));
 const REMOVALS_ONLY = Object.freeze({ archiveName: `removal_trooper_effects_${WEB_VERSION.batch}.7z`, memberName: 'pak06_dir.vpk' });
 
 // No Shop build yet, template verified: Removal builds abilities.vdata_c itself from the Shop's saved picks
-// (Passive Only, as the Shop opens). Without saved picks it warns and offers "Removals only".
+// on the Shop's saved preset (its template carries that preset's behavior). Without saved picks it warns, uses
+// the Passive Only defaults and offers "Removals only".
 async function createAutoSource() {
-  const { AUTO_BUILD_PRESET, loadShopPicks } = await import('../lib/shopBuild.js');
+  const { loadShopPicks } = await import('../lib/shopBuild.js');
   const picks = loadShopPicks();
+  const { preset } = picks;
   return {
     origin: 'auto',
     picks,
-    presetLabel: AUTO_BUILD_PRESET.label,
-    archiveName: AUTO_BUILD_PRESET.archiveOutputFileName,
-    fileName: AUTO_BUILD_PRESET.archiveOutputFileName,
-    memberName: AUTO_BUILD_PRESET.outputFileName
+    preset,
+    presetLabel: preset.label,
+    archiveName: preset.archiveOutputFileName,
+    fileName: preset.archiveOutputFileName,
+    memberName: preset.outputFileName
   };
 }
 
@@ -322,7 +325,7 @@ export default function RemovalPage() {
     if (!removalsOnly) {
       setStatus({ tone: 'quiet', text: `Building ${source.presetLabel} with ${source.picks.ids.length} items...` });
       const { buildShopAbilitiesFiles } = await import('../lib/shopBuild.js');
-      vpkFiles = [...await buildShopAbilitiesFiles(source.picks.ids), ...files];
+      vpkFiles = [...await buildShopAbilitiesFiles(source.picks.ids, source.preset), ...files];
     }
     const archiveName = removalsOnly ? REMOVALS_ONLY.archiveName : source.archiveName;
     const memberName = removalsOnly ? REMOVALS_ONLY.memberName : source.memberName;

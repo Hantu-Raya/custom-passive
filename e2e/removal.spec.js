@@ -123,7 +123,7 @@ test('a direct visit to Removal without a verified template shows the Template r
   await expect(gate).toContainText('Template required');
   await expect(gate).toContainText(REQUIRED_GAMEBANANA_TEMPLATE.fileName);
   await expect(page.getByTestId('template-gate-link')).toHaveAttribute('href', REQUIRED_GAMEBANANA_TEMPLATE.downloadPageUrl);
-  // Removal's automatic build is always Passive Only, so the Shop's preset rows would do nothing here.
+  // Removal's automatic build takes the preset saved on the Shop, so the Shop's preset rows would do nothing here.
   await expect(page.getByTestId('template-gate-preset')).toHaveCount(0);
   await expect(gate).not.toContainText('Preset selected');
 
@@ -173,6 +173,49 @@ test('with no Shop build, Removal builds from the Shop picks', async ({ page }) 
   const files = await downloadVpk(page, passiveOnly.archiveOutputFileName, passiveOnly.outputFileName);
   expect([...files.keys()].sort()).toEqual([OUTPUT_VDATA_PATH, TROOPER_REMOVAL.vpkPath].sort());
   expect(selectedPassiveIds(files.get(OUTPUT_VDATA_PATH))).toEqual([...picks].sort());
+  expect(trooperEffectsEmpty(files.get(TROOPER_REMOVAL.vpkPath))).toBe(true);
+});
+
+test('the preset picked on the Shop carries to the automatic build, behavior included', async ({ page, browser, baseURL }) => {
+  await seedVerification(page);
+  await page.goto('./');
+  await expect(page.locator('astro-island[ssr]')).toHaveCount(0);
+  await page.getByTestId('preset-template-select').selectOption(PRESET_TEMPLATE_IDS.PASSIVE_AND_ACTIVE);
+  const yesBehavior = getPresetTemplate(PRESET_TEMPLATE_IDS.PASSIVE_AND_ACTIVE);
+  // The Shop saves its picks in an effect after the render; let it land before reloading.
+  await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('custom-passive:selected-items:v2')).length)).toBe(yesBehavior.presetItemIds.length);
+  // The Shop reopens on it too.
+  await page.reload();
+  await expect(page.locator('astro-island[ssr]')).toHaveCount(0);
+  await expect(page.getByTestId('preset-template-select')).toHaveValue(yesBehavior.id);
+
+  await page.goto('removal/');
+  await expect(page.locator('astro-island[ssr]')).toHaveCount(0);
+  const source = page.getByTestId('removal-source');
+  await expect(source).toHaveAttribute('data-origin', 'auto');
+  await expect(source).toContainText(yesBehavior.archiveOutputFileName);
+  await expect(source).toContainText(`${yesBehavior.label} · ${yesBehavior.presetItemIds.length} items`);
+
+  await page.getByTestId('removal-edit-trooper-effects').click();
+  const files = await downloadVpk(page, yesBehavior.archiveOutputFileName, yesBehavior.outputFileName);
+  // What the Shop itself downloads for the same storage, in another context: a Shop build here would become
+  // Removal's starting build.
+  const shopContext = await browser.newContext({ baseURL, acceptDownloads: true });
+  const storage = await page.evaluate(() => ({ ...localStorage }));
+  await shopContext.addInitScript((entries) => { for (const [key, value] of Object.entries(entries)) localStorage.setItem(key, value); }, storage);
+  const shopPage = await shopContext.newPage();
+  await shopPage.goto('./');
+  await expect(shopPage.locator('astro-island[ssr]')).toHaveCount(0);
+  await expect(shopPage.getByTestId('preset-template-select')).toHaveValue(yesBehavior.id);
+  await shopPage.getByTestId('build-download').click();
+  const shopDownload = shopPage.waitForEvent('download');
+  await shopPage.getByTestId('build-prompt-no').click();
+  const shopVpk = await extractArchiveMember(await readFile(await (await shopDownload).path()), 'shop.7z', yesBehavior.outputFileName);
+  const shopAbilities = readVpk(shopVpk).find((file) => file.path === OUTPUT_VDATA_PATH).bytes;
+  await shopContext.close();
+  // Byte for byte the Shop's yes-behavior build, not Passive Only's.
+  expect(Buffer.from(files.get(OUTPUT_VDATA_PATH)).equals(Buffer.from(shopAbilities))).toBe(true);
+  expect(selectedPassiveIds(files.get(OUTPUT_VDATA_PATH))).toEqual([...yesBehavior.presetItemIds].sort());
   expect(trooperEffectsEmpty(files.get(TROOPER_REMOVAL.vpkPath))).toBe(true);
 });
 

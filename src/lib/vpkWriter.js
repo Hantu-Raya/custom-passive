@@ -1,3 +1,4 @@
+import { toUint8Array } from "./bytes.js";
 import { crc32 } from "./crc32.js";
 
 const VPK_MAGIC = 0x55aa1234;
@@ -27,6 +28,12 @@ function pushUint32(out, value) {
   out.push(value & 0xff, (value >>> 8) & 0xff, (value >>> 16) & 0xff, (value >>> 24) & 0xff);
 }
 
+// UTF-16 code-unit order, the same order Array.prototype.sort() uses for extensions and directories.
+// localeCompare would make the output depend on the machine's locale and ICU version.
+function compareCodeUnits(a, b) {
+  return a < b ? -1 : a > b ? 1 : 0;
+}
+
 function splitPath(path) {
   const clean = String(path).replaceAll("\\", "/").replace(/^\/+/, "");
   const slash = clean.lastIndexOf("/");
@@ -39,8 +46,20 @@ function splitPath(path) {
   return {
     ext: file.slice(dot + 1),
     dir,
-    name: file.slice(0, dot)
+    name: file.slice(0, dot),
+    normalized: clean
   };
+}
+
+// Source 2 looks VPK paths up case-insensitively, so entries that differ only by case are the same file.
+function assertNoDuplicatePaths(files) {
+  const seen = new Map();
+  for (const file of files) {
+    const { ext, dir, name, normalized } = splitPath(file.path);
+    const key = [ext, dir, name].join("\0").toLowerCase();
+    if (seen.has(key)) throw new Error(`Duplicate VPK path: ${normalized} (also written as ${seen.get(key)})`);
+    seen.set(key, normalized);
+  }
 }
 
 function buildTree(files, offsets) {
@@ -60,7 +79,7 @@ function buildTree(files, offsets) {
     const dirs = groups.get(ext);
     [...dirs.keys()].sort().forEach((dir) => {
       pushCString(out, dir);
-      dirs.get(dir).sort((a, b) => a.name.localeCompare(b.name)).forEach((entry) => {
+      dirs.get(dir).sort((a, b) => compareCodeUnits(a.name, b.name)).forEach((entry) => {
         pushCString(out, entry.name);
         pushUint32(out, crc32(entry.bytes));
         pushUint16(out, 0);
@@ -81,8 +100,10 @@ function buildTree(files, offsets) {
 export function writeVpk(inputFiles) {
   const files = inputFiles.map((file) => ({
     path: file.path,
-    bytes: file.bytes instanceof Uint8Array ? file.bytes : new Uint8Array(file.bytes)
+    bytes: toUint8Array(file.bytes, `VPK file ${file.path}`)
   }));
+
+  assertNoDuplicatePaths(files);
 
   let offset = 0;
   const offsets = files.map((file) => {

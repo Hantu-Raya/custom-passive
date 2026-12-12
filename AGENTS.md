@@ -179,3 +179,21 @@ Prefer real generated data, real template bytes, real VPK round trips and real b
 - **Mods repo must match the upload.** `generate:presets` verifies the selections against the GameBanana archives using the mods repo's current scripts. If that fails, the local transforms have moved past the published batch: rebuild and upload first, or use `-- --template-archive <path> --skip-source-archive-verification` only when deliberately shipping ahead of the archives.
 - **Run `npm run check`** and commit the generated metadata, templates, fixture and assets together. Running the generators twice should produce no diff.
 - **Deploy.** Through a PR (see "Shipping changes"). Pages deploys automatically on every push to `main`; `gh workflow run deploy.yml -R Hantu-Raya/custom-passive` still works for a manual run. CI syncs with `-- --allow-stale-metadata`, which keeps the last verified data if GameBanana is unreachable; never use it for a manual update.
+
+## Property tests (`test/properties/`)
+
+`npm run test:props` runs them (about 5 s; `npm test` includes them). fast-check, seed 20261213 fixed in
+`helpers/fc.js`; explore with `FC_SEED=$RANDOM FC_RUNS=2000 npm run test:props`. A failure prints the seed and a shrunk counterexample.
+
+- **Oracles are independent.** `helpers/kv3.js` is a Binary KV3 v5 *writer* (none/lz4/zstd, blobs, aux buffer, type flags) built from the
+  format, with its own record of every node's offset; `helpers/lz4.js` is a reference LZ4 encoder; `helpers/vpk.js` parses VPK trees on its own;
+  Node's libzstd/zlib verify zstd frames and CRCs.
+- **Proven for all inputs generated** (bounds = the arbitraries: trees depth <= 3, <= 5 members, arrays <= 6, blobs <= 40 B, 100-1000 runs each):
+  walker nodes/offsets/strings, passive-flag scan/patch round trip, LZ4 round trip and truncation, VPK round trip/ordering/duplicates/data-section,
+  CRC-32, compress/uncompress size fields and zstd checksum, GameBanana classifier/URL/retry/fallback state machine, storage loaders, time labels.
+- **Proven exhaustively over shipped data (finite):** all 484 removal slots, all 127 card selections x with/without Shop file (VPK bytes equal the
+  old locale-sorted writer in 7 locales), all 5 clip templates, all 3 preset templates (156 flags each), the item catalog, 12 template-fallback combinations.
+- **Not covered:** UI-1..UI-8 (visual), APP-2/APP-3 (logic still lives in `CustomPassiveShop.jsx`), DATA-1/DATA-3 randomisation, anything needing game files
+  or network. `todo` tests are known violations in files outside this change (`passiveFlagTemplate.js`, `removalEdits.js`).
+- `helpers/legacyVpkWriter.js` is a frozen copy of the old writer used only to prove byte-identical output; delete it if the format changes on purpose.
+

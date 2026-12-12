@@ -1,3 +1,5 @@
+import { toUint8Array } from './bytes.js';
+
 const SOURCE2_HEADER_SIZE = 16;
 const SOURCE2_BLOCK_ENTRY_SIZE = 12;
 export const BINARY_KV3_HEADER_SIZE = 120;
@@ -16,10 +18,6 @@ function fail(message) {
   throw new Error(message);
 }
 
-export function asBytes(input) {
-  return input instanceof Uint8Array ? input : new Uint8Array(input);
-}
-
 function readFourCc(bytes, offset) {
   return String.fromCharCode(bytes[offset], bytes[offset + 1], bytes[offset + 2], bytes[offset + 3]);
 }
@@ -29,7 +27,7 @@ export function align(value, boundary) {
 }
 
 export function parseSource2Blocks(resourceBytes) {
-  const bytes = asBytes(resourceBytes);
+  const bytes = toUint8Array(resourceBytes, 'Source 2 resource');
   if (bytes.byteLength < SOURCE2_HEADER_SIZE + SOURCE2_BLOCK_ENTRY_SIZE) fail('Source 2 resource is too small');
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
   if (view.getUint32(0, true) > bytes.byteLength) fail('Source 2 resource declares a size larger than the file');
@@ -128,6 +126,9 @@ function uncompressBinaryKv3Data(data, { decompressZstd, decompressLz4 } = {}) {
     fail(`Unsupported Binary KV3 compression method ${compressionMethod}`);
   }
 
+  // Blob data follows the two compressed buffers and is not decompressed here; rebuilding without it would corrupt the
+  // resource (animation clips), so refuse instead of silently dropping it.
+  if (view.getInt32(56, true) > 0) fail('Binary KV3 DATA carries binary blobs; uncompressing it would drop them');
   const uncompressedBuffer1Size = view.getInt32(72, true);
   const uncompressedBuffer2Size = view.getInt32(80, true);
   const compressedBuffer1Size = view.getInt32(76, true);
@@ -137,8 +138,8 @@ function uncompressBinaryKv3Data(data, { decompressZstd, decompressLz4 } = {}) {
   const compressedEnd = compressedBuffer2Start + compressedBuffer2Size;
   if (uncompressedBuffer1Size < 0 || uncompressedBuffer2Size < 0 || compressedBuffer1Size < 0 || compressedBuffer2Size < 0 || compressedEnd > data.byteLength) fail('Binary KV3 compressed buffer sizes are invalid');
 
-  const buffer1 = asBytes(decompress(data.slice(compressedBuffer1Start, compressedBuffer2Start), uncompressedBuffer1Size));
-  const buffer2 = asBytes(decompress(data.slice(compressedBuffer2Start, compressedEnd), uncompressedBuffer2Size));
+  const buffer1 = toUint8Array(decompress(data.slice(compressedBuffer1Start, compressedBuffer2Start), uncompressedBuffer1Size), 'Decompressed buffer');
+  const buffer2 = toUint8Array(decompress(data.slice(compressedBuffer2Start, compressedEnd), uncompressedBuffer2Size), 'Decompressed buffer');
   if (buffer1.byteLength !== uncompressedBuffer1Size || buffer2.byteLength !== uncompressedBuffer2Size) fail('Binary KV3 decompressed buffer sizes do not match header metadata');
 
   const headerView = new DataView(header.buffer, header.byteOffset, header.byteLength);
@@ -155,7 +156,7 @@ function uncompressBinaryKv3Data(data, { decompressZstd, decompressLz4 } = {}) {
 }
 
 export function uncompressSource2Resource(resourceBytes, options) {
-  const bytes = asBytes(resourceBytes);
+  const bytes = toUint8Array(resourceBytes, 'Source 2 resource');
   const blocks = parseSource2Blocks(bytes);
   const dataIndex = source2DataBlockIndex(blocks);
   const data = blocks[dataIndex].bytes;

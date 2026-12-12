@@ -1,12 +1,10 @@
+import { toUint8Array } from "./bytes.js";
+
 const VPK_MAGIC = 0x55aa1234;
 const VPK_VERSION = 2;
 const HEADER_SIZE = 28;
 const EMBEDDED_ARCHIVE_INDEX = 0x7fff;
 const ENTRY_TERMINATOR = 0xffff;
-
-function asBytes(input) {
-  return input instanceof Uint8Array ? input : new Uint8Array(input);
-}
 
 function readCString(bytes, cursor, limit) {
   let end = cursor;
@@ -37,7 +35,7 @@ function readHeader(bytes) {
   if (treeEnd > bytes.byteLength || dataStart + dataSize > bytes.byteLength) {
     throw new Error("Malformed VPK file");
   }
-  return { view, treeStart, treeEnd, dataStart };
+  return { view, treeStart, treeEnd, dataStart, dataEnd: dataStart + dataSize };
 }
 
 function readEntry(view, cursor, treeEnd) {
@@ -57,7 +55,7 @@ function readEntry(view, cursor, treeEnd) {
   };
 }
 
-function readFileEntries(bytes, view, cursor, treeEnd, dataStart, ext, dir, files) {
+function readFileEntries(bytes, view, cursor, treeEnd, dataStart, dataEnd, ext, dir, files) {
   while (cursor < treeEnd) {
     const namePart = readCString(bytes, cursor, treeEnd);
     cursor = namePart.next;
@@ -67,7 +65,7 @@ function readFileEntries(bytes, view, cursor, treeEnd, dataStart, ext, dir, file
     cursor = entry.next;
     const start = dataStart + entry.entryOffset;
     const end = start + entry.entryLength;
-    if (start < dataStart || end > bytes.byteLength) throw new Error("Malformed VPK entry data");
+    if (start < dataStart || end > dataEnd) throw new Error("Malformed VPK entry data");
     files.push({
       path: joinPath(dir, namePart.value, ext),
       bytes: bytes.slice(start, end)
@@ -76,26 +74,26 @@ function readFileEntries(bytes, view, cursor, treeEnd, dataStart, ext, dir, file
   return cursor;
 }
 
-function readDirectoryEntries(bytes, view, cursor, treeEnd, dataStart, ext, files) {
+function readDirectoryEntries(bytes, view, cursor, treeEnd, dataStart, dataEnd, ext, files) {
   while (cursor < treeEnd) {
     const dirPart = readCString(bytes, cursor, treeEnd);
     cursor = dirPart.next;
     if (!dirPart.value) return cursor;
-    cursor = readFileEntries(bytes, view, cursor, treeEnd, dataStart, ext, dirPart.value, files);
+    cursor = readFileEntries(bytes, view, cursor, treeEnd, dataStart, dataEnd, ext, dirPart.value, files);
   }
   return cursor;
 }
 
 export function readVpk(input) {
-  const bytes = asBytes(input);
-  const { view, treeStart, treeEnd, dataStart } = readHeader(bytes);
+  const bytes = toUint8Array(input, 'VPK');
+  const { view, treeStart, treeEnd, dataStart, dataEnd } = readHeader(bytes);
   const files = [];
   let cursor = treeStart;
   while (cursor < treeEnd) {
     const extPart = readCString(bytes, cursor, treeEnd);
     cursor = extPart.next;
     if (!extPart.value) break;
-    cursor = readDirectoryEntries(bytes, view, cursor, treeEnd, dataStart, extPart.value, files);
+    cursor = readDirectoryEntries(bytes, view, cursor, treeEnd, dataStart, dataEnd, extPart.value, files);
   }
   return files;
 }

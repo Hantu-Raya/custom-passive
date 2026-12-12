@@ -1,5 +1,6 @@
 import { compress, decompress, init } from '@bokuweb/zstd-wasm';
 import xxhash from 'xxhash-wasm';
+import { toUint8Array } from './bytes.js';
 import {
   BINARY_KV3_COMPRESSION_ZSTD,
   BINARY_KV3_HEADER_SIZE,
@@ -25,14 +26,28 @@ async function ensureXxhashReady() {
   return xxhashReadyPromise;
 }
 
+const ZSTD_FRAME_MAGIC = 0xfd2fb528;
+const ZSTD_DESCRIPTOR_RESERVED_BIT = 0x08;
+const ZSTD_DESCRIPTOR_CHECKSUM_BIT = 0x04;
+
+// Marks a single zstd frame as carrying a content checksum and appends `checksum` (low 32 bits of xxh64 of the
+// uncompressed bytes). A frame whose descriptor already has the checksum bit keeps the checksum the encoder wrote.
+export function withZstdContentChecksum(frame, checksum) {
+  const bytes = toUint8Array(frame, 'zstd frame');
+  if (bytes.byteLength < 6 || new DataView(bytes.buffer, bytes.byteOffset, 4).getUint32(0, true) !== ZSTD_FRAME_MAGIC) throw new Error('Not a zstd frame');
+  const descriptor = bytes[4];
+  if (descriptor & ZSTD_DESCRIPTOR_RESERVED_BIT) throw new Error('Invalid zstd frame header');
+  if (descriptor & ZSTD_DESCRIPTOR_CHECKSUM_BIT) return bytes;
+  const out = new Uint8Array(bytes.byteLength + 4);
+  out.set(bytes, 0);
+  out[4] |= ZSTD_DESCRIPTOR_CHECKSUM_BIT;
+  new DataView(out.buffer).setUint32(out.byteLength - 4, checksum >>> 0, true);
+  return out;
+}
+
 async function addZstdContentChecksum(compressedBytes, uncompressedBytes) {
   const { h64Raw } = await ensureXxhashReady();
-  const checksum = Number(h64Raw(uncompressedBytes, 0n) & 0xffffffffn);
-  const out = new Uint8Array(compressedBytes.byteLength + 4);
-  out.set(compressedBytes, 0);
-  out[4] |= 0x04;
-  new DataView(out.buffer).setUint32(out.byteLength - 4, checksum, true);
-  return out;
+  return withZstdContentChecksum(compressedBytes, Number(h64Raw(uncompressedBytes, 0n) & 0xffffffffn));
 }
 
 // The inverse for our own (zstd) resources, such as a Shop build's abilities.vdata_c. Stock LZ4 resources are not
@@ -52,7 +67,7 @@ export async function compressSource2Resource(resourceBytes) {
   const blocks = parseSource2Blocks(resourceBytes);
   const dataIndex = source2DataBlockIndex(blocks);
   const kv3 = splitUncompressedKv3Data(blocks[dataIndex].bytes);
-  if (!kv3) return resourceBytes instanceof Uint8Array ? resourceBytes : new Uint8Array(resourceBytes);
+  if (!kv3) return toUint8Array(resourceBytes, 'Source 2 resource');
 
   await ensureZstdReady();
   const compressedBuffer1 = await addZstdContentChecksum(compress(kv3.buffer1, ZSTD_LEVEL), kv3.buffer1);

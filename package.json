@@ -17,6 +17,7 @@
     "generate:removal": "node scripts/generate-removal-template.mjs",
     "sync:gamebanana": "node scripts/sync-gamebanana-mod.mjs",
     "test": "node --test \"test/**/*.test.js\"",
+    "test:props": "node --test \"test/properties/**/*.test.js\"",
     "test:e2e": "playwright test",
     "check": "npm run generate:data && npm run generate:presets && npm run generate:removal && npm test && npm run build && npm run test:e2e"
   },
@@ -29,7 +30,8 @@
   "devDependencies": {
     "@astrojs/preact": "^5.1.5",
     "@playwright/test": "^1.61.0",
-    "astro": "^6.4.8"
+    "astro": "^6.4.8",
+    "fast-check": "^4.11.0"
   },
   "overrides": {
     "esbuild": "0.28.1"

@@ -5,7 +5,7 @@
 // abilities.vdata_c (effects of units whose weapons live there, like the Walker's gun).
 import { NPC_REMOVAL_META as NPC_REMOVAL } from '../data/npcRemovalMeta.generated.js';
 import { KV3_EMPTY_STRING_ID, walkBinaryKv3Strings } from './source2Kv3Walker.js';
-import { sha256Hex } from './bytes.js';
+import { sha256Hex, toUint8Array } from './bytes.js';
 import { readVpk } from './vpkReader.js';
 
 export const ABILITIES_PATH = 'scripts/abilities.vdata_c';
@@ -243,20 +243,21 @@ export function loadRemovalTemplate(target) {
 // Sets each recorded string slot to the empty string, in place.
 export function blankStringSlots(bytes, slots) {
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  // Check every slot before writing any, so a stale template is refused without being half blanked.
   for (const slot of slots) {
     const where = `${slot.record}/${slot.field ?? slot.weapon ?? ''}`;
     if (!Number.isInteger(slot.offset) || slot.offset < 0 || slot.offset + 4 > bytes.byteLength) throw new Error(`Invalid string offset for ${where}`);
     const current = view.getInt32(slot.offset, true);
     if (current !== slot.stringId) throw new Error(`Template string for ${where} is ${current}, expected ${slot.stringId}`);
-    view.setInt32(slot.offset, KV3_EMPTY_STRING_ID, true);
   }
+  for (const slot of slots) view.setInt32(slot.offset, KV3_EMPTY_STRING_ID, true);
   return bytes;
 }
 
 // Returns an uncompressed copy with each trooper tracer set to the empty string.
 export function buildTracerRemovalVdata({ templateBytes, slots = loadedUnits().troopers.tracers }) {
   if (!templateBytes || templateBytes.byteLength === 0) throw new Error('Missing npc_units.vdata_c template');
-  return blankStringSlots(new Uint8Array(templateBytes), slots);
+  return blankStringSlots(toUint8Array(templateBytes, 'npc_units.vdata_c template').slice(), slots);
 }
 
 // Applies the selected removals' npc_units edits, particle overrides and clip overrides. Returns

@@ -1,3 +1,5 @@
+import { toUint8Array } from './bytes.js';
+
 // Hands the last Shop build to /removal without a re-upload. The exact VPK the
 // Shop downloaded is kept in this browser's IndexedDB; nothing leaves the device.
 export const HANDOFF_DB = 'custom-passive';
@@ -30,15 +32,17 @@ function run(mode, action) {
 // record: { archiveFileName, memberFileName, vpkBytes, presetLabel, selectedCount }
 // Resolves true when saved; false when this browser cannot keep it (the download is unaffected).
 export async function saveLastBuild(record) {
-  const value = {
-    archiveFileName: String(record.archiveFileName),
-    memberFileName: String(record.memberFileName),
-    vpkBytes: new Uint8Array(record.vpkBytes),
-    presetLabel: String(record.presetLabel || ''),
-    selectedCount: Number(record.selectedCount) || 0,
-    builtAt: Date.now()
-  };
   try {
+    const vpkBytes = toUint8Array(record.vpkBytes, 'Build').slice();
+    if (vpkBytes.byteLength === 0) return false;
+    const value = {
+      archiveFileName: String(record.archiveFileName),
+      memberFileName: String(record.memberFileName),
+      vpkBytes,
+      presetLabel: String(record.presetLabel || ''),
+      selectedCount: Number(record.selectedCount) || 0,
+      builtAt: Date.now()
+    };
     await run('readwrite', (store) => store.put(value, HANDOFF_KEY));
     return true;
   } catch {
@@ -50,15 +54,19 @@ export async function saveLastBuild(record) {
 export async function loadLastBuild() {
   try {
     const value = await run('readonly', (store) => store.get(HANDOFF_KEY));
-    if (!value || !(value.vpkBytes instanceof Uint8Array) || !value.archiveFileName || !value.memberFileName) return null;
+    if (!value || !(value.vpkBytes instanceof Uint8Array) || value.vpkBytes.byteLength === 0 || !value.archiveFileName || !value.memberFileName) return null;
     return value;
   } catch {
     return null;
   }
 }
 
+const MAX_AGE_DAYS = 36500;
+
 export function describeAge(builtAt, now = Date.now()) {
   const minutes = Math.max(0, Math.round((now - builtAt) / 60000));
+  // An unknown time (NaN) or an absurd one (a corrupt record) has no honest "N days ago".
+  if (Number.isNaN(minutes) || minutes / (60 * 24) > MAX_AGE_DAYS) return 'a while ago';
   if (minutes < 1) return 'just now';
   if (minutes < 60) return `${minutes} min ago`;
   const hours = Math.round(minutes / 60);

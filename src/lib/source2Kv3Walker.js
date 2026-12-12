@@ -1,10 +1,12 @@
 // Read-only walk over an uncompressed Binary KV3 v5 resource. Reports every
 // scalar node with its key path and, for strings, the absolute offset of the
 // int32 string-id slot so callers can patch the value in a copy.
+// `onStrings` (optional) receives the string table before the walk starts.
 // `onNode` (optional) sees every node with the absolute offset of its type byte, so a caller can swap
 // same-size types (e.g. DOUBLE_ONE for DOUBLE_ZERO). Binary blobs (animation clips) are skipped, not read.
-// Used by /removal (generator, browser patching, tests); mirrors the reader in source2PassiveFlags.js.
-import { align, asBytes, BINARY_KV3_HEADER_SIZE, parseSource2Blocks } from './source2BinaryKv3.js';
+// Used by /removal (generator, browser patching, tests) and by source2PassiveFlags.js (the one KV3 parser).
+import { toUint8Array } from './bytes.js';
+import { align, BINARY_KV3_HEADER_SIZE, parseSource2Blocks } from './source2BinaryKv3.js';
 
 export const KV3_TYPE = Object.freeze({
   NULL: 1,
@@ -189,8 +191,8 @@ function walkArray(ctx, length, path) {
 }
 
 // visit({ path, type, flag, slotOffset, stringId, value }) is called for every string node.
-export function walkBinaryKv3Strings(resourceBytes, visit, { onNode } = {}) {
-  const bytes = asBytes(resourceBytes);
+export function walkBinaryKv3Strings(resourceBytes, visit, { onNode, onStrings } = {}) {
+  const bytes = toUint8Array(resourceBytes, 'Source 2 resource');
   const dataBlock = parseSource2Blocks(bytes).find((block) => block.type === 'DATA');
   if (!dataBlock) fail('Compiled resource has no DATA block');
   const data = bytes.subarray(dataBlock.offset, dataBlock.offset + dataBlock.size);
@@ -221,6 +223,7 @@ export function walkBinaryKv3Strings(resourceBytes, visit, { onNode } = {}) {
   const stringCount = readInt32(buffer1.bytes4, 'string count');
   const strings = [];
   for (let index = 0; index < stringCount; index += 1) strings.push(readCString(buffer1.bytes1));
+  onStrings?.(strings);
 
   const buffer2 = splitBuffer(data.subarray(buffer2Start, buffer2Start + counts.sizeBuffer2), {
     countBytes1: counts.countBytes1Buffer2,

@@ -1,12 +1,13 @@
 // The removals a user has picked, shared by the Shop's build question and the Removal page.
 export const REMOVAL_SELECTION_KEY = 'custom-passive:removal-edits:v1';
 
-// Ids from earlier page versions map through `aliases` to the removal that covers them now.
+// Ids from earlier page versions map through `aliases` to the removal that covers them now. The result is distinct,
+// known ids in sorted order (the order saveRemovalSelection stores them in).
 export function loadRemovalSelection(knownIds, aliases = {}) {
   try {
     const saved = JSON.parse(globalThis.localStorage?.getItem(REMOVAL_SELECTION_KEY) || '[]');
     if (!Array.isArray(saved)) return [];
-    return [...new Set(saved.map((id) => aliases[id] || id).filter((id) => knownIds.has(id)))];
+    return [...new Set(saved.map((id) => aliases[id] || id).filter((id) => knownIds.has(id)))].sort();
   } catch {
     return [];
   }

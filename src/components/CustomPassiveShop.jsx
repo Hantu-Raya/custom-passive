@@ -7,7 +7,7 @@ import { downloadBytes } from '../lib/download.js';
 import { saveLastBuild } from '../lib/buildHandoff.js';
 import { REMOVAL_EDITS, REMOVAL_ID_ALIASES } from '../lib/removalEdits.js';
 import { pickRemovalsForYes } from '../lib/removalSelection.js';
-import { SHOP_SELECTION_KEY } from '../lib/shopBuild.js';
+import { SHOP_SELECTION_KEY, loadShopPresetId, storeShopPresetId } from '../lib/shopBuild.js';
 import PageSwitch from './PageSwitch.jsx';
 import CatalogSupportFooter from './SupportFooter.jsx';
 import TemplateGate, { WEB_CHECK_STATES, WebRefreshButton, isWebCheckBusy } from './TemplateGate.jsx';
@@ -1081,6 +1081,8 @@ export default function CustomPassiveShop() {
 
   useEffect(() => {
     setSelectedIds(loadStoredSelection());
+    // Reopen on the preset picked last time; Removal's automatic build reads the same key.
+    setPresetTemplateId(loadShopPresetId());
     setSelectionStorageReady(true);
   }, []);
 
@@ -1110,9 +1112,10 @@ export default function CustomPassiveShop() {
   }, []);
 
   useEffect(() => {
-    if (!templateLinked || templateState.status !== 'needed') return;
+    // Wait for the saved preset so the status names the right one.
+    if (!selectionStorageReady || !templateLinked || templateState.status !== 'needed') return;
     activatePresetTemplate(selectedPresetTemplate, { applyPreset: false });
-  }, [selectedPresetTemplate, templateLinked, templateState.status]);
+  }, [selectedPresetTemplate, selectionStorageReady, templateLinked, templateState.status]);
   useEffect(() => {
     if (activeTab !== 'popular') return undefined;
     let ignored = false;
@@ -1295,6 +1298,7 @@ export default function CustomPassiveShop() {
     try {
       const preset = getPresetTemplate(nextPresetTemplateId);
       setPresetTemplateId(nextPresetTemplateId);
+      storeShopPresetId(preset.id);
       if (templateLinked) {
         activatePresetTemplate(preset);
       } else {

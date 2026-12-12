@@ -180,6 +180,9 @@ test('the preset picked on the Shop carries to the automatic build, behavior inc
   await seedVerification(page);
   await page.goto('./');
   await expect(page.locator('astro-island[ssr]')).toHaveCount(0);
+  // The Shop restores its saved preset in a mount effect; a pick made before that runs gets overwritten.
+  // Its first save of the picks comes after that effect.
+  await expect.poll(() => page.evaluate(() => localStorage.getItem('custom-passive:selected-items:v2'))).not.toBeNull();
   await page.getByTestId('preset-template-select').selectOption(PRESET_TEMPLATE_IDS.PASSIVE_AND_ACTIVE);
   const yesBehavior = getPresetTemplate(PRESET_TEMPLATE_IDS.PASSIVE_AND_ACTIVE);
   // The Shop saves its picks in an effect after the render; let it land before reloading.

@@ -19,8 +19,15 @@ const FFMPEG = process.env.FFMPEG || 'ffmpeg';
 // Base-game art and fonts for the /removal page. Everything lands under public/assets/removal/.
 const ASSET_ROOT = 'public/assets/removal';
 const PAK_IMAGES = Object.freeze([
+  // One icon per Removal card: trooper, Guardian, Walker, Shrine, Patron, jungle, Mid-Boss (its minimap marker;
+  // pak01 has no Mid-Boss portrait).
   'npcs/trooper_psd.vtex_c',
+  'npcs/tier_1_boss_psd.vtex_c',
   'npcs/tier_2_boss_psd.vtex_c',
+  'npcs/shield_generator_psd.vtex_c',
+  'npcs/patron_psd.vtex_c',
+  'npcs/neutrals/neutral_lantern_normal_psd.vtex_c',
+  'minimap/super_neutral_marker_psd.vtex_c',
   'main_menu/nav_bg_01.vsvg_c',
   'global/wash_rectangle_bg_psd.vtex_c',
   'main_menu/text_speckle_mask_main_psd.vtex_c',

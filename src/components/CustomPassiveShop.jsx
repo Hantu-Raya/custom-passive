@@ -747,16 +747,18 @@ function BuildRemovalPrompt({ onYes, onNo, onCancel }) {
   const offered = REMOVAL_EDITS.length === 1
     ? joinList(REMOVAL_EDITS[0].changes.map((change) => change.label.toLowerCase()))
     : `effects of ${joinList(REMOVAL_EDITS.map((edit) => edit.units))}`;
+  const icons = [...new Set(REMOVAL_EDITS.map((edit) => edit.icon))];
   return (
     <div
-      class="build-removal-prompt"
+      // Past two icons they no longer fit beside the text; they go in a strip above it.
+      class={`build-removal-prompt${icons.length > 2 ? ' is-many' : ''}`}
       role="group"
       aria-labelledby="build-removal-prompt-title"
       data-testid="build-removal-prompt"
       onKeyDown={(event) => { if (event.key === 'Escape') onCancel(); }}
     >
       <div class="build-removal-prompt-icons" aria-hidden="true">
-        {[...new Set(REMOVAL_EDITS.map((edit) => edit.icon))].map((icon) => <img key={icon} src={`${import.meta.env.BASE_URL}${icon}`} alt="" width="44" height="44" />)}
+        {icons.map((icon) => <img key={icon} src={`${import.meta.env.BASE_URL}${icon}`} alt="" width="44" height="44" />)}
       </div>
       <div class="build-removal-prompt-body">
         <p class="build-removal-prompt-title" id="build-removal-prompt-title">{title}</p>

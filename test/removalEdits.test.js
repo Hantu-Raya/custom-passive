@@ -249,6 +249,8 @@ test('every removal names a shipped base-game icon and one plain sentence per ef
     assert.ok(icon.byteLength > 0, edit.id);
     assert.ok(edit.changes.length > 0, edit.id);
   }
+  // Each card shows its own unit, no stand-ins.
+  assert.equal(new Set(REMOVAL_EDITS.map((edit) => edit.icon)).size, REMOVAL_EDITS.length);
   const trooper = REMOVAL_EDITS.find((edit) => edit.id === 'trooper-effects');
   assert.deepEqual(trooper.changes.map((change) => change.label), ['Bullet trail', 'Muzzle flash', 'Melee swing']);
   assert.equal(trooper.slots.length, 21);

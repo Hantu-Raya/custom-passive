@@ -12,10 +12,17 @@ const NPC_UNITS_TARGET = Object.freeze({
   templateSha256: NPC_REMOVAL.templateSha256
 });
 
-const TROOPER_ICON = 'assets/removal/images/npcs/trooper_psd.webp';
-const WALKER_ICON = 'assets/removal/images/npcs/tier_2_boss_psd.webp';
-// Stand-in until the unit's own base-game icon is extracted from pak01 (see AGENTS.md).
-const PLACEHOLDER_ICON = TROOPER_ICON;
+// Base-game icons extracted from pak01 by scripts/generate-removal-template.mjs (PAK_IMAGES).
+const ICONS = Object.freeze({
+  trooper: 'assets/removal/images/npcs/trooper_psd.webp',
+  guardian: 'assets/removal/images/npcs/tier_1_boss_psd.webp',
+  walker: 'assets/removal/images/npcs/tier_2_boss_psd.webp',
+  shrine: 'assets/removal/images/npcs/shield_generator_psd.webp',
+  patron: 'assets/removal/images/npcs/patron_psd.webp',
+  jungle: 'assets/removal/images/npcs/neutrals/neutral_lantern_normal_psd.webp',
+  // pak01 has no Mid-Boss portrait; this is its minimap marker.
+  midBoss: 'assets/removal/images/minimap/super_neutral_marker_psd.webp'
+});
 const LOOK_ONLY = 'Only the look changes. Damage, range and timing stay the same.';
 
 // Every string slot of one unit, in the order the generator recorded them.
@@ -48,7 +55,7 @@ export const REMOVAL_EDITS = Object.freeze([
     question: 'Remove trooper effects?',
     summary: 'Troopers fire and swing without the bullet trail, muzzle flash and swing effect.',
     scope: 'Every lane trooper',
-    icon: TROOPER_ICON,
+    icon: ICONS.trooper,
     changes: [
       { label: 'Bullet trail', text: 'Trooper shots leave no bullet trail, for their rifle shots and their lobbed shots. Every lane trooper: regular, medic, melee and the ones arriving by zipline.' },
       { label: 'Muzzle flash', text: 'No flash at the gun when a trooper fires, for rifle shots and lobbed shots. Every lane trooper.' },
@@ -64,7 +71,7 @@ export const REMOVAL_EDITS = Object.freeze([
     question: 'Remove Guardian effects?',
     summary: 'Guardians fire and strike without the bullet trail, muzzle flash, hit spark, beam and swing effect.',
     scope: 'Every Guardian, in the lanes and at the bases',
-    icon: PLACEHOLDER_ICON,
+    icon: ICONS.guardian,
     changes: [
       { label: 'Bullet trail', text: 'Guardian shots leave no bullet trail. Lane Guardians and the Guardians at each base.' },
       { label: 'Muzzle flash', text: 'No flash at the gun when a Guardian fires.' },
@@ -82,7 +89,7 @@ export const REMOVAL_EDITS = Object.freeze([
     question: 'Remove Walker effects?',
     summary: 'Walkers strike without the wind-up and swing effect, and show no effect while staggered.',
     scope: 'Every Walker',
-    icon: WALKER_ICON,
+    icon: ICONS.walker,
     changes: [
       { label: 'Melee swing', text: 'Walkers strike up close without the wind-up and swing effect.' },
       { label: 'Stagger', text: 'No effect on a Walker while it is staggered.' }
@@ -97,7 +104,7 @@ export const REMOVAL_EDITS = Object.freeze([
     question: 'Remove Shrine effects?',
     summary: 'Shrines fall without the destruction effect.',
     scope: "Both teams' Shrines",
-    icon: PLACEHOLDER_ICON,
+    icon: ICONS.shrine,
     changes: [
       { label: 'Destruction', text: 'No explosion when a Shrine is destroyed, for either team.' }
     ],
@@ -111,7 +118,7 @@ export const REMOVAL_EDITS = Object.freeze([
     question: 'Remove Patron effects?',
     summary: 'The Patron goes down without its death explosions.',
     scope: "Both teams' Patron",
-    icon: PLACEHOLDER_ICON,
+    icon: ICONS.patron,
     changes: [
       { label: 'Death', text: 'No dying glow, blasts, beams or final explosion when a Patron goes down, for either team.' }
     ],
@@ -125,7 +132,7 @@ export const REMOVAL_EDITS = Object.freeze([
     question: 'Remove jungle creature effects?',
     summary: 'Jungle creatures fire and die without the bullet trail, muzzle flash, hit spark and death burst.',
     scope: 'Every jungle camp',
-    icon: PLACEHOLDER_ICON,
+    icon: ICONS.jungle,
     changes: [
       { label: 'Bullet trail', text: "Jungle creature shots leave no trail. Every camp, small to large, and the Sinner's Sacrifice vault." },
       { label: 'Muzzle flash', text: 'No flash when a jungle creature fires.' },
@@ -142,7 +149,7 @@ export const REMOVAL_EDITS = Object.freeze([
     question: 'Remove Mid-Boss effects?',
     summary: 'The Mid-Boss fires and dies without its bullet trail, muzzle flash, hit spark, beam and death explosions.',
     scope: 'The Mid-Boss',
-    icon: PLACEHOLDER_ICON,
+    icon: ICONS.midBoss,
     changes: [
       { label: 'Bullet trail', text: 'Mid-Boss shots leave no bullet trail.' },
       { label: 'Muzzle flash', text: 'No flash at the gun when the Mid-Boss fires.' },

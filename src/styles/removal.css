@@ -169,7 +169,9 @@ button, input { font: inherit; color: inherit; }
 .rmDetails ul { max-width: 72ch; margin: 10px 0 0; padding: 0; list-style: none; display: grid; gap: 8px; }
 .rmDetails li { line-height: 1.4; color: var(--w80); }
 .rmDetails li b { font-weight: 600; color: var(--offWhite); }
-.rmDetails ul:empty::before { content: 'Pick a removal to see what it changes.'; color: var(--w67); }
+.rmDetailsList:empty::before { content: 'Pick a removal to see what it changes.'; display: block; margin-top: 10px; color: var(--w67); }
+.rmDetailsGroup + .rmDetailsGroup { margin-top: 18px; }
+.rmDetailsUnit { margin: 12px 0 0; font: 600 13px var(--oracle); letter-spacing: 2px; text-transform: uppercase; color: var(--offWhite); }
 .rmDetailsNote { max-width: 72ch; margin: 10px 0 0; font-size: 14px; line-height: 1.4; color: var(--w67); }
 
 @media (max-width: 960px) {

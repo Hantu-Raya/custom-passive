@@ -3,7 +3,7 @@ import { createHash } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import test from 'node:test';
 import { zstdDecompressSync } from 'node:zlib';
-import { TROOPER_REMOVAL } from '../src/data/trooperRemoval.generated.js';
+import { NPC_REMOVAL } from '../src/data/npcRemoval.generated.js';
 import { buildCustomPassivePackage, OUTPUT_VDATA_PATH } from '../src/lib/packageBuilder.js';
 import { uncompressSource2Resource } from '../src/lib/source2BinaryKv3.js';
 import { KV3_EMPTY_STRING_ID, walkBinaryKv3Strings } from '../src/lib/source2Kv3Walker.js';
@@ -13,7 +13,7 @@ import { loadRemovalSelection, pickRemovalsForYes, REMOVAL_SELECTION_KEY } from 
 import { readVpk } from '../src/lib/vpkReader.js';
 import { writeVpk } from '../src/lib/vpkWriter.js';
 
-const TEMPLATE_URL = new URL(`../public/${TROOPER_REMOVAL.templatePath}`, import.meta.url);
+const TEMPLATE_URL = new URL(`../public/${NPC_REMOVAL.templatePath}`, import.meta.url);
 const ABILITIES_URL = new URL('fixtures/templates/custom_passive/scripts/abilities.vdata_c.template', import.meta.url);
 const TROOPERS = ['trooper_base', 'trooper_zipline_container', 'trooper_normal', 'trooper_medic', 'trooper_melee'];
 const ALL_IDS = REMOVAL_EDITS.map((edit) => edit.id);
@@ -45,19 +45,19 @@ async function template() {
 
 test('removal template matches its metadata for every trooper effect', async () => {
   const bytes = await template();
-  assert.equal(createHash('sha256').update(bytes).digest('hex'), TROOPER_REMOVAL.templateSha256);
+  assert.equal(createHash('sha256').update(bytes).digest('hex'), NPC_REMOVAL.templateSha256);
   for (const effect of Object.keys(EFFECT_KEYS)) {
     const found = effectNodes(bytes, effect)
       .filter((node) => node.value !== '')
-      .map((node) => ({ record: node.path[0], weapon: node.path.length === 4 ? node.path[2] : null, offset: node.slotOffset, stringId: node.stringId, value: node.value }));
-    assert.deepEqual(found, TROOPER_REMOVAL.effects[effect].map((slot) => ({ ...slot })), effect);
+      .map((node) => ({ record: node.path[0], weapon: node.path.length === 4 ? node.path[2] : null, field: node.path.slice(1).join('/'), offset: node.slotOffset, stringId: node.stringId, value: node.value }));
+    assert.deepEqual(found, NPC_REMOVAL.units.troopers[effect].map((slot) => ({ ...slot })), effect);
   }
   for (const effect of ['tracers', 'muzzleFlash']) {
-    assert.deepEqual([...new Set(TROOPER_REMOVAL.effects[effect].map((slot) => slot.record))], TROOPERS, effect);
-    assert.deepEqual(new Set(TROOPER_REMOVAL.effects[effect].map((slot) => slot.weapon)), new Set(['primary', 'boss']), effect);
+    assert.deepEqual([...new Set(NPC_REMOVAL.units.troopers[effect].map((slot) => slot.record))], TROOPERS, effect);
+    assert.deepEqual(new Set(NPC_REMOVAL.units.troopers[effect].map((slot) => slot.weapon)), new Set(['primary', 'boss']), effect);
   }
   // Only the melee trooper swings; the others already have an empty swing.
-  assert.deepEqual(TROOPER_REMOVAL.effects.meleeSwing.map((slot) => slot.record), ['trooper_melee']);
+  assert.deepEqual(NPC_REMOVAL.units.troopers.meleeSwing.map((slot) => slot.record), ['trooper_melee']);
   assert.ok(effectNodes(bytes, 'meleeSwing').filter((node) => node.path[0] !== 'trooper_melee').every((node) => node.value === ''));
 });
 
@@ -78,7 +78,7 @@ test('each removal blanks only its own values', async () => {
 
 test('the trooper removal blanks all three effects, 21 values and nothing else', async () => {
   const bytes = await template();
-  const [file] = await buildRemovalFiles(ALL_IDS, async () => bytes);
+  const [file] = await buildRemovalFiles(['trooper-effects'], async () => bytes);
   for (const effect of Object.keys(EFFECT_KEYS)) {
     const nodes = effectNodes(file.bytes, effect);
     assert.ok(nodes.every((node) => node.value === '' && (node.stringId === KV3_EMPTY_STRING_ID)), effect);
@@ -86,7 +86,113 @@ test('the trooper removal blanks all three effects, 21 values and nothing else',
   const after = allStrings(file.bytes);
   const differing = allStrings(bytes).filter((entry, index) => entry !== after[index]);
   assert.equal(differing.length, 21);
-  assert.equal(createHash('sha256').update(bytes).digest('hex'), TROOPER_REMOVAL.templateSha256, 'the loaded template must not be patched in place');
+  assert.equal(createHash('sha256').update(bytes).digest('hex'), NPC_REMOVAL.templateSha256, 'the loaded template must not be patched in place');
+});
+
+// Independent reading of the template for the building and jungle cards: which strings each card must blank.
+const NULL_PARTICLE = 'particles/generic/null.vpcf';
+const weaponKey = (key) => (p) => p.length === 4 && p[1] === 'm_mapWeaponInfos' && p[3] === key;
+const ownKey = (...keys) => (p) => p.length === 2 && keys.includes(p[1]);
+const surfaceSpark = (p) => p.length === 6 && p[1] === 'm_mapWeaponInfos' && p[3] === 'm_mapImpactEffects' && p[5] === 'm_strParticle';
+const SHOTS = [weaponKey('m_szBulletTravelTracerParticle'), weaponKey('m_szMuzzleFlashEffectName'), weaponKey('m_strWeaponImpactEffect'), (p) => surfaceSpark(p) && p[4] !== 'flesh'];
+const UNIT_CARDS = {
+  'guardian-effects': {
+    unit: 'guardians',
+    records: (r) => ['npc_boss_tier1', 'alt_npc_boss_tier1', 'npc_barrack_boss', 'npc_barrack_boss_amber', 'npc_barrack_boss_sapphire'].includes(r),
+    keys: [...SHOTS, ownKey('m_BeamWeaponParticle', 'm_MeleeActivateParticle', 'm_MeleeSwingParticle')],
+    count: 46
+  },
+  'walker-effects': {
+    unit: 'walkers',
+    records: (r) => /^(alt_)?npc_boss_tier2(_weak)?$/.test(r),
+    keys: [ownKey('m_MeleeActivateParticle', 'm_MeleeSwingParticle'), (p) => p.join('/').endsWith('/m_StaggerWatcherModifier/m_StaggeredModifier/m_strParticleEffect')],
+    count: 12
+  },
+  'shrine-effects': { unit: 'shrines', records: (r) => r === 'destroyable_building', keys: [ownKey('m_AmberDeathParticle', 'm_SapphDeathParticle')], count: 2 },
+  'patron-effects': {
+    unit: 'patrons',
+    records: (r) => /^(alt_)?npc_boss_tier3$/.test(r),
+    keys: [(p) => p.length === 2 && /^m_(Amber|Sapph)(BeginDying|EffigyExplosion|TransformUpExplosion|DeathLargeExplosion)Particle$|^m_PatronTransformDownEyeParticle$/.test(p[1])],
+    count: 18
+  },
+  'jungle-effects': { unit: 'jungle', records: (r) => r.startsWith('neutral_'), keys: [...SHOTS, ownKey('m_DeathParticle')], count: 375 },
+  'mid-boss-effects': { unit: 'midBoss', records: (r) => r === 'npc_super_neutral', keys: [...SHOTS, ownKey('m_BeamWeaponParticle', 'm_DyingSmallExplosion', 'm_DyingFinalExplosion')], count: 10 }
+};
+
+function stringNodes(bytes) {
+  const nodes = [];
+  walkBinaryKv3Strings(bytes, (node) => nodes.push(node));
+  return nodes;
+}
+
+test('every recorded slot points at the string the template holds there', async () => {
+  const byOffset = new Map(stringNodes(await template()).map((node) => [node.slotOffset, node]));
+  for (const [unit, effects] of Object.entries(NPC_REMOVAL.units)) {
+    for (const [effect, slots] of Object.entries(effects)) {
+      assert.ok(slots.length > 0, `${unit}.${effect}`);
+      for (const slot of slots) {
+        const node = byOffset.get(slot.offset);
+        assert.ok(node, `${unit}.${effect} @${slot.offset}`);
+        assert.equal(node.path[0], slot.record);
+        assert.equal(node.path.slice(1).join('/'), slot.field);
+        assert.equal(node.stringId, slot.stringId);
+        assert.equal(node.value, slot.value);
+        assert.match(slot.value, /\.vpcf$/);
+      }
+    }
+  }
+});
+
+test('each unit card blanks every effect it names on every record of that unit, and only those', async () => {
+  const bytes = await template();
+  const owner = new Map();
+  for (const edit of REMOVAL_EDITS) {
+    for (const slot of edit.slots) {
+      assert.ok(!owner.has(slot.offset), `${edit.id} and ${owner.get(slot.offset)} both blank @${slot.offset}`);
+      owner.set(slot.offset, edit.id);
+    }
+  }
+  for (const [id, card] of Object.entries(UNIT_CARDS)) {
+    const edit = REMOVAL_EDITS.find((candidate) => candidate.id === id);
+    assert.ok(edit, id);
+    assert.equal(edit.slots.length, card.count, id);
+    assert.deepEqual(edit.slots, Object.values(NPC_REMOVAL.units[card.unit]).flat(), id);
+    const before = stringNodes(bytes);
+    const after = stringNodes(edit.patch(new Uint8Array(bytes)));
+    for (const [index, node] of before.entries()) {
+      const named = card.records(node.path[0]) && card.keys.some((match) => match(node.path));
+      if (named && node.value !== NULL_PARTICLE) assert.equal(after[index].value, '', `${id} left ${node.path.join('/')}`);
+      else assert.equal(after[index].value, node.value, `${id} changed ${node.path.join('/')}`);
+    }
+  }
+});
+
+test('the jungle card covers every jungle camp and keeps blood on hit heroes', async () => {
+  const bytes = await template();
+  const camps = new Set(stringNodes(bytes).map((node) => node.path[0]).filter((record) => record.startsWith('neutral_')));
+  assert.ok(camps.size >= 40, `${camps.size} jungle records`);
+  const jungle = NPC_REMOVAL.units.jungle;
+  assert.deepEqual(new Set(jungle.tracers.map((slot) => slot.record)), camps);
+  assert.deepEqual(new Set(jungle.death.map((slot) => slot.record)), new Set([...camps].filter((record) => record !== 'neutral_sinners_sacrifice')));
+  for (const unit of ['guardians', 'jungle', 'midBoss']) {
+    assert.ok(NPC_REMOVAL.units[unit].hitSpark.every((slot) => !slot.field.includes('/flesh/')), unit);
+  }
+  const [file] = await buildRemovalFiles(['jungle-effects', 'guardian-effects', 'mid-boss-effects'], async () => bytes);
+  const blood = stringNodes(file.bytes).filter((node) => surfaceSpark(node.path) && node.path[4] === 'flesh' && /^(neutral_|npc_super_neutral|npc_boss_tier1|npc_barrack_boss)/.test(node.path[0]));
+  assert.ok(blood.length > 40);
+  assert.ok(blood.every((node) => node.value === 'particles/blood_impact/blood_impact_red_01.vpcf'));
+});
+
+test('all seven cards together patch one npc_units.vdata_c that still round-trips', async () => {
+  const bytes = await template();
+  const [file, ...rest] = await buildRemovalFiles(ALL_IDS, async () => bytes);
+  assert.equal(rest.length, 0);
+  assert.equal(ALL_IDS.length, 7);
+  const patched = stringNodes(file.bytes);
+  const differing = stringNodes(bytes).filter((node, index) => node.value !== patched[index].value);
+  assert.equal(differing.length, REMOVAL_EDITS.reduce((sum, edit) => sum + edit.slots.length, 0));
+  const restored = uncompressSource2Resource(await compressSource2Resource(file.bytes), { decompressZstd: zstdDecompressSync });
+  assert.deepEqual(stringNodes(restored).map((node) => node.value), stringNodes(file.bytes).map((node) => node.value));
 });
 
 test('patching a template that does not match the recorded string ids fails', async () => {
@@ -110,15 +216,15 @@ test('merge keeps the user abilities.vdata_c byte-for-byte and adds npc_units.vd
   });
   const userPak = writeVpk(abilities.files);
   const npcUnits = buildTracerRemovalVdata({ templateBytes: await template() });
-  const merged = mergeIntoCustomPassiveVpk({ vpkBytes: userPak, files: [{ path: TROOPER_REMOVAL.vpkPath, bytes: npcUnits }] });
+  const merged = mergeIntoCustomPassiveVpk({ vpkBytes: userPak, files: [{ path: NPC_REMOVAL.vpkPath, bytes: npcUnits }] });
   assert.deepEqual(merged.replaced, []);
   const byPath = new Map(readVpk(writeVpk(merged.files)).map((file) => [file.path, file.bytes]));
-  assert.deepEqual([...byPath.keys()].sort(), [OUTPUT_VDATA_PATH, TROOPER_REMOVAL.vpkPath].sort());
+  assert.deepEqual([...byPath.keys()].sort(), [OUTPUT_VDATA_PATH, NPC_REMOVAL.vpkPath].sort());
   assert.deepEqual(byPath.get(OUTPUT_VDATA_PATH), abilities.vdataBytes);
-  assert.deepEqual(byPath.get(TROOPER_REMOVAL.vpkPath), npcUnits);
+  assert.deepEqual(byPath.get(NPC_REMOVAL.vpkPath), npcUnits);
 
-  const again = mergeIntoCustomPassiveVpk({ vpkBytes: writeVpk(merged.files), files: [{ path: TROOPER_REMOVAL.vpkPath, bytes: npcUnits }] });
-  assert.deepEqual(again.replaced, [TROOPER_REMOVAL.vpkPath]);
+  const again = mergeIntoCustomPassiveVpk({ vpkBytes: writeVpk(merged.files), files: [{ path: NPC_REMOVAL.vpkPath, bytes: npcUnits }] });
+  assert.deepEqual(again.replaced, [NPC_REMOVAL.vpkPath]);
   assert.equal(again.files.length, 2);
 });
 
@@ -131,7 +237,7 @@ test('buildRemovalFiles loads each target once and rejects an empty or unknown s
   const bytes = await template();
   const loads = [];
   const files = await buildRemovalFiles(ALL_IDS, async (target) => { loads.push(target.vpkPath); return bytes; });
-  assert.deepEqual(loads, [TROOPER_REMOVAL.vpkPath]);
+  assert.deepEqual(loads, [NPC_REMOVAL.vpkPath]);
   assert.equal(files.length, 1);
   await assert.rejects(buildRemovalFiles([], async () => new Uint8Array()), /Pick at least one removal/);
   await assert.rejects(buildRemovalFiles(['nope'], async () => new Uint8Array()), /Unknown removal: nope/);
@@ -149,8 +255,9 @@ test('every removal names a shipped base-game icon and one plain sentence per ef
 });
 
 test('player-facing removal text uses no file, key or record names', () => {
-  const devWords = /m_[A-Za-z]|vdata|vpcf|npc_units|trooper_[a-z]|\.vpk|\bprimary\b|\bboss\b|particle|slot/i;
-  const texts = REMOVAL_EDITS.flatMap((edit) => [edit.title, edit.question, edit.summary, edit.scope, edit.note, ...edit.changes.flatMap((change) => [change.label, change.text])]);
+  // "Mid-Boss" is the unit's in-game name; a bare "boss" is the weapon key.
+  const devWords = /m_[A-Za-z]|vdata|vpcf|npc_units|trooper_[a-z]|neutral_|tier[123]|\.vpk|\bprimary\b|(?<!Mid-)\bboss\b|particle|slot/i;
+  const texts = REMOVAL_EDITS.flatMap((edit) => [edit.title, edit.question, edit.summary, edit.scope, edit.note, edit.units, ...edit.changes.flatMap((change) => [change.label, change.text])]);
   for (const text of texts) assert.doesNotMatch(text, devWords, text);
 });
 

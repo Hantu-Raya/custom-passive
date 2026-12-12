@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 import { zstdDecompressSync } from 'node:zlib';
-import { TROOPER_REMOVAL } from '../src/data/trooperRemoval.generated.js';
+import { NPC_REMOVAL } from '../src/data/npcRemoval.generated.js';
 import { extractArchiveMember } from '../src/lib/archiveExtractor.js';
 import { writeSevenZipArchive } from '../src/lib/archiveWriter.js';
 import { buildCompressedCustomPassivePackage, OUTPUT_VDATA_PATH } from '../src/lib/packageBuilder.js';
@@ -64,20 +64,20 @@ test('removal adds a tracer-free npc_units.vdata_c to an existing Custom Passive
   await page.getByTestId('removal-build').click();
   const download = await downloadPromise;
   expect(download.suggestedFilename()).toBe('filter_for_passive_items_12_11.7z');
-  await expect(page.getByTestId('removal-status')).toContainText(`adds ${TROOPER_REMOVAL.vpkPath}`);
+  await expect(page.getByTestId('removal-status')).toContainText(`adds ${NPC_REMOVAL.vpkPath}`);
 
   const vpk = await extractArchiveMember(await readFile(await download.path()), 'download.7z', MEMBER);
   const files = new Map(readVpk(vpk).map((file) => [file.path, file.bytes]));
-  expect([...files.keys()].sort()).toEqual([OUTPUT_VDATA_PATH, TROOPER_REMOVAL.vpkPath].sort());
+  expect([...files.keys()].sort()).toEqual([OUTPUT_VDATA_PATH, NPC_REMOVAL.vpkPath].sort());
   expect(Buffer.from(files.get(OUTPUT_VDATA_PATH)).equals(Buffer.from(abilitiesBytes))).toBe(true);
 
-  const npcUnits = uncompressSource2Resource(files.get(TROOPER_REMOVAL.vpkPath), { decompressZstd: zstdDecompressSync });
+  const npcUnits = uncompressSource2Resource(files.get(NPC_REMOVAL.vpkPath), { decompressZstd: zstdDecompressSync });
   const tracers = [];
   walkBinaryKv3Strings(npcUnits, (node) => {
     if (node.path[1] === 'm_mapWeaponInfos' && node.path[3] === 'm_szBulletTravelTracerParticle') tracers.push([node.path[0], node.value]);
   });
   const trooperTracers = tracers.filter(([record]) => record.startsWith('trooper_'));
-  expect(trooperTracers).toHaveLength(TROOPER_REMOVAL.effects.tracers.length);
+  expect(trooperTracers).toHaveLength(NPC_REMOVAL.units.troopers.tracers.length);
   expect(trooperTracers.every(([, value]) => value === '')).toBe(true);
   expect(tracers.find(([record]) => record === 'weapon_base')?.[1]).toBe('particles/weapon_fx/default_tracer.vpcf');
 });
@@ -100,7 +100,7 @@ test('removal returns an uploaded .vpk as a .vpk with the same name', async ({ p
   const download = await downloadPromise;
   expect(download.suggestedFilename()).toBe(MEMBER);
   const paths = readVpk(await readFile(await download.path())).map((file) => file.path).sort();
-  expect(paths).toEqual([OUTPUT_VDATA_PATH, TROOPER_REMOVAL.vpkPath].sort());
+  expect(paths).toEqual([OUTPUT_VDATA_PATH, NPC_REMOVAL.vpkPath].sort());
 });
 
 function trooperTracerValues(npcUnitsBytes) {
@@ -171,9 +171,9 @@ test('with no Shop build, Removal builds from the Shop picks', async ({ page }) 
   await page.getByTestId('removal-edit-trooper-effects').click();
   const passiveOnly = getPresetTemplate(PRESET_TEMPLATE_IDS.PASSIVE_ONLY);
   const files = await downloadVpk(page, passiveOnly.archiveOutputFileName, passiveOnly.outputFileName);
-  expect([...files.keys()].sort()).toEqual([OUTPUT_VDATA_PATH, TROOPER_REMOVAL.vpkPath].sort());
+  expect([...files.keys()].sort()).toEqual([OUTPUT_VDATA_PATH, NPC_REMOVAL.vpkPath].sort());
   expect(selectedPassiveIds(files.get(OUTPUT_VDATA_PATH))).toEqual([...picks].sort());
-  expect(trooperEffectsEmpty(files.get(TROOPER_REMOVAL.vpkPath))).toBe(true);
+  expect(trooperEffectsEmpty(files.get(NPC_REMOVAL.vpkPath))).toBe(true);
 });
 
 test('the preset picked on the Shop carries to the automatic build, behavior included', async ({ page, browser, baseURL }) => {
@@ -216,7 +216,7 @@ test('the preset picked on the Shop carries to the automatic build, behavior inc
   // Byte for byte the Shop's yes-behavior build, not Passive Only's.
   expect(Buffer.from(files.get(OUTPUT_VDATA_PATH)).equals(Buffer.from(shopAbilities))).toBe(true);
   expect(selectedPassiveIds(files.get(OUTPUT_VDATA_PATH))).toEqual([...yesBehavior.presetItemIds].sort());
-  expect(trooperEffectsEmpty(files.get(TROOPER_REMOVAL.vpkPath))).toBe(true);
+  expect(trooperEffectsEmpty(files.get(NPC_REMOVAL.vpkPath))).toBe(true);
 });
 
 test('with no Shop picks, Removal warns and can leave the passive filter out', async ({ page }) => {
@@ -235,8 +235,8 @@ test('with no Shop picks, Removal warns and can leave the passive filter out', a
   await expect(warning).toContainText('This download has no passive filter.');
   await expect(page.getByTestId('removal-source')).toContainText('removal_trooper_effects_12_11.7z');
   const removalsOnly = await downloadVpk(page, 'removal_trooper_effects_12_11.7z', 'pak06_dir.vpk');
-  expect([...removalsOnly.keys()]).toEqual([TROOPER_REMOVAL.vpkPath]);
-  expect(trooperEffectsEmpty(removalsOnly.get(TROOPER_REMOVAL.vpkPath))).toBe(true);
+  expect([...removalsOnly.keys()]).toEqual([NPC_REMOVAL.vpkPath]);
+  expect(trooperEffectsEmpty(removalsOnly.get(NPC_REMOVAL.vpkPath))).toBe(true);
 });
 
 test('a template verified on the Shop also opens Removal', async ({ page }) => {
@@ -279,7 +279,8 @@ test('Build & Download asks about removals; No downloads as before', async ({ pa
   const prompt = page.getByTestId('build-removal-prompt');
 
   await page.getByTestId('build-download').click();
-  await expect(prompt).toContainText('Remove trooper effects?');
+  await expect(prompt).toContainText('Add removals to this build?');
+  await expect(prompt).toContainText('Effects of troopers, Guardians, Walkers, Shrines, the Patron, jungle creatures and the Mid-Boss.');
   await expect(page.getByTestId('build-prompt-no')).toBeFocused();
   await page.keyboard.press('Escape');
   await expect(prompt).toHaveCount(0);
@@ -298,7 +299,7 @@ test('Build & Download asks about removals; No downloads as before', async ({ pa
   await expect(page.getByTestId('build-removal-link')).toBeVisible();
 });
 
-test('Yes carries the Shop build to Removal with every trooper effect picked on a first visit', async ({ page, context }) => {
+test('Yes carries the Shop build to Removal with every removal picked on a first visit', async ({ page, context }) => {
   await startVerified(context);
   await page.goto('./');
   await expect(page.locator('astro-island[ssr]')).toHaveCount(0);
@@ -324,9 +325,11 @@ test('Yes carries the Shop build to Removal with every trooper effect picked on 
   await expect(source).toHaveAttribute('data-origin', 'shop');
   await expect(source).toContainText('Your last Shop build');
   await expect(source).toContainText(shopName);
-  // First visit: nothing saved yet, so Yes picks the trooper removal.
-  await expect(page.getByTestId('removal-edit-trooper-effects')).toHaveAttribute('aria-pressed', 'true');
-  await expect(page.getByTestId('removal-edit-trooper-effects')).toContainText('Picked');
+  // First visit: nothing saved yet, so Yes picks every removal it offered.
+  for (const id of ['trooper', 'guardian', 'walker', 'shrine', 'patron', 'jungle', 'mid-boss']) {
+    await expect(page.getByTestId(`removal-edit-${id}-effects`)).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.getByTestId(`removal-edit-${id}-effects`)).toContainText('Picked');
+  }
 
   const downloadPromise = page.waitForEvent('download');
   await page.getByTestId('removal-build').click();
@@ -334,15 +337,21 @@ test('Yes carries the Shop build to Removal with every trooper effect picked on 
   expect(download.suggestedFilename()).toBe(shopName);
 
   const files = new Map(readVpk(await extractArchiveMember(await readFile(await download.path()), 'removal.7z', shopMember)).map((file) => [file.path, file.bytes]));
-  expect([...files.keys()].sort()).toEqual([OUTPUT_VDATA_PATH, TROOPER_REMOVAL.vpkPath].sort());
+  expect([...files.keys()].sort()).toEqual([OUTPUT_VDATA_PATH, NPC_REMOVAL.vpkPath].sort());
   expect(Buffer.from(files.get(OUTPUT_VDATA_PATH)).equals(Buffer.from(shopAbilities))).toBe(true);
-  const npcUnits = uncompressSource2Resource(files.get(TROOPER_REMOVAL.vpkPath), { decompressZstd: zstdDecompressSync });
+  const npcUnits = uncompressSource2Resource(files.get(NPC_REMOVAL.vpkPath), { decompressZstd: zstdDecompressSync });
   const effects = { m_szBulletTravelTracerParticle: [], m_szMuzzleFlashEffectName: [], m_MeleeSwingParticle: [] };
   walkBinaryKv3Strings(npcUnits, (node) => {
     const key = node.path.at(-1);
     if (node.path[0].startsWith('trooper_') && key in effects && node.value !== '') effects[key].push(node.path.join('/'));
   });
   expect(effects).toEqual({ m_szBulletTravelTracerParticle: [], m_szMuzzleFlashEffectName: [], m_MeleeSwingParticle: [] });
+  // Every Guardian, Walker, Shrine, Patron, jungle and Mid-Boss effect on its card is blank too.
+  const valueAt = new Map();
+  walkBinaryKv3Strings(npcUnits, (node) => valueAt.set(node.slotOffset, node.value));
+  const slots = Object.values(NPC_REMOVAL.units).flatMap((unit) => Object.values(unit).flat());
+  expect(slots.length).toBeGreaterThan(400);
+  expect(slots.filter((slot) => valueAt.get(slot.offset) !== '').map((slot) => `${slot.record}/${slot.field}`)).toEqual([]);
 });
 
 test('Removal shows the same Ko-fi strip and Donate link as the Shop', async ({ page }) => {

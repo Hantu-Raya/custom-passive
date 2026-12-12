@@ -399,12 +399,18 @@ export default function RemovalPage() {
         </div>
         <details class="rmDetails">
           <summary>What changes</summary>
-          <ul data-testid="removal-slots">
-            {pickedEdits.flatMap((edit) => edit.changes.map((change) => (
-              <li key={`${edit.id}:${change.label}`}><b>{change.label}.</b> {change.text}</li>
-            )))}
-          </ul>
-          {pickedEdits.map((edit) => <p class="rmDetailsNote" key={edit.id}>{edit.note}</p>)}
+          {/* One group per picked card; its title shows once several cards share labels like "Bullet trail". */}
+          <div class="rmDetailsList" data-testid="removal-slots">
+            {pickedEdits.map((edit) => (
+              <section class="rmDetailsGroup" key={edit.id}>
+                {pickedEdits.length > 1 && <h3 class="rmDetailsUnit">{edit.title}</h3>}
+                <ul>
+                  {edit.changes.map((change) => <li key={change.label}><b>{change.label}.</b> {change.text}</li>)}
+                </ul>
+                <p class="rmDetailsNote">{edit.note}</p>
+              </section>
+            ))}
+          </div>
         </details>
         <CatalogSupportFooter />
       </main>

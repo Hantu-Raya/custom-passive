@@ -9,7 +9,7 @@
     "build": "astro build",
     "preview": "astro preview",
     "generate:data": "node scripts/generate-custom-passive-data.mjs",
-    "generate:presets": "node scripts/generate-preset-templates.mjs && node scripts/generate-preset-offsets.mjs",
+    "generate:presets": "node scripts/generate-preset-templates.mjs && node scripts/generate-preset-offsets.mjs && node scripts/generate-template-zst.mjs",
     "generate:removal": "node scripts/generate-removal-template.mjs",
     "sync:gamebanana": "node scripts/sync-gamebanana-mod.mjs",
     "test": "node --test test/",

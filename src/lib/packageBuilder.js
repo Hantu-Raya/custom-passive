@@ -1,6 +1,6 @@
 import { PASSIVE_FLAG_TYPE_OFFSETS } from '../data/passiveFlagOffsets.generated.js';
 import { buildPassiveVdataBytes } from './passiveFlagTemplate.js';
-import { compressSource2Resource } from './source2ResourceCompression.js';
+import { compressSource2Resource, decompressZstdBytes } from './source2ResourceCompression.js';
 import { sha256Hex } from './bytes.js';
 
 export const OUTPUT_VDATA_PATH = 'scripts/abilities.vdata_c';
@@ -8,8 +8,14 @@ export const OUTPUT_VDATA_PATH = 'scripts/abilities.vdata_c';
 const templatePromises = new Map();
 
 
+// Preset templates ship twice: <path>.zst (what the browser downloads, about 17% smaller than gzip) and the raw
+// <path> (tests, scripts, and the fallback if the .zst is missing). Both give the same bytes, checked by SHA-256.
 async function fetchTemplateBytes(templatePath, label) {
   const templateUrl = `${import.meta.env.BASE_URL}${templatePath}`;
+  const packed = await fetch(`${templateUrl}.zst`).catch(() => null);
+  if (packed?.ok) {
+    return new Uint8Array(await decompressZstdBytes(new Uint8Array(await packed.arrayBuffer())));
+  }
   const response = await fetch(templateUrl);
   if (!response.ok) throw new Error(`Failed to load ${label} template (${response.status})`);
   return new Uint8Array(await response.arrayBuffer());

@@ -5,6 +5,7 @@ import { TROOPER_TRACER_REMOVAL } from '../src/data/trooperTracerRemoval.generat
 import { extractArchiveMember } from '../src/lib/archiveExtractor.js';
 import { writeSevenZipArchive } from '../src/lib/archiveWriter.js';
 import { buildCompressedCustomPassivePackage, OUTPUT_VDATA_PATH } from '../src/lib/packageBuilder.js';
+import { REQUIRED_GAMEBANANA_TEMPLATE } from '../src/lib/presetTemplates.js';
 import { uncompressSource2Resource } from '../src/lib/source2BinaryKv3.js';
 import { walkBinaryKv3Strings } from '../src/lib/source2Kv3Walker.js';
 import { readVpk } from '../src/lib/vpkReader.js';
@@ -86,6 +87,78 @@ test('removal returns an uploaded .vpk as a .vpk with the same name', async ({ p
   expect(download.suggestedFilename()).toBe(MEMBER);
   const paths = readVpk(await readFile(await download.path())).map((file) => file.path).sort();
   expect(paths).toEqual([OUTPUT_VDATA_PATH, TROOPER_TRACER_REMOVAL.vpkPath].sort());
+});
+
+function trooperTracerValues(npcUnitsBytes) {
+  const npcUnits = uncompressSource2Resource(npcUnitsBytes, { decompressZstd: zstdDecompressSync });
+  const values = [];
+  walkBinaryKv3Strings(npcUnits, (node) => {
+    if (node.path[0].startsWith('trooper_') && node.path[1] === 'm_mapWeaponInfos' && node.path[3] === 'm_szBulletTravelTracerParticle') values.push(node.value);
+  });
+  return values;
+}
+
+async function startVerified(context) {
+  // Verification is cached for 12 hours after the template upload; start from that state.
+  await context.addInitScript((sha256) => {
+    localStorage.setItem('custom-passive:template-verification:v1', JSON.stringify({ sha256, expiresAt: Date.now() + 3600000 }));
+  }, REQUIRED_GAMEBANANA_TEMPLATE.sha256);
+}
+
+for (const viewport of [{ width: 1280, height: 720 }, { width: 1920, height: 1080 }, { width: 390, height: 844 }]) {
+  test(`the SHOP · REMOVAL switch sits on the same pixels on both pages at ${viewport.width}x${viewport.height}`, async ({ page, context }) => {
+    await startVerified(context);
+    await page.setViewportSize(viewport);
+    const rects = async () => Promise.all(['shop', 'removal'].map(async (id) => {
+      const box = await page.getByTestId(`page-switch-${id}`).boundingBox();
+      return [box.x, box.y, box.width, box.height].map((value) => Math.round(value));
+    }));
+    await page.goto('./');
+    await expect(page.locator('astro-island[ssr]')).toHaveCount(0);
+    await page.evaluate(() => document.fonts.ready);
+    const shop = await rects();
+    await page.getByTestId('page-switch-removal').click();
+    await expect(page).toHaveURL(/\/removal\/$/);
+    await expect(page.locator('astro-island[ssr]')).toHaveCount(0);
+    await page.evaluate(() => document.fonts.ready);
+    expect(await rects()).toEqual(shop);
+    await expect(page.getByTestId('page-switch-removal')).toHaveAttribute('aria-current', 'page');
+  });
+}
+
+test('a Shop build carries to Removal without a re-upload', async ({ page, context }) => {
+  await startVerified(context);
+  await page.goto('./');
+  await expect(page.locator('astro-island[ssr]')).toHaveCount(0);
+  await expect(page.getByTestId('build-removal-link')).toHaveCount(0);
+
+  const shopDownloadPromise = page.waitForEvent('download');
+  await page.getByTestId('build-download').click();
+  const shopDownload = await shopDownloadPromise;
+  const shopName = shopDownload.suggestedFilename();
+  const shopMember = shopName.includes('passive_items') ? 'pak04_dir.vpk' : null;
+  expect(shopMember).toBe('pak04_dir.vpk');
+  const shopAbilities = readVpk(await extractArchiveMember(await readFile(await shopDownload.path()), 'shop.7z', shopMember)).find((file) => file.path === OUTPUT_VDATA_PATH).bytes;
+
+  await page.getByTestId('build-removal-link').click();
+  await expect(page).toHaveURL(/\/removal\/$/);
+  const source = page.getByTestId('removal-source');
+  await expect(source).toHaveAttribute('data-origin', 'shop');
+  await expect(source).toContainText('Your last Shop build');
+  await expect(source).toContainText(shopName);
+
+  await page.getByTestId('removal-edit-trooper-tracers').click();
+  const downloadPromise = page.waitForEvent('download');
+  await page.getByTestId('removal-build').click();
+  const download = await downloadPromise;
+  expect(download.suggestedFilename()).toBe(shopName);
+
+  const files = new Map(readVpk(await extractArchiveMember(await readFile(await download.path()), 'removal.7z', shopMember)).map((file) => [file.path, file.bytes]));
+  expect([...files.keys()].sort()).toEqual([OUTPUT_VDATA_PATH, TROOPER_TRACER_REMOVAL.vpkPath].sort());
+  expect(Buffer.from(files.get(OUTPUT_VDATA_PATH)).equals(Buffer.from(shopAbilities))).toBe(true);
+  const tracers = trooperTracerValues(files.get(TROOPER_TRACER_REMOVAL.vpkPath));
+  expect(tracers).toHaveLength(TROOPER_TRACER_REMOVAL.slots.length);
+  expect(tracers.every((value) => value === '')).toBe(true);
 });
 
 test('removal rejects an archive without a Custom Passive VPK', async ({ page }) => {

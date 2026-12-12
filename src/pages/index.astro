@@ -1,6 +1,7 @@
 ---
 import CustomPassiveShop from '../components/CustomPassiveShop.jsx';
 import '../styles/global.css';
+import '../styles/pageSwitch.css';
 
 const shopFontBase = `${import.meta.env.BASE_URL}assets/deadlock/panorama/fonts/`;
 ---
@@ -57,6 +58,7 @@ const shopFontBase = `${import.meta.env.BASE_URL}assets/deadlock/panorama/fonts/
         /* The semibold underscore is a 3-unit sliver; let file names fall back to a visible one. */
         unicode-range: U+0000-005E, U+0060-10FFFF;
       }
+      :root { --page-switch-brush: url("${import.meta.env.BASE_URL}assets/removal/images/main_menu/nav_bg_01.svg"); }
     `} />
   </head>
   <body>

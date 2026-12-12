@@ -1,0 +1,18 @@
+/* SHOP · REMOVAL, shared by both pages. The current page sits on the stock Escape-menu brush
+   (main_menu/nav_bg_01.vsvg, --page-switch-brush set by each page's head); the other is dim cream. */
+.pageSwitch { display: flex; align-items: center; gap: 4px; height: 30px; margin: 0 0 10px -6px; }
+.pageSwitchItem {
+  position: relative; isolation: isolate; display: inline-flex; align-items: center; height: 30px; padding: 0 12px;
+  font: 600 15px VALVEOracle, Reaver, sans-serif; letter-spacing: 1px; text-transform: uppercase; text-decoration: none;
+  color: #FFEFD788; transition: color 0.2s;
+}
+.pageSwitchItem:hover { color: #FFEFD7; }
+.pageSwitchItem:focus-visible { outline: 2px solid #5FE69E99; outline-offset: 2px; }
+.pageSwitchItem.is-current { color: #10130D; }
+.pageSwitchItem.is-current::before {
+  content: ''; position: absolute; inset: 2px -2px; z-index: -1; background: #5FE69E;
+  -webkit-mask: var(--page-switch-brush) center / 100% 100% no-repeat; mask: var(--page-switch-brush) center / 100% 100% no-repeat;
+}
+@media (max-width: 960px) {
+  .pageSwitch, .pageSwitchItem { height: 44px; }
+}

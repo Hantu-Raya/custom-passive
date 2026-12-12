@@ -4,6 +4,8 @@ import { SHOP_LAYOUT } from '../data/shopLayout.generated.js';
 import { SHOP_FILTER_TREE, SHOP_FILTER_UI } from '../data/shopFilters.generated.js';
 import { filterItems, filterSlug, flattenFilters } from '../lib/shopFilterSelection.js';
 import { downloadBytes } from '../lib/download.js';
+import { saveLastBuild } from '../lib/buildHandoff.js';
+import PageSwitch from './PageSwitch.jsx';
 import { buildCompressedCustomPassivePackage, loadTemplateBytes, sha256Hex } from '../lib/packageBuilder.js';
 import { assertCompletePassiveFlagOffsets, readPassiveFlagTemplate } from '../lib/source2PassiveFlags.js';
 import { PRESET_TEMPLATE_IDS, PRESET_TEMPLATES, REQUIRED_GAMEBANANA_TEMPLATE, getPresetTemplate } from '../lib/presetTemplates.js';
@@ -902,12 +904,14 @@ function BuildDownloadPanel({
   onSelectVisible,
   onBuild,
   verification,
-  status
+  status,
+  removalReady
 }) {
   const [showPresetDetails, setShowPresetDetails] = useState(false);
 
   return (
     <aside class="build-panel" aria-label="Build panel">
+      <PageSwitch current="shop" />
       <header class="build-panel-heading">
         <h1>Custom Passives</h1>
         <button
@@ -957,6 +961,9 @@ function BuildDownloadPanel({
         </div>
       </div>
       <p class="build-status" role="status" title={status}>{status}</p>
+      {removalReady && (
+        <a class="build-removal-link" data-testid="build-removal-link" href={`${import.meta.env.BASE_URL}removal/`}>Add removals →</a>
+      )}
       <dl id="preset-template-details" class="preset-template-details build-template-details" hidden={!showPresetDetails}>
         <div>
           <dt>Archive output</dt>
@@ -1287,6 +1294,7 @@ export default function CustomPassiveShop() {
   const [status, setStatus] = useState(() => templateLinked
     ? `Template verification saved for 12 hours. Choose a preset, then build to load its template.`
     : `Template required. Upload ${REQUIRED_GAMEBANANA_TEMPLATE.fileName} to continue.`);
+  const [removalReady, setRemovalReady] = useState(false);
   const [predictedHoverItemId, setPredictedHoverItemId] = useState(null);
   const [directHoverItemId, setDirectHoverItemId] = useState(null);
   const pointerSampleRef = useRef(null);
@@ -1661,6 +1669,7 @@ export default function CustomPassiveShop() {
       return;
     }
     setStatus(`Preparing ${selectedPresetTemplate.archiveOutputFileName}...`);
+    setRemovalReady(false);
     try {
       const [buildTemplate, { writeVpk }, { writeSevenZipArchive }] = await Promise.all([
         loadCurrentBuildTemplate(),
@@ -1681,6 +1690,14 @@ export default function CustomPassiveShop() {
       });
       downloadBytes(selectedPresetTemplate.archiveOutputFileName, archive);
       setStatus(`Built ${selectedPresetTemplate.archiveOutputFileName} from ${selectedPresetTemplate.label}; extract ${selectedPresetTemplate.outputFileName} into addons (${builtItemIds.length} selected, ${archive.byteLength.toLocaleString()} bytes).`);
+      // Keep this exact VPK for the Removal page; a browser without IndexedDB just skips the link.
+      setRemovalReady(await saveLastBuild({
+        archiveFileName: selectedPresetTemplate.archiveOutputFileName,
+        memberFileName: selectedPresetTemplate.outputFileName,
+        vpkBytes: pak,
+        presetLabel: selectedPresetTemplate.label,
+        selectedCount: builtItemIds.length
+      }));
     } catch (error) {
       setStatus(error?.message || String(error));
     }
@@ -1724,6 +1741,7 @@ export default function CustomPassiveShop() {
         onBuild={performBuild}
         verification={{ templateExpiresAt, now: clockNow, webCheck, onRefresh: refreshVerification }}
         status={status}
+        removalReady={removalReady}
       />
       <section class="catalog-shell" aria-label="Item catalog">
         <ShopTabs activeTab={activeTab} onTabChange={changeTab} />

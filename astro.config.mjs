@@ -16,11 +16,28 @@ const builtAt = new Date().toISOString();
 const commit = currentCommit();
 const webBuild = { buildId: `${commit}-${builtAt}`, commit, builtAt };
 
+// 7z-wasm and zstd-wasm each hold a default `new URL('x.wasm', import.meta.url)`, which Vite emits as a hashed copy
+// in _astro (1.9 MB). Both are always started with an explicit path (locateFile / init), so the copies are never
+// requested: the browser loads public/7zz.wasm and public/zstd.wasm at the base root.
+function dropUnusedWasmCopies() {
+  return {
+    name: 'drop-unused-wasm-copies',
+    apply: 'build',
+    enforce: 'post',
+    generateBundle(_options, bundle) {
+      for (const fileName of Object.keys(bundle)) {
+        if (bundle[fileName].type === 'asset' && fileName.endsWith('.wasm')) delete bundle[fileName];
+      }
+    }
+  };
+}
+
 export default defineConfig({
   site: 'https://hantu-raya.github.io',
   base: '/custom-passive/',
   integrations: [preact()],
   vite: {
+    plugins: [dropUnusedWasmCopies()],
     define: {
       __WEB_BUILD__: JSON.stringify(webBuild)
     },

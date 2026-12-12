@@ -42,6 +42,12 @@ export async function uncompressSource2ResourceZstd(resourceBytes) {
   return uncompressSource2Resource(resourceBytes, { decompressZstd: (bytes) => decompress(bytes) });
 }
 
+// Plain zstd decompression for the preset templates, which ship as .zst; shares the one wasm init with compression.
+export async function decompressZstdBytes(bytes) {
+  await ensureZstdReady();
+  return decompress(bytes);
+}
+
 export async function compressSource2Resource(resourceBytes) {
   const blocks = parseSource2Blocks(resourceBytes);
   const dataIndex = source2DataBlockIndex(blocks);

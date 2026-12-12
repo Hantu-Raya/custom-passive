@@ -1132,16 +1132,21 @@ a:focus-visible {
   width: 250%;
   height: 160%;
   pointer-events: none;
-  background: var(--tooltip-header) center / cover no-repeat;
+  background: center / cover no-repeat;
   opacity: 0;
   visibility: hidden;
   mix-blend-mode: screen;
   transform: translate3d(-50%, -50%, 0) skew(22deg) scale(1);
-  -webkit-mask-image: var(--tooltip-star);
-  mask-image: var(--tooltip-star);
   -webkit-mask-size: cover;
   mask-size: cover;
   transition: opacity 120ms ease-out, visibility 120ms ease-out;
+}
+/* A hidden element still fetches its background, so the header art and star mask load on the first pointer or key
+   input (see CustomPassiveShop.jsx), not at first paint. */
+.tooltip-art-ready .hover-texture {
+  background-image: var(--tooltip-header);
+  -webkit-mask-image: var(--tooltip-star);
+  mask-image: var(--tooltip-star);
 }
 .hover-texture-secondary {
   width: 188%;

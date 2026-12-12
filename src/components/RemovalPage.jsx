@@ -12,6 +12,7 @@ import PageSwitch from './PageSwitch.jsx';
 import CatalogSupportFooter from './SupportFooter.jsx';
 import TemplateGate, { isWebCheckBusy } from './TemplateGate.jsx';
 import { REQUIRED_GAMEBANANA_TEMPLATE } from '../lib/presetTemplates.js';
+import { loadShopPicks } from '../lib/shopStorage.js';
 import { isRequiredTemplateSha256, loadStoredTemplateVerification, storeTemplateVerification } from '../lib/templateVerification.js';
 import { WEB_VERSION, fetchDeployedWebVersion, formatBatch, isNewerWebVersion } from '../lib/webVersion.js';
 
@@ -23,7 +24,6 @@ const REMOVALS_ONLY = Object.freeze({ archiveName: `removal_trooper_effects_${WE
 // on the Shop's saved preset (its template carries that preset's behavior). Without saved picks it warns, uses
 // the Passive Only defaults and offers "Removals only".
 async function createAutoSource() {
-  const { loadShopPicks } = await import('../lib/shopBuild.js');
   const picks = loadShopPicks();
   const { preset } = picks;
   return {
@@ -336,13 +336,9 @@ export default function RemovalPage() {
     if (!removalsOnly) {
       setStatus({ tone: 'quiet', text: `Building ${source.presetLabel} with ${source.picks.ids.length} items...` });
       const { buildShopAbilitiesFiles } = await import('../lib/shopBuild.js');
-      const shopFiles = await buildShopAbilitiesFiles(source.picks.ids, source.preset);
-      if (abilityEdits.length > 0) {
-        const patched = await patchAbilitiesInFiles(shopFiles, abilityEdits);
-        vpkFiles = [...shopFiles.map((file) => (file.path === patched.path ? patched : file)), ...files];
-      } else {
-        vpkFiles = [...shopFiles, ...files];
-      }
+      // The abilities edits are applied before the single compression.
+      const shopFiles = await buildShopAbilitiesFiles(source.picks.ids, source.preset, abilityEdits);
+      vpkFiles = [...shopFiles, ...files];
     }
     const archiveName = removalsOnly ? REMOVALS_ONLY.archiveName : source.archiveName;
     const memberName = removalsOnly ? REMOVALS_ONLY.memberName : source.memberName;

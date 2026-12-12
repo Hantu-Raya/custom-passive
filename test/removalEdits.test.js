@@ -12,10 +12,13 @@ import { KV3_EMPTY_STRING_ID, KV3_TYPE, walkBinaryKv3Strings } from '../src/lib/
 import { decompressLz4Block } from '../scripts/lib/lz4Block.mjs';
 import { lz4LiteralBlock, readClipScales, zeroScaleClip } from '../scripts/lib/zeroScaleClip.mjs';
 import { compressSource2Resource, uncompressSource2ResourceZstd } from '../src/lib/source2ResourceCompression.js';
-import { abilitiesEditsFor, blankAbilitiesFields, buildRemovalFiles, buildTracerRemovalVdata, describeFilePaths, mergeIntoCustomPassiveVpk, patchAbilitiesInFiles, patchAbilitiesVdata, REMOVAL_EDITS, REMOVAL_ID_ALIASES } from '../src/lib/removalEdits.js';
+import { abilitiesEditsFor, blankAbilitiesFields, loadRemovalUnits, buildRemovalFiles, buildTracerRemovalVdata, describeFilePaths, mergeIntoCustomPassiveVpk, patchAbilitiesInFiles, patchAbilitiesVdata, REMOVAL_EDITS, REMOVAL_ID_ALIASES } from '../src/lib/removalEdits.js';
 import { loadRemovalSelection, pickRemovalsForYes, REMOVAL_SELECTION_KEY } from '../src/lib/removalSelection.js';
 import { readVpk } from '../src/lib/vpkReader.js';
 import { writeVpk } from '../src/lib/vpkWriter.js';
+
+// The slot data loads on demand in the browser; the tests read edit.slots and call edit.patch directly.
+await loadRemovalUnits();
 
 const TEMPLATE_URL = new URL(`../public/${NPC_REMOVAL.templatePath}`, import.meta.url);
 const ABILITIES_URL = new URL('fixtures/templates/custom_passive/scripts/abilities.vdata_c.template', import.meta.url);

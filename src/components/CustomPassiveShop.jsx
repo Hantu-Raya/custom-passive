@@ -7,7 +7,7 @@ import { downloadBytes } from '../lib/download.js';
 import { saveLastBuild } from '../lib/buildHandoff.js';
 import { REMOVAL_EDITS, REMOVAL_ID_ALIASES } from '../lib/removalEdits.js';
 import { pickRemovalsForYes } from '../lib/removalSelection.js';
-import { SHOP_SELECTION_KEY, loadShopPresetId, storeShopPresetId } from '../lib/shopBuild.js';
+import { SHOP_SELECTION_KEY, loadShopPresetId, storeShopPresetId } from '../lib/shopStorage.js';
 import PageSwitch from './PageSwitch.jsx';
 import CatalogSupportFooter from './SupportFooter.jsx';
 import TemplateGate, { WEB_CHECK_STATES, WebRefreshButton, isWebCheckBusy } from './TemplateGate.jsx';
@@ -19,8 +19,6 @@ import {
   storeTemplateVerification
 } from '../lib/templateVerification.js';
 import { sha256Hex } from '../lib/bytes.js';
-import { buildCompressedCustomPassivePackage, loadTemplateBytes } from '../lib/packageBuilder.js';
-import { assertCompletePassiveFlagOffsets, readPassiveFlagTemplate } from '../lib/source2PassiveFlags.js';
 import { PRESET_TEMPLATE_IDS, PRESET_TEMPLATES, REQUIRED_GAMEBANANA_TEMPLATE, getPresetTemplate } from '../lib/presetTemplates.js';
 import { CATEGORY_TIER_COLUMNS, TIER_BOARD_COLUMNS, groupTierBoard } from '../lib/tierBoard.js';
 import { createLatestPopularRequest, createPopularItemsClient, getPopularItems, popularityLabel } from '../lib/popularItems.js';
@@ -47,6 +45,26 @@ const SHOP_BACKGROUNDS = Object.freeze({
   spirit: `${SHOP_ASSET_BASE}catalog_shop_bg_spirit_psd.webp`
 });
 const SHOP_ICON_URLS = Object.freeze([...new Set(DEADLOCK_ITEMS.map((item) => item.iconUrl).filter(Boolean))].map((path) => `${import.meta.env.BASE_URL}${path}`));
+const iconUrlsFor = (items) => Object.freeze([...new Set(items.map((item) => item.iconUrl).filter(Boolean))].map((path) => `${import.meta.env.BASE_URL}${path}`));
+// Icons are fetched when their tab is about to open (hover, focus or press on the tab), not all 156 at first paint.
+const TAB_ICON_URLS = Object.freeze({
+  weapon: iconUrlsFor(DEADLOCK_ITEMS.filter((item) => item.category === 'weapon')),
+  vitality: iconUrlsFor(DEADLOCK_ITEMS.filter((item) => item.category === 'vitality')),
+  spirit: iconUrlsFor(DEADLOCK_ITEMS.filter((item) => item.category === 'spirit')),
+  all: SHOP_ICON_URLS
+});
+const warmedIcons = new Map();
+
+function warmTabIcons(tabId) {
+  if (typeof window === 'undefined' || typeof window.Image !== 'function') return;
+  for (const src of TAB_ICON_URLS[tabId] || []) {
+    if (warmedIcons.has(src)) continue;
+    const image = new window.Image();
+    image.decoding = 'async';
+    image.src = src;
+    warmedIcons.set(src, image);
+  }
+}
 const SHOP_CARD_ASSET_BASE = `${SHOP_ASSET_BASE}cards/`;
 const SHOP_TOOLTIP_STAR = `${SHOP_ASSET_BASE}backer_star_test_png.webp`;
 const TABS = Object.freeze([
@@ -532,6 +550,8 @@ function ShopTabs({ activeTab, onTabChange }) {
           data-testid={`tab-${tab.id}`}
           aria-pressed={activeTab === tab.id}
           onClick={() => onTabChange(tab.id)}
+          onPointerEnter={() => warmTabIcons(tab.id)}
+          onFocus={() => warmTabIcons(tab.id)}
           aria-label={tab.label}
           title={tab.label}
         >
@@ -1097,15 +1117,17 @@ export default function CustomPassiveShop() {
   }, [selectedIds, selectionStorageReady]);
 
   useEffect(() => {
-    if (typeof window === 'undefined' || typeof window.Image !== 'function') return;
-    const preloadedImages = SHOP_ICON_URLS.map((src) => {
-      const image = new window.Image();
-      image.decoding = 'async';
-      image.src = src;
-      return image;
-    });
+    // The hover header art loads on the first input (a hidden element still fetches its background), so the
+    // first hover has it ready without paying for it at first paint.
+    const root = document.documentElement;
+    const events = ['pointermove', 'pointerdown', 'keydown', 'touchstart'];
+    const arm = () => {
+      root.classList.add('tooltip-art-ready');
+      for (const name of events) window.removeEventListener(name, arm);
+    };
+    for (const name of events) window.addEventListener(name, arm, { passive: true });
     return () => {
-      for (const image of preloadedImages) image.src = '';
+      for (const name of events) window.removeEventListener(name, arm);
     };
   }, []);
 
@@ -1333,14 +1355,18 @@ export default function CustomPassiveShop() {
       return templateState;
     }
     setStatus(`Loading ${selectedPresetTemplate.label} build template...`);
+    // The build code (zstd, hashing, the KV3 walker) loads here, not at page load.
+    const [{ loadTemplateBytes }, { resolvePresetOffsets }] = await Promise.all([
+      import('../lib/packageBuilder.js'),
+      import('../lib/presetOffsets.js')
+    ]);
     const bytes = await loadTemplateBytes({
       templatePath: selectedPresetTemplate.templatePath,
       templateSha256: selectedPresetTemplate.templateSha256,
       label: selectedPresetTemplate.label
     });
-    const parsed = readPassiveFlagTemplate(bytes, VALID_ITEM_IDS);
-    assertCompletePassiveFlagOffsets(parsed.offsets, VALID_ITEM_IDS);
-    const nextTemplateState = { status: 'ready', bytes, offsets: parsed.offsets, presetTemplateId: selectedPresetTemplate.id };
+    const offsets = await resolvePresetOffsets(selectedPresetTemplate, bytes);
+    const nextTemplateState = { status: 'ready', bytes, offsets, presetTemplateId: selectedPresetTemplate.id };
     setTemplateState(nextTemplateState);
     return nextTemplateState;
   }
@@ -1436,6 +1462,7 @@ export default function CustomPassiveShop() {
   }
 
   function changeTab(tabId) {
+    warmTabIcons(tabId);
     if (tabId !== 'popular') popularRequest.cancel();
     if (tabId === 'popular' && activeTab !== 'popular') {
       setPopularState({ heroId: popularHeroId, status: 'loading', data: null, error: '' });
@@ -1457,10 +1484,11 @@ export default function CustomPassiveShop() {
     setStatus(`Preparing ${selectedPresetTemplate.archiveOutputFileName}...`);
     setRemovalReady(false);
     try {
-      const [buildTemplate, { writeVpk }, { writeSevenZipArchive }] = await Promise.all([
+      const [buildTemplate, { writeVpk }, { writeSevenZipArchive }, { buildCompressedCustomPassivePackage }] = await Promise.all([
         loadCurrentBuildTemplate(),
         import('../lib/vpkWriter.js'),
-        import('../lib/archiveWriter.js')
+        import('../lib/archiveWriter.js'),
+        import('../lib/packageBuilder.js')
       ]);
       setStatus(`Building ${selectedPresetTemplate.archiveOutputFileName}...`);
       const { files, selectedItemIds: builtItemIds } = await buildCompressedCustomPassivePackage({

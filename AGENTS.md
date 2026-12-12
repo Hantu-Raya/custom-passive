@@ -120,6 +120,8 @@ Never push changes straight to `main`: every push to `main` deploys GitHub Pages
 - Store selected IDs as immutable `Set` updates; persist sorted arrays under `custom-passive:selected-items:v2`.
 - Guard browser-only APIs during static evaluation (`typeof window`/`typeof document`, optional `import.meta.env`).
 - Prefix runtime paths with `import.meta.env.BASE_URL`; never hard-code `/`. Keep `public/7zz.wasm` and `public/zstd.wasm` at the base root.
+- Fonts are subset woff2 (`scripts/subset-font.py`, called by the generators; needs python `fonttools` + `brotli`, generators only). Keep family names and weights when swapping a font.
+- Not committed, derived from whatever preset templates exist: each `abilities.vdata_c.template.zst` (what the browser downloads; SHA-256 is checked on the decompressed bytes) and `src/data/presetPassiveFlagOffsets.generated.js`. `npm run derive:templates` makes them; `predev`, `prebuild` and `pretest` run it, so a template changed by `sync:gamebanana` in CI is picked up.
 - Binary code uses `Uint8Array`/`DataView` little-endian reads and writes, patches copies, and never mutates source template bytes.
 - Browser-reachable files must not import native compiler or tool scripts. Load heavy modules lazily (`vpkWriter.js`, `archiveWriter.js`, `7z-wasm`); zstd/xxhash init is promise-cached.
 - Surface user-facing failures through status text and clear `Error` messages at binary, fetch, archive, template and validation boundaries.

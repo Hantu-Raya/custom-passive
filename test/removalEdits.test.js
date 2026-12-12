@@ -3,12 +3,14 @@ import { createHash } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import test from 'node:test';
 import { zstdDecompressSync } from 'node:zlib';
+import { DEADLOCK_ITEMS } from '../src/data/deadlockItems.generated.js';
 import { NPC_REMOVAL } from '../src/data/npcRemoval.generated.js';
-import { buildCustomPassivePackage, OUTPUT_VDATA_PATH } from '../src/lib/packageBuilder.js';
-import { uncompressSource2Resource } from '../src/lib/source2BinaryKv3.js';
+import { assertCompletePassiveFlagOffsets, readPassiveFlagTemplate } from '../src/lib/source2PassiveFlags.js';
+import { buildCompressedCustomPassivePackage, buildCustomPassivePackage, OUTPUT_VDATA_PATH } from '../src/lib/packageBuilder.js';
+import { parseSource2Blocks, uncompressSource2Resource } from '../src/lib/source2BinaryKv3.js';
 import { KV3_EMPTY_STRING_ID, walkBinaryKv3Strings } from '../src/lib/source2Kv3Walker.js';
-import { compressSource2Resource } from '../src/lib/source2ResourceCompression.js';
-import { buildRemovalFiles, buildTracerRemovalVdata, mergeIntoCustomPassiveVpk, REMOVAL_EDITS, REMOVAL_ID_ALIASES } from '../src/lib/removalEdits.js';
+import { compressSource2Resource, uncompressSource2ResourceZstd } from '../src/lib/source2ResourceCompression.js';
+import { abilitiesEditsFor, blankAbilitiesFields, buildRemovalFiles, buildTracerRemovalVdata, describeFilePaths, mergeIntoCustomPassiveVpk, patchAbilitiesInFiles, patchAbilitiesVdata, REMOVAL_EDITS, REMOVAL_ID_ALIASES } from '../src/lib/removalEdits.js';
 import { loadRemovalSelection, pickRemovalsForYes, REMOVAL_SELECTION_KEY } from '../src/lib/removalSelection.js';
 import { readVpk } from '../src/lib/vpkReader.js';
 import { writeVpk } from '../src/lib/vpkWriter.js';
@@ -187,7 +189,10 @@ test('the jungle card covers every jungle camp and keeps blood on hit heroes', a
 test('all seven cards together patch one npc_units.vdata_c that still round-trips', async () => {
   const bytes = await template();
   const [file, ...rest] = await buildRemovalFiles(ALL_IDS, async () => bytes);
-  assert.equal(rest.length, 0);
+  // The rest are the particle overrides, compiled already.
+  assert.ok(rest.every((other) => other.compiled && other.path.startsWith('particles/')));
+  assert.equal(file.path, NPC_REMOVAL.vpkPath);
+  assert.equal(file.compiled, false);
   assert.equal(ALL_IDS.length, 7);
   const patched = stringNodes(file.bytes);
   // Lane and base Guardians keep their beam even with every card picked.
@@ -246,8 +251,8 @@ test('buildRemovalFiles loads each target once and rejects an empty or unknown s
   const bytes = await template();
   const loads = [];
   const files = await buildRemovalFiles(ALL_IDS, async (target) => { loads.push(target.vpkPath); return bytes; });
-  assert.deepEqual(loads, [NPC_REMOVAL.vpkPath]);
-  assert.equal(files.length, 1);
+  assert.deepEqual(loads, [NPC_REMOVAL.vpkPath, NPC_REMOVAL.emptyParticle]);
+  assert.equal(files.length, 1 + 9);
   await assert.rejects(buildRemovalFiles([], async () => new Uint8Array()), /Pick at least one removal/);
   await assert.rejects(buildRemovalFiles(['nope'], async () => new Uint8Array()), /Unknown removal: nope/);
 });
@@ -305,4 +310,109 @@ test('Yes keeps the saved picks, and picks every removal only when nothing was s
     if (previous === undefined) delete globalThis.localStorage;
     else globalThis.localStorage = previous;
   }
+});
+
+// The particle overrides: effects set on the Guardian and Walker models and animation clips.
+const EMPTY_PARTICLE_URL = new URL(`../public/${NPC_REMOVAL.emptyParticleTemplatePath}`, import.meta.url);
+const OVERRIDES = {
+  'guardian-effects': [
+    'particles/trooper/tier1_boss_head_ambient.vpcf_c',
+    'particles/trooper/tier1_boss_head_ambient_friendly.vpcf_c',
+    'particles/trooper/tier1_boss_head_ambient_start.vpcf_c',
+    'particles/npc/tier1boss/tier1boss_melee.vpcf_c',
+    'particles/npc/tier1boss/tier1boss_melee_stomp_hit.vpcf_c',
+    'particles/npc/tier1boss/tier1boss_melee_staff.vpcf_c',
+    'particles/npc/tier1boss/tier1boss_melee_staff_backswing.vpcf_c'
+  ],
+  'walker-effects': ['particles/npc/tier2boss/tier2_boss_head_ambient.vpcf_c', 'particles/npc/tier2boss/tier2_boss_head_enemy_ambient.vpcf_c']
+};
+
+async function loadByTarget(target) {
+  if (target.vpkPath === NPC_REMOVAL.emptyParticle) return new Uint8Array(await readFile(EMPTY_PARTICLE_URL));
+  return template();
+}
+
+test('Guardian and Walker cards replace their model effects with the stock empty particle, and only those', async () => {
+  const empty = new Uint8Array(await readFile(EMPTY_PARTICLE_URL));
+  assert.equal(createHash('sha256').update(empty).digest('hex'), NPC_REMOVAL.emptyParticleSha256);
+  assert.ok(empty.byteLength < 2048, `${empty.byteLength} bytes`);
+  for (const edit of REMOVAL_EDITS) {
+    assert.deepEqual([...edit.overrides].sort(), [...(OVERRIDES[edit.id] || [])].sort(), edit.id);
+  }
+  // Wind-ups warn of a strike, so they stay.
+  const all = REMOVAL_EDITS.flatMap((edit) => edit.overrides);
+  for (const windUp of ['tier1boss_melee_start', 'tier1boss_melee_staff_start', 'tier1boss_melee_stomp.vpcf_c']) {
+    assert.ok(!all.some((overridePath) => overridePath.includes(windUp)), windUp);
+  }
+  const files = await buildRemovalFiles(['guardian-effects', 'walker-effects'], loadByTarget);
+  assert.equal(files[0].path, NPC_REMOVAL.vpkPath);
+  const overrides = files.slice(1);
+  assert.deepEqual(overrides.map((file) => file.path).sort(), [...OVERRIDES['guardian-effects'], ...OVERRIDES['walker-effects']].sort());
+  for (const file of overrides) {
+    assert.equal(file.compiled, true);
+    assert.deepEqual(file.bytes, empty, file.path);
+  }
+  const troopers = await buildRemovalFiles(['trooper-effects', 'jungle-effects'], loadByTarget);
+  assert.deepEqual(troopers.map((file) => file.path), [NPC_REMOVAL.vpkPath]);
+});
+
+const PRESET_ABILITIES = ['passive-only', 'passive-and-active', 'passive-and-active-no-behavior']
+  .map((preset) => new URL(`../public/templates/gamebanana/${preset}/scripts/abilities.vdata_c.template`, import.meta.url));
+const WALKER_GUN = 'citadel_weapon_bosstier2_set';
+
+// Built the way the Shop builds it: with the template's own passive-flag offsets.
+async function shopAbilities(templateUrl) {
+  const templateBytes = new Uint8Array(await readFile(templateUrl));
+  const validIds = new Set(DEADLOCK_ITEMS.map((item) => item.id));
+  const { offsets } = readPassiveFlagTemplate(templateBytes, validIds);
+  assertCompletePassiveFlagOffsets(offsets, validIds);
+  const built = await buildCompressedCustomPassivePackage({ templateBytes, selectedItemIds: ['upgrade_headshot_booster'], offsets });
+  return built.files.find((file) => file.path === OUTPUT_VDATA_PATH).bytes;
+}
+
+test('the Walker card blanks the Walker gun in a Shop build of every preset, nothing else', async () => {
+  assert.deepEqual(abilitiesEditsFor(ALL_IDS.filter((id) => id !== 'walker-effects')), []);
+  const edits = abilitiesEditsFor(['walker-effects']);
+  assert.deepEqual(edits.map((edit) => edit.record), [WALKER_GUN]);
+  assert.equal(edits[0].fields.length, 9);
+  assert.ok(edits[0].fields.every((field) => !field.includes('/flesh/')));
+  for (const templateUrl of PRESET_ABILITIES) {
+    const compiled = await shopAbilities(templateUrl);
+    const before = await uncompressSource2ResourceZstd(compiled);
+    const patched = await patchAbilitiesVdata(compiled, edits);
+    const after = await uncompressSource2ResourceZstd(patched);
+    assert.equal(after.byteLength, before.byteLength);
+    const beforeNodes = stringNodes(before);
+    const afterNodes = stringNodes(after);
+    const changed = beforeNodes.filter((node, index) => node.value !== afterNodes[index].value);
+    assert.deepEqual(changed.map((node) => node.path.slice(1).join('/')).sort(), [...edits[0].fields].sort(), templateUrl.pathname);
+    assert.ok(changed.every((node) => node.path[0] === WALKER_GUN));
+    assert.ok(afterNodes.filter((node) => node.path[0] === WALKER_GUN && node.path.includes('flesh') && node.path.at(-1) === 'm_strParticle').every((node) => node.value === 'particles/blood_impact/blood_impact_red_01.vpcf'));
+    // Every other byte, the Shop's item flags included, is untouched; only the KV3 header's compressed size
+    // (DATA + 52, kept after uncompressing) follows the new compression.
+    const dataOffset = parseSource2Blocks(before).find((block) => block.type === 'DATA').offset;
+    const allowed = new Set([...changed.map((node) => node.slotOffset), dataOffset + 52].flatMap((offset) => [0, 1, 2, 3].map((delta) => offset + delta)));
+    for (let index = 0; index < before.byteLength; index += 1) {
+      if (before[index] !== after[index]) assert.ok(allowed.has(index), `byte ${index}`);
+    }
+    // A build that went through Removal before patches again without changes.
+    const again = await uncompressSource2ResourceZstd(await patchAbilitiesVdata(patched, edits));
+    assert.deepEqual(again, after);
+  }
+});
+
+test('abilities edits find the file in a build and fail on a build without the Walker gun', async () => {
+  const compiled = await shopAbilities(PRESET_ABILITIES[0]);
+  const edits = abilitiesEditsFor(['walker-effects']);
+  const patched = await patchAbilitiesInFiles([{ path: 'Scripts/Abilities.vdata_c', bytes: compiled }], edits);
+  assert.equal(patched.path, 'Scripts/Abilities.vdata_c');
+  await assert.rejects(patchAbilitiesInFiles([{ path: NPC_REMOVAL.vpkPath, bytes: compiled }], edits), /no scripts\/abilities\.vdata_c/);
+  const bytes = await uncompressSource2ResourceZstd(compiled);
+  assert.throws(() => blankAbilitiesFields(bytes, [{ record: 'citadel_weapon_gone', fields: ['m_x'] }]), /has no citadel_weapon_gone\/m_x; rebuild it on the Shop/);
+});
+
+test('status lines count override files instead of listing them', () => {
+  assert.equal(describeFilePaths([NPC_REMOVAL.vpkPath]), NPC_REMOVAL.vpkPath);
+  assert.equal(describeFilePaths([NPC_REMOVAL.vpkPath, ...OVERRIDES['walker-effects']]), `${NPC_REMOVAL.vpkPath} and 2 effect files`);
+  assert.equal(describeFilePaths(['scripts/abilities.vdata_c', NPC_REMOVAL.vpkPath, OVERRIDES['walker-effects'][0]]), `scripts/abilities.vdata_c, ${NPC_REMOVAL.vpkPath} and 1 effect file`);
 });

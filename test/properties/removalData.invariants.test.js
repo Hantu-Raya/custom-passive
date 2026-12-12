@@ -99,10 +99,6 @@ test('APP-7: any selection of cards blanks the union of their slots: additive, n
     const npc = files.find((file) => file.path === NPC_REMOVAL.vpkPath);
     const union = new Set(selected.flatMap((edit) => slotsOf(edit).map((slot) => slot.offset)));
     let changedWords = 0;
-    for (let offset = 0; offset + 4 <= npc.bytes.length; offset += 4) {
-      // slot offsets need not be 4-aligned: compare byte-wise below instead
-      void offset;
-    }
     for (let i = 0; i < TEMPLATE.length; i += 1) if (npc.bytes[i] !== TEMPLATE[i]) changedWords += 1;
     assert.ok(changedWords <= union.size * 4);
     for (const offset of union) assert.equal(word(npc.bytes, offset), -1);

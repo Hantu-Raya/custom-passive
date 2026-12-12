@@ -103,15 +103,6 @@ test('removal returns an uploaded .vpk as a .vpk with the same name', async ({ p
   expect(paths).toEqual([OUTPUT_VDATA_PATH, NPC_REMOVAL.vpkPath].sort());
 });
 
-function trooperTracerValues(npcUnitsBytes) {
-  const npcUnits = uncompressSource2Resource(npcUnitsBytes, { decompressZstd: zstdDecompressSync });
-  const values = [];
-  walkBinaryKv3Strings(npcUnits, (node) => {
-    if (node.path[0].startsWith('trooper_') && node.path[1] === 'm_mapWeaponInfos' && node.path[3] === 'm_szBulletTravelTracerParticle') values.push(node.value);
-  });
-  return values;
-}
-
 async function startVerified(context) {
   await seedVerification(context);
 }

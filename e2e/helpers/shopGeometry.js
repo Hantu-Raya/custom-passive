@@ -10,17 +10,6 @@ export async function rectOf(page, selector) {
   });
 }
 
-export function scaleReferenceRect(refRect, refBoard, renderedBoard) {
-  const scaleX = renderedBoard.w / refBoard.w;
-  const scaleY = renderedBoard.h / refBoard.h;
-  return {
-    x: renderedBoard.x + (refRect.x - refBoard.x) * scaleX,
-    y: renderedBoard.y + (refRect.y - refBoard.y) * scaleY,
-    w: refRect.w * scaleX,
-    h: refRect.h * scaleY
-  };
-}
-
 export function expectRectNear(actual, expected, tolerancePx, label) {
   for (const dimension of ['x', 'y', 'w', 'h']) {
     expect(Math.abs(actual[dimension] - expected[dimension]), `${label}: ${dimension} (actual ${actual[dimension]}, expected ${expected[dimension]})`).toBeLessThanOrEqual(tolerancePx);

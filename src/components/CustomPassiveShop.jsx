@@ -18,7 +18,8 @@ import {
   loadStoredTemplateVerificationExpiry,
   storeTemplateVerification
 } from '../lib/templateVerification.js';
-import { buildCompressedCustomPassivePackage, loadTemplateBytes, sha256Hex } from '../lib/packageBuilder.js';
+import { sha256Hex } from '../lib/bytes.js';
+import { buildCompressedCustomPassivePackage, loadTemplateBytes } from '../lib/packageBuilder.js';
 import { assertCompletePassiveFlagOffsets, readPassiveFlagTemplate } from '../lib/source2PassiveFlags.js';
 import { PRESET_TEMPLATE_IDS, PRESET_TEMPLATES, REQUIRED_GAMEBANANA_TEMPLATE, getPresetTemplate } from '../lib/presetTemplates.js';
 import { CATEGORY_TIER_COLUMNS, TIER_BOARD_COLUMNS, groupTierBoard } from '../lib/tierBoard.js';

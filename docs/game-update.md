@@ -88,3 +88,26 @@ You are done when the PR is open, CI is green, and the PR body lists any in-game
 | `--wait-minutes N` | Wait up to N minutes for Steam (default 20) |
 
 If GameTracking can't be reached, the command can't see the live build. It continues with the installed game and doesn't wait.
+
+## The watcher
+
+`.github/workflows/game-watch.yml` runs every hour at :17 and can be started by hand from the Actions tab. It needs no game install.
+
+- It runs `npm run game:drift` against GameTracking and publishes the result as `game-status.json` on the `status` branch. The field `checkedAt` is the time of the last check.
+- When a file the site ships has changed, it opens one issue labelled `game-drift`. That issue is the task: it lists the changed files and the cards they affect, and it says what to run. The watcher rewrites the issue while the drift changes and closes it once every file matches the manifest again, which happens after the update PR is merged.
+- When a new GameBanana batch appears, it starts a deploy, which picks up the batch.
+- It also records Steam's change number from steamcmd.net. If Steam changed the app six hours ago and GameTracking has not committed since, the status and the issue say "GameTracking may be behind".
+- If GameTracking can't be read, the status says `unknown` and keeps the last known stale cards.
+
+If `checkedAt` is more than three hours old, the schedule has stopped. Open the Actions tab, enable "Game watch" if it is disabled, and run it. You can always run `npm run update:game` yourself; it compares the installed game with the manifest and does not need the watcher.
+
+### Switching a card off
+
+To switch a card off at once, for example when it crashes the game after a patch:
+
+1. Open an issue titled `disable: <card id>`, for example `disable: walker-effects`. Use `disable: *` for every card. The first line of the body is the reason visitors see.
+2. Add the label `kill-switch`. Only people with triage rights can add it.
+
+The watcher runs as soon as the label is added. The card is listed in `disabledCards` in the status file. Close the issue to switch the card back on.
+
+Card ids: `trooper-effects`, `guardian-effects`, `walker-effects`, `shrine-effects`, `patron-effects`, `jungle-effects`, `mid-boss-effects`, `hero-effects`, `snow`.

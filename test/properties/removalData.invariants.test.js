@@ -97,9 +97,11 @@ test('APP-7: any selection of cards blanks the union of their slots: additive, n
     const selected = REMOVAL_EDITS.filter((_, i) => mask & (1 << i));
     const files = await buildRemovalFiles(selected.map((edit) => edit.id), loader);
     const npc = files.find((file) => file.path === NPC_REMOVAL.vpkPath);
-    // A selection of cards that only edit abilities.vdata_c (the hero card) brings no npc_units.vdata_c.
+    const expectedPaths = [...new Set(selected.flatMap((edit) => [...edit.overrides, ...edit.clips.map((clip) => clip.path)]))];
+    assert.deepEqual(files.filter((file) => file.path !== NPC_REMOVAL.vpkPath).map((file) => file.path).sort(), expectedPaths.sort());
+    // A selection without an npc_units.vdata_c card (the hero card alone) brings no npc_units.vdata_c.
     if (!selected.some((edit) => edit.target)) {
-      assert.deepEqual(files, []);
+      assert.equal(npc, undefined);
       continue;
     }
     const union = new Set(selected.flatMap((edit) => slotsOf(edit).map((slot) => slot.offset)));
@@ -109,8 +111,6 @@ test('APP-7: any selection of cards blanks the union of their slots: additive, n
     for (const offset of union) assert.equal(word(npc.bytes, offset), -1);
     const expectedOthers = ALL_SLOTS.filter((slot) => !union.has(slot.offset));
     for (const slot of expectedOthers) assert.equal(word(npc.bytes, slot.offset), slot.stringId, 'an unselected card was touched');
-    const expectedPaths = [...new Set(selected.flatMap((edit) => [...edit.overrides, ...edit.clips.map((clip) => clip.path)]))];
-    assert.deepEqual(files.filter((file) => file.path !== NPC_REMOVAL.vpkPath).map((file) => file.path).sort(), expectedPaths.sort());
   }
 });
 

@@ -83,16 +83,16 @@ function npcUnitsEdit({ unit, ...card }) {
   });
 }
 
-// A card whose effects all live in abilities.vdata_c: no npc_units.vdata_c, particle or clip files of its own, so a
-// removals-only download (no passive filter) has nothing to carry for it.
-function abilitiesEdit({ unit, ...card }) {
+// A card that leaves npc_units.vdata_c alone: abilities.vdata_c edits plus particle overrides. A removals-only download
+// (no passive filter) carries only its overrides.
+function heroEdit({ unit, ...card }) {
   return Object.freeze({
     ...card,
     changes: Object.freeze(card.changes.map((change) => Object.freeze(change))),
     target: null,
     slots: Object.freeze([]),
     patch: (bytes) => bytes,
-    overrides: Object.freeze([]),
+    overrides: Object.freeze(Object.values(NPC_REMOVAL.particleOverrides[unit] || {}).flat()),
     clips: Object.freeze([]),
     abilities: unitAbilities(unit)
   });
@@ -100,11 +100,6 @@ function abilitiesEdit({ unit, ...card }) {
 
 function unitAbilities(unit) {
   return Object.freeze(Object.values(NPC_REMOVAL.abilities[unit] || {}).flat().map((edit) => Object.freeze(edit)));
-}
-
-// Whether a removal adds files of its own to the download (anything besides abilities.vdata_c edits).
-export function removalAddsFiles(edit) {
-  return Boolean(edit.target) || edit.overrides.length > 0 || edit.clips.length > 0;
 }
 
 // One entry per card. Removals that share a target file are applied to one copy of its template, in this order.
@@ -235,14 +230,14 @@ export const REMOVAL_EDITS = Object.freeze([
     ],
     note: `${LOOK_ONLY} The Rejuvenator it drops is untouched.`
   }),
-  abilitiesEdit({
+  heroEdit({
     id: 'hero-effects',
     unit: 'heroes',
     units: 'heroes',
-    abilitiesLabel: 'hero',
+    abilitiesLabel: 'hero gun, melee and zipline',
     title: 'Hero effects',
     question: 'Remove hero effects?',
-    summary: 'Heroes shoot without the bullet trail, muzzle flash and hit spark, melee without the swing and hit effects, and ride ziplines without the tether.',
+    summary: 'Heroes shoot without the bullet trail, muzzle flash and hit spark, reload without the glow and sparks, melee without the swing and hit effects, and ride ziplines without the tether.',
     scope: 'Every hero, yours included',
     icon: ICONS.hero,
     changes: [
@@ -250,9 +245,10 @@ export const REMOVAL_EDITS = Object.freeze([
       { label: 'Muzzle flash', text: 'No flash at the gun when a hero fires.' },
       { label: 'Hit spark', text: 'No spark or impact effect where a hero shot lands. Blood on a hit hero still shows.' },
       { label: 'Melee', text: 'Light and heavy melee attacks swing and land without the swing trail and hit effect. The glow before a heavy melee and the parry effects still show.' },
-      { label: 'Zipline', text: 'No line between a hero and the zipline and no speed lines while riding. The preview of where you will attach still shows.' }
+      { label: 'Zipline', text: 'No line between a hero and the zipline and no speed lines while riding. The preview of where you will attach still shows.' },
+      { label: 'Reload', text: 'No glow, sparks, smoke or steam from the gun while a hero reloads, for the 18 heroes whose reload has them. Reload items keep their effects.' }
     ],
-    note: `${LOOK_ONLY} Hero abilities and items are untouched. Needs a build with the passive filter: a removals-only download has nothing to carry these in.`
+    note: `${LOOK_ONLY} Hero abilities and items are untouched. Gun, melee and zipline need a build with the passive filter: a removals-only download carries only the reload effects.`
   })
 ]);
 

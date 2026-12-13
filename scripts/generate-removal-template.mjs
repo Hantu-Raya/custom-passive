@@ -193,6 +193,47 @@ const PARTICLE_OVERRIDES = Object.freeze({
   patrons: {
     // Wood debris around the Amber Patron's core (core_amber model).
     coreDebris: ['particles/npc/patron_amber/patron_amber_core_wood_debris.vpcf_c']
+  },
+  heroes: {
+    // The glow, sparks, smoke and steam of a hero's gun while reloading. No vdata names them: each hero's reload
+    // clips start them. Picked from the 111 pak01 particles named *reload*: a byte search of every pak01_*.vpk plus
+    // Source2Viewer's --vpk_search over decompressed KV3 found each one referenced only by its hero's reload_* clips
+    // and model (and children only by these). The empty particle also silences every child. Left out: item effects
+    // (instant_reload, active_reload_*, fire-rate buff pulses), doorman_anim_reload (its parry clips play it too),
+    // particles only a model references (dyanmo_reload_smoke, wardern_temp_reload_core, forge_reload_ring: no clip
+    // shows when they play) and the 16 nothing references.
+    reload: [
+      'particles/abilities/baba/baba_anim_reload.vpcf_c',
+      'particles/abilities/doorman/doorman_anim_reload_blue.vpcf_c',
+      'particles/abilities/drifter/drifter_anim_reload.vpcf_c',
+      'particles/abilities/dynamo/dynamo_anim_reload_chamber_glow.vpcf_c',
+      'particles/abilities/dynamo/dynamo_anim_reload_charge.vpcf_c',
+      'particles/abilities/dynamo/dynamo_anim_reload_steam.vpcf_c',
+      'particles/abilities/familiar/familiar_anim_reload.vpcf_c',
+      'particles/abilities/frank/frank_anim_reload.vpcf_c',
+      'particles/abilities/inferno/inferno_anim_reload.vpcf_c',
+      'particles/abilities/mirage/mirage_anim_reload.vpcf_c',
+      'particles/abilities/nano/nano_anim_reload_glow.vpcf_c',
+      'particles/abilities/nano/nano_anim_reload_steam.vpcf_c',
+      'particles/abilities/priest/priest_anim_reload.vpcf_c',
+      'particles/abilities/ratking/ratking_anim_reload.vpcf_c',
+      'particles/abilities/ratking/ratking_anim_reload_sparks.vpcf_c',
+      'particles/abilities/ratking/ratking_anim_reload_start.vpcf_c',
+      'particles/abilities/vampirebat/vampirebat_anim_reload.vpcf_c',
+      'particles/weapon_fx/airheart/airheart_reload.vpcf_c',
+      'particles/weapon_fx/airheart/airheart_reload_port.vpcf_c',
+      'particles/weapon_fx/bookworm/bookworm_reload.vpcf_c',
+      'particles/weapon_fx/fencer/fencer_reload.vpcf_c',
+      'particles/weapon_fx/fencer/fencer_reload_sword_dissolve.vpcf_c',
+      'particles/weapon_fx/fencer/fencer_reload_sword_dissolve_embers.vpcf_c',
+      'particles/weapon_fx/fencer/fencer_reload_sword_materialize.vpcf_c',
+      'particles/weapon_fx/forge/forge_reload_handle_charge.vpcf_c',
+      'particles/weapon_fx/forge/forge_reload_sparks.vpcf_c',
+      'particles/weapon_fx/necro/necro_weapon_reload_burst_erode.vpcf_c',
+      'particles/weapon_fx/necro/necro_weapon_reload_burst_sparks.vpcf_c',
+      'particles/weapon_fx/nurse/nurse_reload.vpcf_c',
+      'particles/weapon_fx/nurse/nurse_reload_healing.vpcf_c'
+    ]
   }
 });
 

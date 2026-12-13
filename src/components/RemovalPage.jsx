@@ -5,7 +5,7 @@ import { useEffect, useRef, useState } from 'preact/hooks';
 import { describeAge, loadLastBuild } from '../lib/buildHandoff.js';
 import { sha256Hex } from '../lib/bytes.js';
 import { downloadBytes } from '../lib/download.js';
-import { abilitiesEditsFor, buildRemovalFiles, describeFilePaths, mergeIntoCustomPassiveVpk, patchAbilitiesInFiles, REMOVAL_EDITS, REMOVAL_ID_ALIASES, removalAddsFiles } from '../lib/removalEdits.js';
+import { abilitiesEditsFor, buildRemovalFiles, describeFilePaths, mergeIntoCustomPassiveVpk, patchAbilitiesInFiles, REMOVAL_EDITS, REMOVAL_ID_ALIASES } from '../lib/removalEdits.js';
 import { loadRemovalSelection, saveRemovalSelection } from '../lib/removalSelection.js';
 import { readVpk } from '../lib/vpkReader.js';
 import PageSwitch from './PageSwitch.jsx';
@@ -95,13 +95,10 @@ function useTemplateGate() {
   return { ...gate, onTemplateFile: flow.onTemplateFile, onRefresh: flow.onRefresh };
 }
 
-function buildBlocker(source, selected, busy, autoMode) {
+function buildBlocker(source, selected, busy) {
   if (busy) return 'Building...';
   if (!source) return 'Add your build first.';
   if (selected.size === 0) return 'Pick at least one removal.';
-  // Removals only carries no abilities.vdata_c, so cards made only of abilities edits would download nothing.
-  const picked = REMOVAL_EDITS.filter((edit) => selected.has(edit.id));
-  if (removalsOnlyBuild(source, autoMode) && !picked.some(removalAddsFiles)) return `${abilitiesOwners(picked)} effects need the passive filter.`;
   return null;
 }
 
@@ -175,7 +172,8 @@ function BuildSource({ source, lookedUp, onFile, onDrop, autoMode, onAutoMode })
   );
 }
 
-// "The Walker's gun" / "The Walker's gun and hero": whose abilities.vdata_c effects the picked cards cover, for the status line.
+// "The Walker's gun" / "The Walker's gun and hero gun, melee and zipline": whose abilities.vdata_c effects the picked
+// cards cover, for the status line.
 function abilitiesOwners(edits) {
   const owners = edits.filter((edit) => edit.abilities.length > 0).map((edit) => edit.abilitiesLabel || 'some');
   const text = owners.length > 1 ? `${owners.slice(0, -1).join(', ')} and ${owners.at(-1)}` : owners[0] || 'some';
@@ -239,7 +237,7 @@ export default function RemovalPage() {
   }
 
   async function onBuild() {
-    if (buildBlocker(source, selected, busy, autoMode)) return;
+    if (buildBlocker(source, selected, busy)) return;
     setBusy(true);
     try {
       setStatus({ tone: 'quiet', text: 'Applying removals...' });
@@ -305,7 +303,7 @@ export default function RemovalPage() {
     setStatus({ tone: 'done', text: `Built ${archiveName}: ${memberName} with ${contents} (${archive.byteLength.toLocaleString()} bytes). Extract ${memberName} into addons.${skipped}` });
   }
 
-  const blocker = buildBlocker(source, selected, busy, autoMode);
+  const blocker = buildBlocker(source, selected, busy);
   const pickedEdits = REMOVAL_EDITS.filter((edit) => selected.has(edit.id));
 
   return (

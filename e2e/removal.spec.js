@@ -258,14 +258,17 @@ test('with no Shop picks, Removal warns and can leave the passive filter out', a
   await expect(page.getByTestId('removal-status')).toContainText("The Walker's gun effects need the passive filter, so this download leaves them out.");
   await expect(page.getByTestId('removal-status')).toContainText('scripts/npc_units.vdata_c, 2 effect files and 2 animation files only');
 
-  // Hero effects live only in abilities.vdata_c: alone, Removals only would download nothing.
+  // The hero card alone: Removals only carries its reload effects, and its gun, melee and zipline edits need the filter.
   await page.getByTestId('removal-edit-trooper-effects').click();
   await page.getByTestId('removal-edit-walker-effects').click();
   await page.getByTestId('removal-edit-hero-effects').click();
-  await expect(page.getByTestId('removal-build')).toBeDisabled();
-  await expect(page.locator('.rmWhy')).toHaveText('Hero effects need the passive filter.');
-  await page.getByTestId('removal-auto-filter').click();
-  await expect(page.getByTestId('removal-build')).toBeEnabled();
+  const withHero = await downloadVpk(page, REMOVALS_ONLY_ARCHIVE, 'pak06_dir.vpk');
+  const heroOverrides = Object.values(NPC_REMOVAL.particleOverrides.heroes).flat();
+  expect([...withHero.keys()].sort()).toEqual([...heroOverrides].sort());
+  const empty = await EMPTY_PARTICLE;
+  for (const overridePath of heroOverrides) expect(Buffer.from(withHero.get(overridePath)).equals(empty), overridePath).toBe(true);
+  await expect(page.getByTestId('removal-status')).toContainText('Hero gun, melee and zipline effects need the passive filter, so this download leaves them out.');
+  await expect(page.getByTestId('removal-status')).toContainText(`${heroOverrides.length} effect files only`);
 });
 
 test('a template verified on the Shop also opens Removal', async ({ page }) => {

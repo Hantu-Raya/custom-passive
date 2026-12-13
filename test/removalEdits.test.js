@@ -12,7 +12,7 @@ import { KV3_EMPTY_STRING_ID, KV3_TYPE, walkBinaryKv3Strings } from '../src/lib/
 import { decompressLz4Block } from '../scripts/lib/lz4Block.mjs';
 import { lz4LiteralBlock, readClipScales, zeroScaleClip } from '../scripts/lib/zeroScaleClip.mjs';
 import { compressSource2Resource, uncompressSource2ResourceZstd } from '../src/lib/source2ResourceCompression.js';
-import { abilitiesEditsFor, blankAbilitiesFields, loadRemovalUnits, buildRemovalFiles, buildTracerRemovalVdata, describeFilePaths, mergeIntoCustomPassiveVpk, patchAbilitiesInFiles, patchAbilitiesVdata, REMOVAL_EDITS, REMOVAL_ID_ALIASES, removalAddsFiles } from '../src/lib/removalEdits.js';
+import { abilitiesEditsFor, blankAbilitiesFields, loadRemovalUnits, buildRemovalFiles, buildTracerRemovalVdata, describeFilePaths, mergeIntoCustomPassiveVpk, patchAbilitiesInFiles, patchAbilitiesVdata, REMOVAL_EDITS, REMOVAL_ID_ALIASES } from '../src/lib/removalEdits.js';
 import { loadRemovalSelection, pickRemovalsForYes, REMOVAL_SELECTION_KEY } from '../src/lib/removalSelection.js';
 import { readVpk } from '../src/lib/vpkReader.js';
 import { writeVpk } from '../src/lib/vpkWriter.js';
@@ -261,7 +261,7 @@ test('buildRemovalFiles loads each target once and rejects an empty or unknown s
   const loads = [];
   const files = await buildRemovalFiles(ALL_IDS, async (target) => { loads.push(target.vpkPath); return bytes; });
   assert.deepEqual(loads, [NPC_REMOVAL.vpkPath, NPC_REMOVAL.emptyParticle, ...CLIPS.map((clip) => clip.path)]);
-  assert.equal(files.length, 1 + 11 + 5);
+  assert.equal(files.length, 1 + 11 + 30 + 5);
   await assert.rejects(buildRemovalFiles([], async () => new Uint8Array()), /Pick at least one removal/);
   await assert.rejects(buildRemovalFiles(['nope'], async () => new Uint8Array()), /Unknown removal: nope/);
 });
@@ -347,7 +347,7 @@ test('Guardian, Walker, Shrine and Patron cards replace their model effects with
   const empty = new Uint8Array(await readFile(EMPTY_PARTICLE_URL));
   assert.equal(createHash('sha256').update(empty).digest('hex'), NPC_REMOVAL.emptyParticleSha256);
   assert.ok(empty.byteLength < 2048, `${empty.byteLength} bytes`);
-  for (const edit of REMOVAL_EDITS) {
+  for (const edit of REMOVAL_EDITS.filter((entry) => entry.id !== 'hero-effects')) {
     assert.deepEqual([...edit.overrides].sort(), [...(OVERRIDES[edit.id] || [])].sort(), edit.id);
   }
   // Wind-ups warn of a strike, so they stay.
@@ -365,6 +365,28 @@ test('Guardian, Walker, Shrine and Patron cards replace their model effects with
   }
   const troopers = await buildRemovalFiles(['trooper-effects', 'jungle-effects'], loadByTarget);
   assert.deepEqual(troopers.map((file) => file.path), [NPC_REMOVAL.vpkPath]);
+});
+
+test('the hero card replaces only hero gun reload effects, and brings no npc_units.vdata_c', async () => {
+  const hero = REMOVAL_EDITS.find((edit) => edit.id === 'hero-effects');
+  assert.equal(hero.overrides.length, 30);
+  assert.equal(new Set(hero.overrides).size, 30);
+  for (const overridePath of hero.overrides) {
+    assert.match(overridePath, /^particles\/(abilities|weapon_fx)\/[a-z]+\/[a-z0-9_]*reload[a-z0-9_]*\.vpcf_c$/, overridePath);
+  }
+  // Reload items keep their effects; Doorman's plain reload effect also plays on parry, so it stays.
+  for (const kept of ['items/instant_reload', 'upgrades/active_reload', 'fire_rate_buff_reload_pulse', 'doorman/doorman_anim_reload.vpcf_c']) {
+    assert.ok(!hero.overrides.some((overridePath) => overridePath.includes(kept)), kept);
+  }
+  // 18 heroes, by particle folder.
+  assert.equal(new Set(hero.overrides.map((overridePath) => overridePath.split('/')[2])).size, 18);
+  const empty = new Uint8Array(await readFile(EMPTY_PARTICLE_URL));
+  const files = await buildRemovalFiles(['hero-effects'], loadByTarget);
+  assert.deepEqual(files.map((file) => file.path).sort(), [...hero.overrides].sort());
+  for (const file of files) {
+    assert.equal(file.compiled, true);
+    assert.deepEqual(file.bytes, empty, file.path);
+  }
 });
 
 const PRESET_ABILITIES = ['passive-only', 'passive-and-active', 'passive-and-active-no-behavior']
@@ -415,9 +437,7 @@ for (const [cardId, gunRecord] of [['walker-effects', WALKER_GUN], ['patron-effe
 test('the hero card blanks hero gun, melee and zipline effects in a Shop build of every preset, nothing else', async () => {
   const edits = abilitiesEditsFor(['hero-effects']);
   const hero = REMOVAL_EDITS.find((edit) => edit.id === 'hero-effects');
-  // Its effects all live in abilities.vdata_c: no file of its own, so Removals only has nothing to carry for it.
-  assert.equal(removalAddsFiles(hero), false);
-  assert.deepEqual(await buildRemovalFiles(['hero-effects'], async () => assert.fail('the hero card loads no template')), []);
+  assert.equal(hero.target, null);
   const wanted = new Set(edits.flatMap((edit) => edit.fields.map((field) => `${edit.record}/${field}`)));
   assert.equal(wanted.size, 785 + 266 + 8);
   const keep = /(\/flesh\/|m_HoldBeginEffect|Parry|m_MeleeAttackParticle|m_MeleeActivateParticle|m_ZipLinePreviewParticle|KnockdownProtection)/;

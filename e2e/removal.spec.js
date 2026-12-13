@@ -149,7 +149,7 @@ function vdataStrings(bytes) {
 const EMPTY_PARTICLE = readFile(new URL(`../public/${NPC_REMOVAL.emptyParticleTemplatePath}`, import.meta.url));
 const OVERRIDE_PATHS = Object.values(NPC_REMOVAL.particleOverrides).flatMap((unit) => Object.values(unit).flat());
 const CLIPS = Object.values(NPC_REMOVAL.clipOverrides).flatMap((unit) => Object.values(unit).flat());
-const GUNS = Object.values(NPC_REMOVAL.abilities).flatMap((unit) => Object.values(unit));
+const GUNS = Object.values(NPC_REMOVAL.abilities).flatMap((unit) => Object.values(unit).flat());
 
 function selectedPassiveIds(abilitiesBytes) {
   const uncompressed = uncompressSource2Resource(abilitiesBytes, { decompressZstd: zstdDecompressSync });
@@ -257,6 +257,18 @@ test('with no Shop picks, Removal warns and can leave the passive filter out', a
   expect([...withWalker.keys()].sort()).toEqual([NPC_REMOVAL.vpkPath, ...walkerOverrides, ...walkerClips].sort());
   await expect(page.getByTestId('removal-status')).toContainText("The Walker's gun effects need the passive filter, so this download leaves them out.");
   await expect(page.getByTestId('removal-status')).toContainText('scripts/npc_units.vdata_c, 2 effect files and 2 animation files only');
+
+  // The hero card alone: Removals only carries its reload effects, and its gun, melee and zipline edits need the filter.
+  await page.getByTestId('removal-edit-trooper-effects').click();
+  await page.getByTestId('removal-edit-walker-effects').click();
+  await page.getByTestId('removal-edit-hero-effects').click();
+  const withHero = await downloadVpk(page, REMOVALS_ONLY_ARCHIVE, 'pak06_dir.vpk');
+  const heroOverrides = Object.values(NPC_REMOVAL.particleOverrides.heroes).flat();
+  expect([...withHero.keys()].sort()).toEqual([...heroOverrides].sort());
+  const empty = await EMPTY_PARTICLE;
+  for (const overridePath of heroOverrides) expect(Buffer.from(withHero.get(overridePath)).equals(empty), overridePath).toBe(true);
+  await expect(page.getByTestId('removal-status')).toContainText('Hero gun, melee and zipline effects need the passive filter, so this download leaves them out.');
+  await expect(page.getByTestId('removal-status')).toContainText(`${heroOverrides.length} effect files only`);
 });
 
 test('a template verified on the Shop also opens Removal', async ({ page }) => {
@@ -300,7 +312,7 @@ test('Build & Download asks about removals; No downloads as before', async ({ pa
 
   await page.getByTestId('build-download').click();
   await expect(prompt).toContainText('Add removals to this build?');
-  await expect(prompt).toContainText('Effects of troopers, Guardians, Walkers, Shrines, the Patron, jungle creatures and the Mid-Boss.');
+  await expect(prompt).toContainText('Effects of troopers, Guardians, Walkers, Shrines, the Patron, jungle creatures, the Mid-Boss and heroes.');
   await expect(page.getByTestId('build-prompt-no')).toBeFocused();
   await page.keyboard.press('Escape');
   await expect(prompt).toHaveCount(0);
@@ -346,7 +358,7 @@ test('Yes carries the Shop build to Removal with every removal picked on a first
   await expect(source).toContainText('Your last Shop build');
   await expect(source).toContainText(shopName);
   // First visit: nothing saved yet, so Yes picks every removal it offered.
-  for (const id of ['trooper', 'guardian', 'walker', 'shrine', 'patron', 'jungle', 'mid-boss']) {
+  for (const id of ['trooper', 'guardian', 'walker', 'shrine', 'patron', 'jungle', 'mid-boss', 'hero']) {
     await expect(page.getByTestId(`removal-edit-${id}-effects`)).toHaveAttribute('aria-pressed', 'true');
     await expect(page.getByTestId(`removal-edit-${id}-effects`)).toContainText('Picked');
   }

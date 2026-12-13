@@ -90,13 +90,20 @@ test('BIN-12: a blanking that fails on any slot leaves the buffer untouched (eve
   assert.ok(bytesEqual(copy, TEMPLATE), 'a failed blanking must not modify the buffer');
 });
 
-test('APP-7: any selection of cards blanks the union of their slots: additive, never twice (exhaustive over all 127 selections)', async () => {
+test('APP-7: any selection of cards blanks the union of their slots: additive, never twice (exhaustive over every selection)', async () => {
   const loader = async () => TEMPLATE.slice();
   const ids = REMOVAL_EDITS.map((edit) => edit.id);
   for (let mask = 1; mask < 2 ** ids.length; mask += 1) {
     const selected = REMOVAL_EDITS.filter((_, i) => mask & (1 << i));
     const files = await buildRemovalFiles(selected.map((edit) => edit.id), loader);
     const npc = files.find((file) => file.path === NPC_REMOVAL.vpkPath);
+    const expectedPaths = [...new Set(selected.flatMap((edit) => [...edit.overrides, ...edit.clips.map((clip) => clip.path)]))];
+    assert.deepEqual(files.filter((file) => file.path !== NPC_REMOVAL.vpkPath).map((file) => file.path).sort(), expectedPaths.sort());
+    // A selection without an npc_units.vdata_c card (the hero card alone) brings no npc_units.vdata_c.
+    if (!selected.some((edit) => edit.target)) {
+      assert.equal(npc, undefined);
+      continue;
+    }
     const union = new Set(selected.flatMap((edit) => slotsOf(edit).map((slot) => slot.offset)));
     let changedWords = 0;
     for (let i = 0; i < TEMPLATE.length; i += 1) if (npc.bytes[i] !== TEMPLATE[i]) changedWords += 1;
@@ -104,8 +111,6 @@ test('APP-7: any selection of cards blanks the union of their slots: additive, n
     for (const offset of union) assert.equal(word(npc.bytes, offset), -1);
     const expectedOthers = ALL_SLOTS.filter((slot) => !union.has(slot.offset));
     for (const slot of expectedOthers) assert.equal(word(npc.bytes, slot.offset), slot.stringId, 'an unselected card was touched');
-    const expectedPaths = [...new Set(selected.flatMap((edit) => [...edit.overrides, ...edit.clips.map((clip) => clip.path)]))];
-    assert.deepEqual(files.filter((file) => file.path !== NPC_REMOVAL.vpkPath).map((file) => file.path).sort(), expectedPaths.sort());
   }
 });
 

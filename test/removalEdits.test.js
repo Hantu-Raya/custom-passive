@@ -195,14 +195,14 @@ test('the jungle card covers every jungle camp and keeps blood on hit heroes', a
   assert.ok(blood.every((node) => node.value === 'particles/blood_impact/blood_impact_red_01.vpcf'));
 });
 
-test('all seven cards together patch one npc_units.vdata_c that still round-trips', async () => {
+test('all eight cards together patch one npc_units.vdata_c that still round-trips', async () => {
   const bytes = await template();
   const [file, ...rest] = await buildRemovalFiles(ALL_IDS, async () => bytes);
   // The rest are the particle overrides, compiled already.
   assert.ok(rest.every((other) => other.compiled && (other.path.startsWith('particles/') || other.path.endsWith('.vnmclip_c'))));
   assert.equal(file.path, NPC_REMOVAL.vpkPath);
   assert.equal(file.compiled, false);
-  assert.equal(ALL_IDS.length, 7);
+  assert.equal(ALL_IDS.length, 8);
   const patched = stringNodes(file.bytes);
   // Lane and base Guardians keep their beam even with every card picked.
   const stock = stringNodes(bytes);
@@ -261,7 +261,7 @@ test('buildRemovalFiles loads each target once and rejects an empty or unknown s
   const loads = [];
   const files = await buildRemovalFiles(ALL_IDS, async (target) => { loads.push(target.vpkPath); return bytes; });
   assert.deepEqual(loads, [NPC_REMOVAL.vpkPath, NPC_REMOVAL.emptyParticle, ...CLIPS.map((clip) => clip.path)]);
-  assert.equal(files.length, 1 + 11 + 5);
+  assert.equal(files.length, 1 + 11 + 30 + 5);
   await assert.rejects(buildRemovalFiles([], async () => new Uint8Array()), /Pick at least one removal/);
   await assert.rejects(buildRemovalFiles(['nope'], async () => new Uint8Array()), /Unknown removal: nope/);
 });
@@ -347,7 +347,7 @@ test('Guardian, Walker, Shrine and Patron cards replace their model effects with
   const empty = new Uint8Array(await readFile(EMPTY_PARTICLE_URL));
   assert.equal(createHash('sha256').update(empty).digest('hex'), NPC_REMOVAL.emptyParticleSha256);
   assert.ok(empty.byteLength < 2048, `${empty.byteLength} bytes`);
-  for (const edit of REMOVAL_EDITS) {
+  for (const edit of REMOVAL_EDITS.filter((entry) => entry.id !== 'hero-effects')) {
     assert.deepEqual([...edit.overrides].sort(), [...(OVERRIDES[edit.id] || [])].sort(), edit.id);
   }
   // Wind-ups warn of a strike, so they stay.
@@ -367,6 +367,28 @@ test('Guardian, Walker, Shrine and Patron cards replace their model effects with
   assert.deepEqual(troopers.map((file) => file.path), [NPC_REMOVAL.vpkPath]);
 });
 
+test('the hero card replaces only hero gun reload effects, and brings no npc_units.vdata_c', async () => {
+  const hero = REMOVAL_EDITS.find((edit) => edit.id === 'hero-effects');
+  assert.equal(hero.overrides.length, 30);
+  assert.equal(new Set(hero.overrides).size, 30);
+  for (const overridePath of hero.overrides) {
+    assert.match(overridePath, /^particles\/(abilities|weapon_fx)\/[a-z]+\/[a-z0-9_]*reload[a-z0-9_]*\.vpcf_c$/, overridePath);
+  }
+  // Reload items keep their effects; Doorman's plain reload effect also plays on parry, so it stays.
+  for (const kept of ['items/instant_reload', 'upgrades/active_reload', 'fire_rate_buff_reload_pulse', 'doorman/doorman_anim_reload.vpcf_c']) {
+    assert.ok(!hero.overrides.some((overridePath) => overridePath.includes(kept)), kept);
+  }
+  // 18 heroes, by particle folder.
+  assert.equal(new Set(hero.overrides.map((overridePath) => overridePath.split('/')[2])).size, 18);
+  const empty = new Uint8Array(await readFile(EMPTY_PARTICLE_URL));
+  const files = await buildRemovalFiles(['hero-effects'], loadByTarget);
+  assert.deepEqual(files.map((file) => file.path).sort(), [...hero.overrides].sort());
+  for (const file of files) {
+    assert.equal(file.compiled, true);
+    assert.deepEqual(file.bytes, empty, file.path);
+  }
+});
+
 const PRESET_ABILITIES = ['passive-only', 'passive-and-active', 'passive-and-active-no-behavior']
   .map((preset) => new URL(`../public/templates/gamebanana/${preset}/scripts/abilities.vdata_c.template`, import.meta.url));
 const WALKER_GUN = 'citadel_weapon_bosstier2_set';
@@ -382,7 +404,7 @@ async function shopAbilities(templateUrl) {
 }
 
 for (const [cardId, gunRecord] of [['walker-effects', WALKER_GUN], ['patron-effects', 'citadel_weapon_bosstier3_set']]) test(`the ${cardId} card blanks its gun in a Shop build of every preset, nothing else`, async () => {
-  assert.deepEqual(abilitiesEditsFor(ALL_IDS.filter((id) => id !== 'walker-effects' && id !== 'patron-effects')), []);
+  assert.deepEqual(abilitiesEditsFor(ALL_IDS.filter((id) => !['walker-effects', 'patron-effects', 'hero-effects'].includes(id))), []);
   const edits = abilitiesEditsFor([cardId]);
   assert.deepEqual(edits.map((edit) => edit.record), [gunRecord]);
   assert.equal(edits[0].fields.length, 9);
@@ -407,6 +429,54 @@ for (const [cardId, gunRecord] of [['walker-effects', WALKER_GUN], ['patron-effe
       if (before[index] !== after[index]) assert.ok(allowed.has(index), `byte ${index}`);
     }
     // A build that went through Removal before patches again without changes.
+    const again = await uncompressSource2ResourceZstd(await patchAbilitiesVdata(patched, edits));
+    assert.deepEqual(again, after);
+  }
+});
+
+test('the hero card blanks hero gun, melee and zipline effects in a Shop build of every preset, nothing else', async () => {
+  const edits = abilitiesEditsFor(['hero-effects']);
+  const hero = REMOVAL_EDITS.find((edit) => edit.id === 'hero-effects');
+  assert.equal(hero.target, null);
+  const wanted = new Set(edits.flatMap((edit) => edit.fields.map((field) => `${edit.record}/${field}`)));
+  assert.equal(wanted.size, 785 + 266 + 8);
+  const keep = /(\/flesh\/|m_HoldBeginEffect|Parry|m_MeleeAttackParticle|m_MeleeActivateParticle|m_ZipLinePreviewParticle|KnockdownProtection)/;
+  assert.ok([...wanted].every((key) => !keep.test(key) && !/^(upgrade_|citadel_weapon_bosstier|citadel_weapon_base_defense_turret)/.test(key)));
+  for (const templateUrl of PRESET_ABILITIES) {
+    const compiled = await shopAbilities(templateUrl);
+    const before = await uncompressSource2ResourceZstd(compiled);
+    const patched = await patchAbilitiesVdata(compiled, edits);
+    const after = await uncompressSource2ResourceZstd(patched);
+    assert.equal(after.byteLength, before.byteLength);
+    const beforeNodes = stringNodes(before);
+    const afterNodes = stringNodes(after);
+    const changed = beforeNodes.filter((node, index) => node.value !== afterNodes[index].value);
+    assert.deepEqual(changed.map((node) => node.path.join('/')).sort(), [...wanted].sort(), templateUrl.pathname);
+    // Read independently of the generated list: every hero gun has no trail or muzzle flash left, every hero
+    // melee no light or heavy swing, and the zipline no tether; the warnings and blood are untouched.
+    let checked = 0;
+    afterNodes.forEach((node, index) => {
+      const key = node.path.join('/');
+      const record = node.path[0];
+      const gone = (/^citadel_weapon_(?!bosstier|base_defense_turret)/.test(record) && /\/m_mapWeaponInfos\/[^/]+\/(m_szBulletTravelTracerParticle|m_szMuzzleFlashEffectName)$/.test(key))
+        || (/^(citadel_ability|ability)_melee_/.test(record) && /\/m_mapAttacks\/EAttackType_(Light|Heavy)\/m_Melee(Swing|Impact)Particle$/.test(key))
+        || (record === 'citadel_ability_zip_line' && /\/m_ZipLineTether(Start|Attach)?Particle$/.test(key));
+      if (gone) {
+        assert.equal(node.value, '', key);
+        checked += 1;
+      }
+      if (keep.test(key) && beforeNodes[index].value.endsWith('.vpcf')) assert.equal(node.value, beforeNodes[index].value, key);
+    });
+    assert.ok(checked > 400, `${checked} independently checked slots`);
+    // Every other byte is untouched but the KV3 header's compressed size.
+    const dataOffset = parseSource2Blocks(before).find((block) => block.type === 'DATA').offset;
+    const allowed = new Set([...changed.map((node) => node.slotOffset), dataOffset + 52].flatMap((offset) => [0, 1, 2, 3].map((delta) => offset + delta)));
+    for (let index = 0; index < before.byteLength; index += 1) {
+      if (before[index] !== after[index]) assert.ok(allowed.has(index), `byte ${index}`);
+    }
+    // Together with the boss cards, every edit lands on one copy.
+    const all = await uncompressSource2ResourceZstd(await patchAbilitiesVdata(compiled, abilitiesEditsFor(ALL_IDS)));
+    assert.equal(stringNodes(all).filter((node, index) => node.value !== beforeNodes[index].value).length, wanted.size + 18);
     const again = await uncompressSource2ResourceZstd(await patchAbilitiesVdata(patched, edits));
     assert.deepEqual(again, after);
   }

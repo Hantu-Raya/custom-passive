@@ -25,7 +25,7 @@ const FFMPEG = process.env.FFMPEG || 'ffmpeg';
 const ASSET_ROOT = 'public/assets/removal';
 const PAK_IMAGES = Object.freeze([
   // One icon per Removal card: trooper, Guardian, Walker, Shrine, Patron, jungle, Mid-Boss (its minimap marker;
-  // pak01 has no Mid-Boss portrait).
+  // pak01 has no Mid-Boss portrait), heroes (Haze's small portrait).
   'npcs/trooper_psd.vtex_c',
   'npcs/tier_1_boss_psd.vtex_c',
   'npcs/tier_2_boss_psd.vtex_c',
@@ -33,6 +33,7 @@ const PAK_IMAGES = Object.freeze([
   'npcs/patron_psd.vtex_c',
   'npcs/neutrals/neutral_lantern_normal_psd.vtex_c',
   'minimap/super_neutral_marker_psd.vtex_c',
+  'heroes/haze_sm_psd.vtex_c',
   'main_menu/nav_bg_01.vsvg_c',
   'global/wash_rectangle_bg_psd.vtex_c',
   'main_menu/text_speckle_mask_main_psd.vtex_c',
@@ -45,7 +46,8 @@ const TEMPLATE_PATH = 'templates/removal/scripts/npc_units.vdata_c.template';
 const GENERATED_PATH = 'src/data/npcRemoval.generated.js';
 const GENERATED_META_PATH = 'src/data/npcRemovalMeta.generated.js';
 const GENERATED_UNITS_PATH = 'src/data/npcRemovalUnits.generated.js';
-// Earlier name of GENERATED_PATH; --reuse-template reads either.
+// Earlier name of GENERATED_PATH, which held the hashes before they moved to GENERATED_META_PATH; --reuse-template
+// reads either.
 const LEGACY_GENERATED_PATH = 'src/data/trooperRemoval.generated.js';
 const REUSE_TEMPLATE = process.argv.includes('--reuse-template');
 // Values that already draw nothing: there is nothing to remove.
@@ -191,6 +193,47 @@ const PARTICLE_OVERRIDES = Object.freeze({
   patrons: {
     // Wood debris around the Amber Patron's core (core_amber model).
     coreDebris: ['particles/npc/patron_amber/patron_amber_core_wood_debris.vpcf_c']
+  },
+  heroes: {
+    // The glow, sparks, smoke and steam of a hero's gun while reloading. No vdata names them: each hero's reload
+    // clips start them. Picked from the 111 pak01 particles named *reload*: a byte search of every pak01_*.vpk plus
+    // Source2Viewer's --vpk_search over decompressed KV3 found each one referenced only by its hero's reload_* clips
+    // and model (and children only by these). The empty particle also silences every child. Left out: item effects
+    // (instant_reload, active_reload_*, fire-rate buff pulses), doorman_anim_reload (its parry clips play it too),
+    // particles only a model references (dyanmo_reload_smoke, wardern_temp_reload_core, forge_reload_ring: no clip
+    // shows when they play) and the 16 nothing references.
+    reload: [
+      'particles/abilities/baba/baba_anim_reload.vpcf_c',
+      'particles/abilities/doorman/doorman_anim_reload_blue.vpcf_c',
+      'particles/abilities/drifter/drifter_anim_reload.vpcf_c',
+      'particles/abilities/dynamo/dynamo_anim_reload_chamber_glow.vpcf_c',
+      'particles/abilities/dynamo/dynamo_anim_reload_charge.vpcf_c',
+      'particles/abilities/dynamo/dynamo_anim_reload_steam.vpcf_c',
+      'particles/abilities/familiar/familiar_anim_reload.vpcf_c',
+      'particles/abilities/frank/frank_anim_reload.vpcf_c',
+      'particles/abilities/inferno/inferno_anim_reload.vpcf_c',
+      'particles/abilities/mirage/mirage_anim_reload.vpcf_c',
+      'particles/abilities/nano/nano_anim_reload_glow.vpcf_c',
+      'particles/abilities/nano/nano_anim_reload_steam.vpcf_c',
+      'particles/abilities/priest/priest_anim_reload.vpcf_c',
+      'particles/abilities/ratking/ratking_anim_reload.vpcf_c',
+      'particles/abilities/ratking/ratking_anim_reload_sparks.vpcf_c',
+      'particles/abilities/ratking/ratking_anim_reload_start.vpcf_c',
+      'particles/abilities/vampirebat/vampirebat_anim_reload.vpcf_c',
+      'particles/weapon_fx/airheart/airheart_reload.vpcf_c',
+      'particles/weapon_fx/airheart/airheart_reload_port.vpcf_c',
+      'particles/weapon_fx/bookworm/bookworm_reload.vpcf_c',
+      'particles/weapon_fx/fencer/fencer_reload.vpcf_c',
+      'particles/weapon_fx/fencer/fencer_reload_sword_dissolve.vpcf_c',
+      'particles/weapon_fx/fencer/fencer_reload_sword_dissolve_embers.vpcf_c',
+      'particles/weapon_fx/fencer/fencer_reload_sword_materialize.vpcf_c',
+      'particles/weapon_fx/forge/forge_reload_handle_charge.vpcf_c',
+      'particles/weapon_fx/forge/forge_reload_sparks.vpcf_c',
+      'particles/weapon_fx/necro/necro_weapon_reload_burst_erode.vpcf_c',
+      'particles/weapon_fx/necro/necro_weapon_reload_burst_sparks.vpcf_c',
+      'particles/weapon_fx/nurse/nurse_reload.vpcf_c',
+      'particles/weapon_fx/nurse/nurse_reload_healing.vpcf_c'
+    ]
   }
 });
 
@@ -219,23 +262,50 @@ const CLIP_TEMPLATE_ROOT = 'templates/removal/clips';
 // found by record and field, so every preset works. The fields come from the Shop's preset templates.
 const PRESET_ABILITIES_TEMPLATES = Object.freeze(['passive-only', 'passive-and-active', 'passive-and-active-no-behavior']
   .map((preset) => `public/templates/gamebanana/${preset}/scripts/abilities.vdata_c.template`));
+// A gun's bullet trail (also the own-view and charged-shot trails some heroes have), muzzle flash and where a shot
+// lands (hitSpark). Blood on a hit hero stays.
+const gunEffects = (p) => weaponKey('m_szBulletTravelTracerParticle')(p) || weaponKey('m_szSelfBulletTravelTracerParticle')(p)
+  || weaponKey('m_szChargedBulletTravelTracerParticle')(p) || weaponKey('m_szMuzzleFlashEffectName')(p) || hitSpark(p);
+// Hero melee: the swing and hit of the light, heavy and air heavy attacks. The heavy wind-up (m_HoldBeginEffect,
+// m_MeleeAttackParticle, m_MeleeActivateParticle) warns of the strike and stays, and so do the parry effects.
+const MELEE_ATTACKS = Object.freeze(['EAttackType_Light', 'EAttackType_Heavy', 'EAttackType_HeavyAir']);
+const meleeEffects = (p) => p.length === 4 && p[1] === 'm_mapAttacks' && MELEE_ATTACKS.includes(p[2])
+  && (p[3] === 'm_MeleeSwingParticle' || p[3] === 'm_MeleeImpactParticle');
+// Weapon-type records that are not a hero's gun: the Walker's and Patron's guns (their own cards), the base turret,
+// and abilities that fire through a weapon record.
+const HERO_GUN_SKIP = Object.freeze(new Set([
+  'citadel_weapon_bosstier2_set',
+  'citadel_weapon_bosstier3_set',
+  'citadel_weapon_base_defense_turret',
+  'ability_artist_pullbrush',
+  'ability_chessmaster_knightbuff_trigger',
+  'ability_chessmaster_movechesspiece',
+  'weapon_alternative_rmb+lmb_activate',
+  'weapon_alternative_rmb_activate'
+]));
+// Each edit picks its records by name (`records`) or by m_eAbilityType (`abilityType`, minus `skip`; only records
+// with a matching field count), then blanks every matching field. `recordCount` and `count` (fields over all
+// records) are pinned: a new hero or a changed weapon fails generation until someone reviews it.
 const ABILITY_EDITS = Object.freeze({
   walkers: {
-    // The Walker's gun: bullet trail, muzzle flash and the spark per surface. Blood on a hit hero stays.
-    gun: {
-      record: 'citadel_weapon_bosstier2_set',
-      match: (p) => weaponKey('m_szBulletTravelTracerParticle')(p) || weaponKey('m_szMuzzleFlashEffectName')(p) || weaponKey('m_strWeaponImpactEffect')(p)
-        || (p.length === 6 && p[1] === 'm_mapWeaponInfos' && p[3] === 'm_mapImpactEffects' && p[4] !== 'flesh' && p[5] === 'm_strParticle'),
-      count: 9
-    }
+    // The Walker's gun: bullet trail, muzzle flash and the spark per surface.
+    gun: { records: ['citadel_weapon_bosstier2_set'], match: gunEffects, recordCount: 1, count: 9 }
   },
   patrons: {
     // The Patron's gun, the same nine fields.
-    gun: {
-      record: 'citadel_weapon_bosstier3_set',
-      match: (p) => weaponKey('m_szBulletTravelTracerParticle')(p) || weaponKey('m_szMuzzleFlashEffectName')(p) || weaponKey('m_strWeaponImpactEffect')(p)
-        || (p.length === 6 && p[1] === 'm_mapWeaponInfos' && p[3] === 'm_mapImpactEffects' && p[4] !== 'flesh' && p[5] === 'm_strParticle'),
-      count: 9
+    gun: { records: ['citadel_weapon_bosstier3_set'], match: gunEffects, recordCount: 1, count: 9 }
+  },
+  heroes: {
+    // Every hero gun, alt-fire guns included (and the weapon_base records they were built from).
+    gun: { abilityType: 'EAbilityType_Weapon', skip: HERO_GUN_SKIP, match: gunEffects, recordCount: 88, count: 785 },
+    melee: { abilityType: 'EAbilityType_Melee', match: meleeEffects, recordCount: 66, count: 266 },
+    // The line between a hero and the zipline, and the speed lines while riding. The path preview (where you will
+    // attach) and the knockdown-protection buff stay.
+    zipline: {
+      records: ['citadel_ability_zip_line', 'ability_deadpack_zip_line'],
+      match: ownKeys('m_ZipLineTetherParticle', 'm_ZipLineTetherAttachParticle', 'm_ZipLineTetherStartParticle', 'm_ZipLineSpeedParticle'),
+      recordCount: 2,
+      count: 8
     }
   }
 });
@@ -271,7 +341,8 @@ async function extractStyleAssets() {
 // --reuse-template: the template in public/ and the stock hash recorded with it.
 async function reuseTemplate() {
   let generated = null;
-  for (const candidate of [GENERATED_PATH, LEGACY_GENERATED_PATH]) {
+  // The hashes live in the meta file; npcRemoval.generated.js only re-exports it.
+  for (const candidate of [GENERATED_META_PATH, LEGACY_GENERATED_PATH]) {
     generated = await readFile(candidate, 'utf8').catch(() => null);
     if (generated) break;
   }
@@ -294,7 +365,7 @@ async function extractTemplate() {
 // The empty particle and a check that every override target still exists in pak01.
 async function collectParticleOverrides() {
   if (REUSE_TEMPLATE) {
-    const generated = await readFile(GENERATED_PATH, 'utf8').catch(() => '');
+    const generated = await readFile(GENERATED_META_PATH, 'utf8').catch(() => '');
     const recorded = generated.match(/emptyParticleSha256: "([0-9a-f]{64})"/)?.[1] || fail('--reuse-template needs emptyParticleSha256 from an earlier full run');
     const bytes = new Uint8Array(await readFile(`public/${EMPTY_PARTICLE_TEMPLATE}`));
     if (createHash('sha256').update(bytes).digest('hex') !== recorded) fail(`public/${EMPTY_PARTICLE_TEMPLATE} is not the recorded empty particle; run without --reuse-template`);
@@ -355,23 +426,40 @@ async function collectClipOverrides() {
   return out;
 }
 
-// The field paths each abilities edit blanks; every preset template must have the same ones.
+// The [{ record, fields }] each abilities edit blanks; every preset template must have the same ones.
 async function collectAbilityFields() {
   const found = {};
   for (const templatePath of PRESET_ABILITIES_TEMPLATES) {
     const template = uncompressSource2Resource(new Uint8Array(await readFile(templatePath)), { decompressLz4: decompressLz4Block, decompressZstd: zstdDecompressSync });
+    const abilityType = new Map();
+    walkBinaryKv3Strings(template, (node) => {
+      if (node.path.length === 2 && node.path[1] === 'm_eAbilityType') abilityType.set(node.path[0], node.value);
+    });
     for (const [unit, edits] of Object.entries(ABILITY_EDITS)) {
       for (const [id, edit] of Object.entries(edits)) {
-        const fields = [];
-        walkBinaryKv3Strings(template, (node) => {
-          if (node.path[0] !== edit.record || !edit.match(node.path)) return;
-          if (node.type !== KV3_TYPE.STRING || !node.value.endsWith('.vpcf')) fail(`${templatePath}: ${node.path.join('/')} is not a particle`);
-          fields.push(node.path.slice(1).join('/'));
-        });
-        if (fields.length !== edit.count) fail(`${templatePath}: ${unit}.${id} has ${fields.length} fields, expected ${edit.count}`);
         const key = `${unit}.${id}`;
-        if (found[key] && JSON.stringify(found[key]) !== JSON.stringify(fields)) fail(`${templatePath}: ${key} fields differ between presets`);
-        found[key] = fields;
+        const takes = edit.records
+          ? (record) => edit.records.includes(record)
+          : (record) => abilityType.get(record) === edit.abilityType && !edit.skip?.has(record);
+        const byRecord = new Map();
+        walkBinaryKv3Strings(template, (node) => {
+          if (!takes(node.path[0]) || !edit.match(node.path)) return;
+          if (node.type !== KV3_TYPE.STRING) fail(`${templatePath}: ${node.path.join('/')} is type ${node.type}, expected string`);
+          // Already blank in stock: nothing to remove.
+          if (node.value === '') return;
+          if (!node.value.endsWith('.vpcf')) fail(`${templatePath}: ${node.path.join('/')} is ${JSON.stringify(node.value)}, expected a particle`);
+          if (!byRecord.has(node.path[0])) byRecord.set(node.path[0], []);
+          byRecord.get(node.path[0]).push(node.path.slice(1).join('/'));
+        });
+        const missing = (edit.records || []).filter((record) => !byRecord.has(record));
+        if (missing.length > 0) fail(`${templatePath}: ${key} found nothing in ${missing.join(', ')}`);
+        const edits = [...byRecord].map(([record, fields]) => ({ record, fields }));
+        const count = edits.reduce((sum, entry) => sum + entry.fields.length, 0);
+        if (edits.length !== edit.recordCount || count !== edit.count) {
+          fail(`${templatePath}: ${key} has ${count} fields in ${edits.length} records, expected ${edit.count} in ${edit.recordCount}; review the records before shipping`);
+        }
+        if (found[key] && JSON.stringify(found[key]) !== JSON.stringify(edits)) fail(`${templatePath}: ${key} fields differ between presets`);
+        found[key] = edits;
       }
     }
   }
@@ -451,7 +539,7 @@ function generatedData({ template, stockSha256, slots, emptyParticle, abilityFie
       emptyParticleSha256: createHash('sha256').update(emptyParticle).digest('hex'),
       particleOverrides: PARTICLE_OVERRIDES,
       clipOverrides,
-      abilities: Object.fromEntries(Object.entries(ABILITY_EDITS).map(([unit, edits]) => [unit, Object.fromEntries(Object.entries(edits).map(([id, edit]) => [id, { record: edit.record, fields: abilityFields[`${unit}.${id}`] }]))]))
+      abilities: Object.fromEntries(Object.entries(ABILITY_EDITS).map(([unit, edits]) => [unit, Object.fromEntries(Object.keys(edits).map((id) => [id, abilityFields[`${unit}.${id}`]]))]))
     },
     units: Object.fromEntries(UNITS.map((unit) => [unit.id, Object.fromEntries(unit.effects.map((effect) => [effect.id, slots[unit.id][effect.id]]))]))
   };
@@ -476,7 +564,7 @@ async function main() {
     console.log(`${unit.id}: ${unit.effects.map((effect) => `${slots[unit.id][effect.id].length} ${effect.id}`).join(', ')}`);
   }
   console.log(`Clips: ${Object.entries(clipOverrides).map(([unit, effects]) => `${unit} ${Object.values(effects).flat().map((clip) => `${clip.path.split('/').pop()} (${clip.bones} bones)`).join(', ')}`).join('; ')}.`);
-  console.log(`Overrides: ${Object.entries(PARTICLE_OVERRIDES).map(([unit, effects]) => `${unit} ${Object.values(effects).flat().length}`).join(', ')}; abilities: ${Object.entries(abilityFields).map(([key, fields]) => `${key} ${fields.length}`).join(', ')}.`);
+  console.log(`Overrides: ${Object.entries(PARTICLE_OVERRIDES).map(([unit, effects]) => `${unit} ${Object.values(effects).flat().length}`).join(', ')}; abilities: ${Object.entries(abilityFields).map(([key, edits]) => `${key} ${edits.reduce((sum, edit) => sum + edit.fields.length, 0)} in ${edits.length}`).join(', ')}.`);
   console.log(`Generated ${GENERATED_PATH} from ${template.byteLength} template bytes.`);
   if (!REUSE_TEMPLATE) await extractStyleAssets();
 }

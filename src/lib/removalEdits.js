@@ -31,7 +31,8 @@ const ICONS = Object.freeze({
   patron: 'assets/removal/images/npcs/patron_psd.webp',
   jungle: 'assets/removal/images/npcs/neutrals/neutral_lantern_normal_psd.webp',
   // pak01 has no Mid-Boss portrait; this is its minimap marker.
-  midBoss: 'assets/removal/images/minimap/super_neutral_marker_psd.webp'
+  midBoss: 'assets/removal/images/minimap/super_neutral_marker_psd.webp',
+  hero: 'assets/removal/images/heroes/haze_sm_psd.webp'
 });
 const LOOK_ONLY = 'Only the look changes. Damage, range and timing stay the same.';
 
@@ -67,6 +68,7 @@ function unitSlots(unit) {
 // `overrides`: particle files the download replaces with the empty particle.
 // `clips`: death animation clips the download replaces with a zero-scale copy (the body vanishes).
 // `abilities`: [{ record, fields }] blanked in the user's abilities.vdata_c.
+// `abilitiesLabel`: whose effects those are, for the status line ("the Walker's gun" effects).
 function npcUnitsEdit({ unit, ...card }) {
   return Object.freeze({
     ...card,
@@ -77,8 +79,27 @@ function npcUnitsEdit({ unit, ...card }) {
     overrides: Object.freeze(Object.values(NPC_REMOVAL.particleOverrides[unit] || {}).flat()),
     // Zero-scale death clips: { path, templatePath, templateSha256, bones }, loaded like any template.
     clips: Object.freeze(Object.values(NPC_REMOVAL.clipOverrides[unit] || {}).flat().map((clip) => Object.freeze({ ...clip, vpkPath: clip.path }))),
-    abilities: Object.freeze(Object.values(NPC_REMOVAL.abilities[unit] || {}))
+    abilities: unitAbilities(unit)
   });
+}
+
+// A card that leaves npc_units.vdata_c alone: abilities.vdata_c edits plus particle overrides. A removals-only download
+// (no passive filter) carries only its overrides.
+function heroEdit({ unit, ...card }) {
+  return Object.freeze({
+    ...card,
+    changes: Object.freeze(card.changes.map((change) => Object.freeze(change))),
+    target: null,
+    slots: Object.freeze([]),
+    patch: (bytes) => bytes,
+    overrides: Object.freeze(Object.values(NPC_REMOVAL.particleOverrides[unit] || {}).flat()),
+    clips: Object.freeze([]),
+    abilities: unitAbilities(unit)
+  });
+}
+
+function unitAbilities(unit) {
+  return Object.freeze(Object.values(NPC_REMOVAL.abilities[unit] || {}).flat().map((edit) => Object.freeze(edit)));
 }
 
 // One entry per card. Removals that share a target file are applied to one copy of its template, in this order.
@@ -125,6 +146,7 @@ export const REMOVAL_EDITS = Object.freeze([
     id: 'walker-effects',
     unit: 'walkers',
     units: 'Walkers',
+    abilitiesLabel: "the Walker's gun",
     title: 'Walker effects',
     question: 'Remove Walker effects?',
     summary: 'Walkers fire and strike without the bullet trail, muzzle flash, hit spark and swing effect, show no effect while staggered, their head fire is out, and a fallen Walker vanishes.',
@@ -158,6 +180,7 @@ export const REMOVAL_EDITS = Object.freeze([
     id: 'patron-effects',
     unit: 'patrons',
     units: 'the Patron',
+    abilitiesLabel: "the Patron's gun",
     title: 'Patron effects',
     question: 'Remove Patron effects?',
     summary: 'The Patron fires without the bullet trail, muzzle flash and hit spark, loses its glow, effigy and core effects, and goes down without its death explosions.',
@@ -206,6 +229,26 @@ export const REMOVAL_EDITS = Object.freeze([
       { label: 'Death explosions', text: 'No blasts or final explosion when the Mid-Boss dies.' }
     ],
     note: `${LOOK_ONLY} The Rejuvenator it drops is untouched.`
+  }),
+  heroEdit({
+    id: 'hero-effects',
+    unit: 'heroes',
+    units: 'heroes',
+    abilitiesLabel: 'hero gun, melee and zipline',
+    title: 'Hero effects',
+    question: 'Remove hero effects?',
+    summary: 'Heroes shoot without the bullet trail, muzzle flash and hit spark, reload without the glow and sparks, melee without the swing and hit effects, and ride ziplines without the tether.',
+    scope: 'Every hero, yours included',
+    icon: ICONS.hero,
+    changes: [
+      { label: 'Bullet trail', text: 'Hero shots leave no bullet trail, for every hero and their alternate fire, your own shots included.' },
+      { label: 'Muzzle flash', text: 'No flash at the gun when a hero fires.' },
+      { label: 'Hit spark', text: 'No spark or impact effect where a hero shot lands. Blood on a hit hero still shows.' },
+      { label: 'Melee', text: 'Light and heavy melee attacks swing and land without the swing trail and hit effect. The glow before a heavy melee and the parry effects still show.' },
+      { label: 'Zipline', text: 'No line between a hero and the zipline and no speed lines while riding. The preview of where you will attach still shows.' },
+      { label: 'Reload', text: 'No glow, sparks, smoke or steam from the gun while a hero reloads, for the 18 heroes whose reload has them. Reload items keep their effects.' }
+    ],
+    note: `${LOOK_ONLY} Hero abilities and items are untouched. Gun, melee and zipline need a build with the passive filter: a removals-only download carries only the reload effects.`
   })
 ]);
 
@@ -270,7 +313,7 @@ export async function buildRemovalFiles(selectedIds, loadTemplate = loadRemovalT
   if (edits.length === 0) throw new Error('Pick at least one removal');
   await loadRemovalUnits();
   const byTarget = new Map();
-  for (const edit of edits) {
+  for (const edit of edits.filter((entry) => entry.target)) {
     const group = byTarget.get(edit.target.vpkPath) || { target: edit.target, edits: [] };
     group.edits.push(edit);
     byTarget.set(edit.target.vpkPath, group);

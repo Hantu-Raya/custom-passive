@@ -131,6 +131,7 @@ button, input { font: inherit; color: inherit; }
 .rmOwnText.is-warn, .rmOwnText.is-error { color: #FF8A5C; }
 .rmOwnButton { position: relative; display: inline-flex; align-items: center; padding: 6px 14px; border: 1px solid var(--w53); border-radius: 999px; background: transparent; color: var(--w87); font: inherit; font-size: 14px; cursor: pointer; }
 .rmOwnButton:hover { border-color: var(--w87); }
+.rmOwnButton + .rmOwnButton { margin-left: 8px; }
 .rmOwnButton input { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
 .rmOwnLink { margin-left: 10px; padding: 0; border: 0; background: none; color: var(--w60); font: inherit; font-size: 13px; text-decoration: underline; cursor: pointer; }
 .rmFreshness { margin: 10px 0 0; font-size: 14px; line-height: 1.35; color: #FF8A5C; }

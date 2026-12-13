@@ -74,3 +74,33 @@ export function describeAge(builtAt, now = Date.now()) {
   const days = Math.round(hours / 24);
   return `${days} day${days === 1 ? '' : 's'} ago`;
 }
+
+// The player's Deadlock folder (a FileSystemDirectoryHandle from showDirectoryPicker, Chromium only), kept so a
+// later visit can read their game files again after one permission prompt. Never throws.
+const GAME_FOLDER_KEY = 'game-folder';
+
+export async function saveGameFolder(handle) {
+  try {
+    await run('readwrite', (store) => store.put(handle, GAME_FOLDER_KEY));
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export async function loadGameFolder() {
+  try {
+    const value = await run('readonly', (store) => store.get(GAME_FOLDER_KEY));
+    return value && value.kind === 'directory' && typeof value.getFileHandle === 'function' ? value : null;
+  } catch {
+    return null;
+  }
+}
+
+export async function forgetGameFolder() {
+  try {
+    await run('readwrite', (store) => store.delete(GAME_FOLDER_KEY));
+  } catch {
+    // Nothing kept.
+  }
+}

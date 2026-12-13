@@ -2,7 +2,7 @@
 // Layout mirrors the Shop: the left panel sits where the Shop's build panel sits (same grid),
 // so the SHOP · REMOVAL switch is in the same place on both pages. Styles: src/styles/removal.css.
 import { useEffect, useRef, useState } from 'preact/hooks';
-import { describeAge, loadLastBuild } from '../lib/buildHandoff.js';
+import { describeAge, forgetGameFolder, loadGameFolder, loadLastBuild, saveGameFolder } from '../lib/buildHandoff.js';
 import { sha256Hex } from '../lib/bytes.js';
 import { downloadBytes } from '../lib/download.js';
 import { blocksWithOwnGame, gameAvailabilityOnce, useDownloadFreshness, useGameAvailability } from '../lib/gameStatus.js';
@@ -107,18 +107,27 @@ function useTemplateGate() {
 }
 
 // Optional: the unit cards built from the player's own game files instead of the site's copy.
-function OwnGameFiles({ step, own, message, onDirectory, onArchive, onClear }) {
+function OwnGameFiles({ step, own, message, folderPick, savedFolder, onFolder, onReuseFolder, onTwoFiles, onDirectory, onArchive, onClear }) {
   const mismatched = own ? REMOVAL_EDITS.filter((edit) => edit.target && own.units[edit.unit] !== true) : [];
   return (
     <section class="rmBlock rmOwn" aria-labelledby="rm-own-title" data-testid="own-game">
       <h2 class="rmBlockTitle" id="rm-own-title">Your game files <span class="rmOptional">Optional</span></h2>
       {own ? (
         <>
-          <p class="rmOwnText" data-testid="own-game-state">Unit removals are built from your game's unit data ({own.archiveName}).</p>
+          <p class="rmOwnText" data-testid="own-game-state">Unit removals are built from your game's unit data ({own.archiveName}{own.fromFolder ? ' in your Deadlock folder' : ''}).</p>
           {mismatched.length > 0 && (
             <p class="rmOwnText is-warn" data-testid="own-game-mismatch">Your game changed {mismatched.map((edit) => edit.title).join(', ')} in a way this site does not know yet, so {mismatched.length === 1 ? 'it is' : 'they are'} off until an update.</p>
           )}
           <button type="button" class="rmOwnButton" data-testid="own-game-clear" onClick={onClear}>Stop using them</button>
+        </>
+      ) : folderPick && !step ? (
+        <>
+          <p class="rmOwnText" data-testid="own-game-step">
+            Build the unit removals from your own game, so they match it even right after a Deadlock update. Pick your <b>Deadlock</b> folder; only the unit data is read. Files stay in this browser.
+          </p>
+          {savedFolder && <button type="button" class="rmOwnButton" data-testid="own-game-reuse" onClick={onReuseFolder}>Use your Deadlock folder again</button>}
+          <button type="button" class="rmOwnButton" data-testid="own-game-folder" onClick={onFolder}>{savedFolder ? 'Pick another folder' : 'Pick your Deadlock folder'}</button>
+          <button type="button" class="rmOwnLink" data-testid="own-game-two-files" onClick={onTwoFiles}>or pick the two files</button>
         </>
       ) : (
         <>
@@ -240,6 +249,10 @@ export default function RemovalPage() {
   const [ownStep, setOwnStep] = useState(null);
   const [own, setOwn] = useState(null);
   const [ownMessage, setOwnMessage] = useState(null);
+  // Chromium: the Deadlock folder, picked once; `savedFolder` is one kept from an earlier visit.
+  const [folderPick] = useState(() => typeof window !== 'undefined' && typeof window.showDirectoryPicker === 'function');
+  const [savedFolder, setSavedFolder] = useState(null);
+  const [twoFiles, setTwoFiles] = useState(false);
   const blocked = blocksWithOwnGame(availability, REMOVAL_EDITS, own);
 
   // Once the handoff lookup found no Shop build and the template is verified, start from the automatic build.
@@ -302,10 +315,62 @@ export default function RemovalPage() {
     }
   }
 
+  async function useFolder(handle) {
+    setOwnMessage(null);
+    try {
+      const { readOwnFromFolder } = await import('../lib/ownGame.js');
+      const result = await readOwnFromFolder(handle);
+      setOwn({ ...result, fromFolder: true });
+      setOwnStep(null);
+      setSavedFolder(result.folder);
+      await saveGameFolder(result.folder);
+    } catch (error) {
+      setOwnMessage(error?.message || String(error));
+    }
+  }
+
+  async function pickFolder() {
+    let handle;
+    try {
+      handle = await window.showDirectoryPicker({ id: 'deadlock-game', mode: 'read' });
+    } catch (error) {
+      if (error?.name !== 'AbortError') setOwnMessage(error?.message || String(error));
+      return;
+    }
+    await useFolder(handle);
+  }
+
+  // A folder kept from an earlier visit needs the player's yes again unless the browser kept the permission.
+  async function reuseFolder() {
+    if (!savedFolder) return;
+    const permission = await savedFolder.requestPermission?.({ mode: 'read' }).catch(() => 'denied');
+    if (permission && permission !== 'granted') {
+      setOwnMessage('The browser did not allow reading the folder. Pick it again.');
+      return;
+    }
+    await useFolder(savedFolder);
+  }
+
+  useEffect(() => {
+    if (!folderPick) return undefined;
+    let cancelled = false;
+    loadGameFolder().then(async (handle) => {
+      if (cancelled || !handle) return;
+      setSavedFolder(handle);
+      if ((await handle.queryPermission?.({ mode: 'read' }).catch(() => 'prompt')) === 'granted' && !cancelled) await useFolder(handle);
+    });
+    return () => { cancelled = true; };
+  }, []);
+
   function clearOwn() {
     setOwn(null);
     setOwnStep(null);
     setOwnMessage(null);
+    setTwoFiles(false);
+    if (savedFolder) {
+      setSavedFolder(null);
+      forgetGameFolder();
+    }
   }
 
   async function takeFile(file) {
@@ -443,7 +508,19 @@ export default function RemovalPage() {
           <BuildSource source={source} lookedUp={lookedUp} onFile={takeFile} onDrop={takeFile} autoMode={autoMode} onAutoMode={setAutoMode} />
         </section>
 
-        <OwnGameFiles step={ownStep} own={own} message={ownMessage} onDirectory={takeOwnDirectory} onArchive={takeOwnArchive} onClear={clearOwn} />
+        <OwnGameFiles
+          step={ownStep}
+          own={own}
+          message={ownMessage}
+          folderPick={folderPick && !twoFiles}
+          savedFolder={Boolean(savedFolder)}
+          onFolder={pickFolder}
+          onReuseFolder={reuseFolder}
+          onTwoFiles={() => setTwoFiles(true)}
+          onDirectory={takeOwnDirectory}
+          onArchive={takeOwnArchive}
+          onClear={clearOwn}
+        />
 
         <div class="rmAction">
           <span class="rmPicked"><b>{pickedCount}</b> removal{pickedCount === 1 ? '' : 's'} picked</span>

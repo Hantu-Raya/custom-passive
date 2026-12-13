@@ -90,6 +90,7 @@ export function readmeText(record, memberName) {
     'After every Deadlock update, make this download again on the site, with the same picks:',
     SITE_URL,
     'A download made for an older game version can show old effects or stop working.',
+    ...(record.ownFiles?.length ? ['Its unit data came from your own game files: give the site your game files again when you rebuild.'] : []),
     '',
     `What it contains is listed in ${BUILD_INFO_PATH} inside ${memberName}.`,
     ''
@@ -143,7 +144,7 @@ export function downloadFreshness(record, { targets = GAME_TARGETS, changedPaths
   const ownOld = Object.entries(record.targets).filter(([filePath, crc]) => own.has(filePath) && liveCrcs !== null
     && (filePath in liveCrcs ? liveCrcs[filePath] : targets[filePath]?.crc) !== crc).map(([filePath]) => filePath);
   const newer = [...entries.filter(([filePath, crc]) => targets[filePath]?.crc !== crc).map(([filePath]) => filePath), ...ownOld];
-  if (newer.length) return { state: 'rebuild', gameBuild: record.gameBuild, files: newer };
+  if (newer.length) return { state: 'rebuild', gameBuild: record.gameBuild, files: newer, ...(ownOld.length ? { ownFiles: true } : {}) };
   const changed = new Set(changedPaths);
   const waiting = entries.filter(([filePath]) => changed.has(filePath)).map(([filePath]) => filePath);
   if (waiting.length) return { state: 'wait', gameBuild: record.gameBuild, files: waiting };
@@ -154,6 +155,6 @@ export function freshnessText(freshness) {
   if (!freshness || freshness.state === 'current') return null;
   const made = `Your last download was made for game version ${freshness.gameBuild ?? 'unknown'}.`;
   return freshness.state === 'rebuild'
-    ? `${made} The game has changed files it carries since. Rebuild it.`
+    ? `${made} The game has changed files it carries since. Rebuild it${freshness.ownFiles ? ' with your game files' : ''}.`
     : `${made} The game has changed files it carries since. This site will have the update soon; rebuild it then.`;
 }

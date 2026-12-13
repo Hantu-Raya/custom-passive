@@ -59,3 +59,18 @@ test('freshness: current, rebuild when the site has newer copies, wait when only
   assert.deepEqual(wait, { state: 'wait', gameBuild: 6900, files: ['a'] });
   assert.match(freshnessText(wait), /This site will have the update soon; rebuild it then\.$/);
 });
+
+test('a file built from the player\'s own game is current while it matches the live CRC', () => {
+  const targets = { 'scripts/npc_units.vdata_c': { crc: '0000000001' } };
+  const record = { gameBuild: 6913, targets: { 'scripts/npc_units.vdata_c': '0000000009' }, ownFiles: ['scripts/npc_units.vdata_c'] };
+  // No fresh status: unknown, so current; the site's own CRC is not the player's.
+  assert.equal(downloadFreshness(record, { targets, liveCrcs: null }).state, 'current');
+  assert.equal(downloadFreshness(record, { targets, liveCrcs: { 'scripts/npc_units.vdata_c': '0000000009' } }).state, 'current');
+  const old = downloadFreshness(record, { targets, liveCrcs: { 'scripts/npc_units.vdata_c': '000000000a' } });
+  assert.deepEqual(old, { state: 'rebuild', gameBuild: 6913, files: ['scripts/npc_units.vdata_c'], ownFiles: true });
+  assert.match(freshnessText(old), /Rebuild it with your game files\.$/);
+  // A fresh status that does not list the file: the game still has the site's copy.
+  assert.equal(downloadFreshness(record, { targets, liveCrcs: {} }).state, 'rebuild');
+  assert.equal(downloadFreshness({ ...record, targets: { 'scripts/npc_units.vdata_c': '0000000001' } }, { targets, liveCrcs: {} }).state, 'current');
+});
+

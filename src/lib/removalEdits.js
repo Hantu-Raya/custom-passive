@@ -1,8 +1,9 @@
 // /removal: patch selected removals into stock vdata templates and add the
 // results to a VPK the user already built on the main page.
-// A removal can do three things: blank strings in a stock npc_units.vdata_c, replace particle files with the
-// game's empty particle (effects set on models and animation clips), and blank strings in the user's own
-// abilities.vdata_c (effects of units whose weapons live there, like the Walker's gun).
+// A removal can blank strings in a stock npc_units.vdata_c, replace particle files with the game's empty particle
+// (effects set on models and animation clips), replace death clips and whole files with patched templates (the
+// snow material and snow carvers), and blank strings in the user's own abilities.vdata_c (effects of units whose
+// weapons live there, like the Walker's gun).
 import { NPC_REMOVAL_META as NPC_REMOVAL } from '../data/npcRemovalMeta.generated.js';
 import { KV3_EMPTY_STRING_ID, walkBinaryKv3Strings } from './source2Kv3Walker.js';
 import { sha256Hex, toUint8Array } from './bytes.js';
@@ -32,7 +33,9 @@ const ICONS = Object.freeze({
   jungle: 'assets/removal/images/npcs/neutrals/neutral_lantern_normal_psd.webp',
   // pak01 has no Mid-Boss portrait; this is its minimap marker.
   midBoss: 'assets/removal/images/minimap/super_neutral_marker_psd.webp',
-  hero: 'assets/removal/images/heroes/haze_sm_psd.webp'
+  hero: 'assets/removal/images/heroes/haze_sm_psd.webp',
+  // The seasonal snowball item icon: the only snow picture in pak01.
+  snow: 'assets/removal/images/items/seasonal/2025_snowball_psd.webp'
 });
 const LOOK_ONLY = 'Only the look changes. Damage, range and timing stay the same.';
 
@@ -67,6 +70,7 @@ function unitSlots(unit) {
 
 // `overrides`: particle files the download replaces with the empty particle.
 // `clips`: death animation clips the download replaces with a zero-scale copy (the body vanishes).
+// `files`: whole files the download replaces with a patched template (fileOverrides in the generated data).
 // `abilities`: [{ record, fields }] blanked in the user's abilities.vdata_c.
 // `abilitiesLabel`: whose effects those are, for the status line ("the Walker's gun" effects).
 function npcUnitsEdit({ unit, ...card }) {
@@ -79,13 +83,14 @@ function npcUnitsEdit({ unit, ...card }) {
     overrides: Object.freeze(Object.values(NPC_REMOVAL.particleOverrides[unit] || {}).flat()),
     // Zero-scale death clips: { path, templatePath, templateSha256, bones }, loaded like any template.
     clips: Object.freeze(Object.values(NPC_REMOVAL.clipOverrides[unit] || {}).flat().map((clip) => Object.freeze({ ...clip, vpkPath: clip.path }))),
+    files: unitFiles(unit),
     abilities: unitAbilities(unit)
   });
 }
 
-// A card that leaves npc_units.vdata_c alone: abilities.vdata_c edits plus particle overrides. A removals-only download
-// (no passive filter) carries only its overrides.
-function heroEdit({ unit, ...card }) {
+// A card that leaves npc_units.vdata_c alone: abilities.vdata_c edits, particle overrides and whole-file
+// replacements. A removals-only download (no passive filter) carries everything but the abilities edits.
+function standaloneEdit({ unit, ...card }) {
   return Object.freeze({
     ...card,
     changes: Object.freeze(card.changes.map((change) => Object.freeze(change))),
@@ -94,8 +99,14 @@ function heroEdit({ unit, ...card }) {
     patch: (bytes) => bytes,
     overrides: Object.freeze(Object.values(NPC_REMOVAL.particleOverrides[unit] || {}).flat()),
     clips: Object.freeze([]),
+    files: unitFiles(unit),
     abilities: unitAbilities(unit)
   });
+}
+
+// { path, templatePath, templateSha256, vpkPath }, loaded like any template.
+function unitFiles(unit) {
+  return Object.freeze(Object.values(NPC_REMOVAL.fileOverrides?.[unit] || {}).flat().map((file) => Object.freeze({ ...file, vpkPath: file.path })));
 }
 
 function unitAbilities(unit) {
@@ -230,7 +241,7 @@ export const REMOVAL_EDITS = Object.freeze([
     ],
     note: `${LOOK_ONLY} The Rejuvenator it drops is untouched.`
   }),
-  heroEdit({
+  standaloneEdit({
     id: 'hero-effects',
     unit: 'heroes',
     units: 'heroes',
@@ -249,6 +260,23 @@ export const REMOVAL_EDITS = Object.freeze([
       { label: 'Reload', text: 'No glow, sparks, smoke or steam from the gun while a hero reloads, for the 18 heroes whose reload has them. Reload items keep their effects.' }
     ],
     note: `${LOOK_ONLY} Hero abilities and items are untouched. Gun, melee and zipline need a build with the passive filter: a removals-only download carries only the reload effects.`
+  }),
+  standaloneEdit({
+    id: 'snow',
+    unit: 'snow',
+    units: 'the winter snow',
+    title: 'Snow',
+    question: 'Remove the snow?',
+    summary: 'Matches have no snow on the ground and no falling snow, abilities leave no marks in it, and the snow machine at the shop is off.',
+    scope: 'Every match; the Hideout keeps its snow',
+    icon: ICONS.snow,
+    changes: [
+      { label: 'Snow cover', text: 'No snow on the ground, roofs or ledges, so heroes leave no trails or footprints in it.' },
+      { label: 'Falling snow', text: 'No snowflakes falling over the map.' },
+      { label: 'Ability marks', text: 'Abilities no longer carve marks into the snow, which also spares the game that work.' },
+      { label: 'Snow machine', text: 'The snow machine at the decorated shop stops blowing snow. The shop lights stay.' }
+    ],
+    note: `${LOOK_ONLY} Kelvin's ice, ice items, frozen Rejuvenator effects and the snowball event keep their effects.`
   })
 ]);
 
@@ -331,6 +359,9 @@ export async function buildRemovalFiles(selectedIds, loadTemplate = loadRemovalT
   }
   for (const clip of edits.flatMap((edit) => edit.clips)) {
     files.push({ path: clip.path, bytes: new Uint8Array(await loadTemplate(clip)), compiled: true });
+  }
+  for (const file of edits.flatMap((edit) => edit.files)) {
+    files.push({ path: file.path, bytes: new Uint8Array(await loadTemplate(file)), compiled: true });
   }
   return files;
 }

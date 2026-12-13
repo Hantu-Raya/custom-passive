@@ -97,7 +97,7 @@ test('APP-7: any selection of cards blanks the union of their slots: additive, n
     const selected = REMOVAL_EDITS.filter((_, i) => mask & (1 << i));
     const files = await buildRemovalFiles(selected.map((edit) => edit.id), loader);
     const npc = files.find((file) => file.path === NPC_REMOVAL.vpkPath);
-    const expectedPaths = [...new Set(selected.flatMap((edit) => [...edit.overrides, ...edit.clips.map((clip) => clip.path)]))];
+    const expectedPaths = [...new Set(selected.flatMap((edit) => [...edit.overrides, ...edit.clips.map((clip) => clip.path), ...edit.files.map((file) => file.path)]))];
     assert.deepEqual(files.filter((file) => file.path !== NPC_REMOVAL.vpkPath).map((file) => file.path).sort(), expectedPaths.sort());
     // A selection without an npc_units.vdata_c card (the hero card alone) brings no npc_units.vdata_c.
     if (!selected.some((edit) => edit.target)) {

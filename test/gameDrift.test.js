@@ -11,7 +11,8 @@ const UNIT_CARDS = ['guardian-effects', 'jungle-effects', 'mid-boss-effects', 'p
 
 // The install as the manifest recorded it, with `edits` applied (path -> { crc, size } or null to remove).
 function directoryWith(edits = {}) {
-  const directory = new Map([...manifestPins(manifest)].map(([path, pin]) => [path, { crc: pin.crc, size: pin.size }]));
+  // A file pinned as absent (a dormant seasonal file) is not in the listing.
+  const directory = new Map([...manifestPins(manifest)].filter(([, pin]) => pin.crc !== null).map(([path, pin]) => [path, { crc: pin.crc, size: pin.size }]));
   for (const [path, entry] of Object.entries(edits)) {
     if (entry) directory.set(path, entry);
     else directory.delete(path);

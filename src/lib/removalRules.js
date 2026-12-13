@@ -190,6 +190,30 @@ export const SNOW_CARVERS = 'scripts/snow_carvers.vdata_c';
 export const SNOW_CARVER_SCHEMA = 'CitadelSnowCarverDef_t';
 export const SNOW_VMAT = 'materials/dev/citadel_snow.vmat_c';
 export const SNOWFALL_VMAT = 'materials/dev/citadel_snowfall.vmat_c';
+// Cards that only do something while a season is on, by unit. `files` are the stock files the card is built from:
+// when pak01 lacks any of them the generator marks the card dormant (hidden, saved picks kept but not built) instead
+// of failing, and pins the files as absent so their return shows up as drift. `convar` is the switch GameTracking
+// dumps in DumpSource2/convars.txt; `on` is its default while the season runs. Valve can also flip it from the server,
+// which gives no signal: the card then does nothing, which is harmless.
+// To retire a season for good, delete the card and map its id to null in REMOVAL_ID_ALIASES (docs/game-update.md).
+export const SEASONAL = Object.freeze({
+  snow: Object.freeze({ id: 'winter-2026', convar: 'citadel_seasonal_snow', on: 'true', files: Object.freeze([SNOW_CARVERS, SNOW_VMAT, SNOWFALL_VMAT]) })
+});
+
+// { unit: { id, state: 'active' | 'dormant', missing: [path] } } from `has(path)`, whether pak01 has a file.
+export function seasonalStates(has, seasonal = SEASONAL) {
+  return Object.fromEntries(Object.entries(seasonal).map(([unit, entry]) => {
+    const missing = entry.files.filter((file) => !has(file));
+    return [unit, { id: entry.id, state: missing.length ? 'dormant' : 'active', missing }];
+  }));
+}
+
+// The default of `name` in GameTracking's DumpSource2/convars.txt (`name value (flags)`), or null when the line is gone.
+export function convarDefault(text, name) {
+  const escaped = name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  return new RegExp(`^${escaped}[ \t]+(\\S+)[ \t]+\\(`, 'm').exec(text)?.[1] ?? null;
+}
+
 export const MATERIAL_EDITS = Object.freeze({
   [SNOW_VMAT]: Object.freeze({ g_flMaxHeight: -1.0e9, g_flMaxSnowDepth: 0.0 }),
   [SNOWFALL_VMAT]: Object.freeze({ g_flFarClip: 1.0, g_flFlakeRadius: 0.0 })

@@ -19,7 +19,13 @@ test('the manifest names every game file the Removal download ships, patches or 
   for (const unit of Object.values(NPC_REMOVAL.fileOverrides)) {
     for (const file of Object.values(unit).flat()) expect(file.path, file.path.endsWith('.vdata_c') ? 'overridden' : 'patched-from');
   }
-  for (const input of byPath.values()) assert.match(input.crc, /^[0-9a-f]{10}$/, input.path);
+  // Only files of a dormant season (and images the game dropped) may be pinned as absent.
+  const absentOk = new Set([...Object.entries(NPC_REMOVAL.seasonal || {}).filter(([, season]) => season.state === 'dormant').flatMap(([, season]) => season.missing),
+    ...[...byPath.values()].filter((input) => input.role === 'asset').map((input) => input.path)]);
+  for (const input of byPath.values()) {
+    if (input.crc === null && absentOk.has(input.path)) continue;
+    assert.match(input.crc, /^[0-9a-f]{10}$/, input.path);
+  }
 });
 
 test('the Shop sections record the stock abilities file and the shop layout they were built from', () => {

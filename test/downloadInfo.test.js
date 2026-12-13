@@ -7,6 +7,7 @@ import { REMOVAL_EDITS } from '../src/lib/removalEdits.js';
 import { readGameManifest, renderGameTargetsModule } from '../scripts/lib/gameManifest.mjs';
 
 const card = (id) => REMOVAL_EDITS.find((edit) => edit.id === id);
+const SNOW_IN_SEASON = Boolean(card('snow'));
 
 test('gameTargets.generated.js is the manifest, rendered', () => {
   assert.equal(readFileSync(new URL('../src/data/gameTargets.generated.js', import.meta.url), 'utf8').replace(/\r\n/g, '\n'), renderGameTargetsModule(readGameManifest()));
@@ -26,15 +27,17 @@ test('a download depends on the files of what it carries', () => {
   assert.ok(trooper['particles/generic/null.vpcf_c'], 'the shared empty particle');
   assert.equal(trooper[ABILITIES_TARGET], undefined);
   assert.equal(trooper['materials/dev/citadel_snow.vmat_c'], undefined);
-  const snow = downloadTargets({ cards: [card('snow')] });
-  assert.equal(snow['scripts/npc_units.vdata_c'], undefined);
-  assert.ok(snow['materials/dev/citadel_snow.vmat_c']);
+  if (SNOW_IN_SEASON) {
+    const snow = downloadTargets({ cards: [card('snow')] });
+    assert.equal(snow['scripts/npc_units.vdata_c'], undefined);
+    assert.ok(snow['materials/dev/citadel_snow.vmat_c']);
+  }
   // The hero card edits the abilities file, so it depends on it even without a filter.
   assert.equal(downloadTargets({ cards: [card('hero-effects')] })[ABILITIES_TARGET], GAME_TARGETS[ABILITIES_TARGET].crc);
   assert.deepEqual(downloadTargets({}), {});
 });
 
-test('the build file names the game version and the game files, and can be read back', () => {
+test('the build file names the game version and the game files, and can be read back', { skip: !SNOW_IN_SEASON && 'snow is out of season' }, () => {
   const record = downloadRecord({ filter: 'Passive Only', items: 42, cards: [card('snow')], targets: downloadTargets({ filter: true, cards: [card('snow')] }), fileName: 'f.7z', site: 'abc1234', batch: '01_02', madeAt: '2026-12-14T10:20:30.000Z' });
   const text = buildInfoText(record);
   assert.match(text, /^Custom Passive download, made 2026-12-14 10:20 UTC at https:\/\/hantu-raya\.github\.io\/custom-passive\/\r\n/);

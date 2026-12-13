@@ -3,6 +3,7 @@ import { readFile } from 'node:fs/promises';
 import { createHash } from 'node:crypto';
 import { zstdDecompressSync } from 'node:zlib';
 import { NPC_REMOVAL } from '../src/data/npcRemoval.generated.js';
+import { REMOVAL_EDITS } from '../src/lib/removalEdits.js';
 import { extractArchiveMember } from '../src/lib/archiveExtractor.js';
 import { writeSevenZipArchive } from '../src/lib/archiveWriter.js';
 import { buildCompressedCustomPassivePackage, OUTPUT_VDATA_PATH } from '../src/lib/packageBuilder.js';
@@ -21,6 +22,8 @@ import { withoutBuildInfo } from './helpers/downloadInfo.js';
 
 const ABILITIES_TEMPLATE = new URL('../test/fixtures/templates/custom_passive/scripts/abilities.vdata_c.template', import.meta.url);
 const MEMBER = 'pak04_dir.vpk';
+// Out of season (docs/game-update.md, Seasonal cards) the snow card is not on the page.
+const SNOW_IN_SEASON = REMOVAL_EDITS.some((edit) => edit.id === 'snow');
 // Batch-dated names come from the generated metadata, never literals (SYNC-9): the Shop's passive-only download, and
 // Removal's removals-only download.
 const SHOP_ARCHIVE = getPresetTemplate(PRESET_TEMPLATE_IDS.PASSIVE_ONLY).archiveOutputFileName;
@@ -159,7 +162,8 @@ function vdataStrings(bytes) {
 }
 
 const EMPTY_PARTICLE = readFile(new URL(`../public/${NPC_REMOVAL.emptyParticleTemplatePath}`, import.meta.url));
-const OVERRIDE_PATHS = Object.values(NPC_REMOVAL.particleOverrides).flatMap((unit) => Object.values(unit).flat());
+// The particle overrides of the cards on the page (a dormant seasonal card's are not built).
+const OVERRIDE_PATHS = [...new Set(REMOVAL_EDITS.flatMap((edit) => edit.overrides))];
 const CLIPS = Object.values(NPC_REMOVAL.clipOverrides).flatMap((unit) => Object.values(unit).flat());
 const GUNS = Object.values(NPC_REMOVAL.abilities).flatMap((unit) => Object.values(unit).flat());
 const FILES = Object.values(NPC_REMOVAL.fileOverrides).flatMap((unit) => Object.values(unit).flat());
@@ -284,6 +288,7 @@ test('with no Shop picks, Removal warns and can leave the passive filter out', a
   await expect(page.getByTestId('removal-status')).toContainText(`${heroOverrides.length} effect files only`);
 
   // Snow is all files of its own, so Removals only carries all of it: the material, the carvers and the shop snow machine.
+  if (!SNOW_IN_SEASON) return;
   await page.getByTestId('removal-edit-hero-effects').click();
   await page.getByTestId('removal-edit-snow').click();
   const withSnow = await downloadVpk(page, REMOVALS_ONLY_ARCHIVE, 'pak06_dir.vpk');
@@ -337,7 +342,9 @@ test('Build & Download asks about removals; No downloads as before', async ({ pa
 
   await page.getByTestId('build-download').click();
   await expect(prompt).toContainText('Add removals to this build?');
-  await expect(prompt).toContainText('Effects of troopers, Guardians, Walkers, Shrines, the Patron, jungle creatures, the Mid-Boss, heroes and the winter snow.');
+  await expect(prompt).toContainText(SNOW_IN_SEASON
+    ? 'Effects of troopers, Guardians, Walkers, Shrines, the Patron, jungle creatures, the Mid-Boss, heroes and the winter snow.'
+    : 'Effects of troopers, Guardians, Walkers, Shrines, the Patron, jungle creatures, the Mid-Boss and heroes.');
   await expect(page.getByTestId('build-prompt-no')).toBeFocused();
   await page.keyboard.press('Escape');
   await expect(prompt).toHaveCount(0);
@@ -383,7 +390,7 @@ test('Yes carries the Shop build to Removal with every removal picked on a first
   await expect(source).toContainText('Your last Shop build');
   await expect(source).toContainText(shopName);
   // First visit: nothing saved yet, so Yes picks every removal it offered.
-  for (const id of ['trooper-effects', 'guardian-effects', 'walker-effects', 'shrine-effects', 'patron-effects', 'jungle-effects', 'mid-boss-effects', 'hero-effects', 'snow']) {
+  for (const id of ['trooper-effects', 'guardian-effects', 'walker-effects', 'shrine-effects', 'patron-effects', 'jungle-effects', 'mid-boss-effects', 'hero-effects', 'snow'].filter((id) => SNOW_IN_SEASON || id !== 'snow')) {
     await expect(page.getByTestId(`removal-edit-${id}`)).toHaveAttribute('aria-pressed', 'true');
     await expect(page.getByTestId(`removal-edit-${id}`)).toContainText('Picked');
   }
@@ -462,7 +469,7 @@ test('a stale npc_units in the game status switches the seven unit cards off and
   }
   await page.getByTestId('removal-edit-trooper-effects').click({ force: true });
   await expect(page.getByTestId('removal-edit-trooper-effects')).toHaveAttribute('aria-pressed', 'false');
-  await expect(page.getByTestId('removal-off-snow')).toHaveText('Snow crashes the Hideout on this patch.');
+  if (SNOW_IN_SEASON) await expect(page.getByTestId('removal-off-snow')).toHaveText('Snow crashes the Hideout on this patch.');
   await expect(page.getByTestId('removal-off-hero-effects')).toHaveCount(0);
   await page.getByTestId('removal-edit-hero-effects').click();
   await expect(page.getByTestId('removal-edit-hero-effects')).toHaveAttribute('aria-pressed', 'true');
@@ -473,7 +480,7 @@ test('with no status and a newer game on GameTracking, every card is off as unve
   await page.unrouteAll();
   await mockGameStatus(page, { status: null, steamInfBuild: 99999 });
   await openRemoval(page);
-  await expect(page.locator('.rmEditOff')).toHaveCount(9);
+  await expect(page.locator('.rmEditOff')).toHaveCount(REMOVAL_EDITS.length);
   await expect(page.getByTestId('removal-off-hero-effects')).toHaveText(UNVERIFIED_REASON);
 });
 

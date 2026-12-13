@@ -4,8 +4,8 @@
 // generated data) and keeps the recorded stock hash and the extracted art.
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { readFileSync } from 'node:fs';
-import { mkdir, readFile, rm, writeFile } from 'node:fs/promises';
+import { existsSync, readFileSync } from 'node:fs';
+import { mkdir, readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { uncompressSource2Resource } from '../src/lib/source2BinaryKv3.js';
@@ -18,8 +18,9 @@ import { subsetFont } from './lib/subsetFont.mjs';
 import { zstdDecompressSync } from 'node:zlib';
 import { findEnvironment, readClientVersion } from './lib/environment.mjs';
 import { collectInputs, readGameManifest, writeGameManifestSection } from './lib/gameManifest.mjs';
+import { readVpkDirectory } from './lib/vpkDirectory.mjs';
 import { pinsDiff } from './lib/removalPins.mjs';
-import { ABILITY_EDITS, BINDABLE_PIN_KEYS, MATERIAL_EDITS, PATTERN_PIN_KEYS, SNOW_CARVERS, SNOW_CARVER_SCHEMA, SNOW_VMAT, SNOWFALL_VMAT, UNITS, abilityFieldsFrom, abilityPins, boundRecordsFrom, collectUnitSlots } from '../src/lib/removalRules.js';
+import { ABILITY_EDITS, BINDABLE_PIN_KEYS, MATERIAL_EDITS, PATTERN_PIN_KEYS, SEASONAL, SNOW_CARVERS, SNOW_CARVER_SCHEMA, SNOW_VMAT, SNOWFALL_VMAT, UNITS, abilityFieldsFrom, abilityPins, boundRecordsFrom, collectUnitSlots, seasonalStates } from '../src/lib/removalRules.js';
 
 const ENVIRONMENT = findEnvironment();
 const MODS_REPO = ENVIRONMENT.modsRepo;
@@ -58,6 +59,9 @@ const GENERATED_UNITS_PATH = 'src/data/npcRemovalUnits.generated.js';
 // reads either.
 const LEGACY_GENERATED_PATH = 'src/data/trooperRemoval.generated.js';
 const REUSE_TEMPLATE = process.argv.includes('--reuse-template');
+// `--without <pak01 path>` (repeatable): treat that member as absent, to see what a season ending does to the
+// generated data without waiting for one. Not for real updates.
+const WITHOUT = new Set(process.argv.flatMap((arg, index, all) => (arg === '--without' ? [all[index + 1]] : [])));
 // The reviewed record -> field-count list per abilities edit. `--accept-pins` rewrites it from this run.
 const PINS_PATH = 'scripts/removalPins.json';
 const ACCEPT_PINS = process.argv.includes('--accept-pins');
@@ -204,18 +208,32 @@ function fail(message) {
 async function extractStyleAssets() {
   const scratch = path.resolve('.tmp/removal/assets');
   await rm(scratch, { recursive: true, force: true });
-  await rm(ASSET_ROOT, { recursive: true, force: true });
+  await rm(path.join(ASSET_ROOT, 'fonts'), { recursive: true, force: true });
+  const directory = readVpkDirectory(PAK01);
+  const outputs = new Set();
   for (const image of PAK_IMAGES) {
     const member = `panorama/images/${image}`;
-    execFileSync(SOURCE2_VIEWER_CLI, ['-i', PAK01, '--vpk_filepath', member, '-o', scratch, '-d'], { stdio: 'pipe' });
     const isSvg = image.endsWith('.vsvg_c');
-    const decoded = path.join(scratch, member.replace(/\.(vtex|vsvg)_c$/, isSvg ? '.svg' : '.png'));
     const output = path.join(ASSET_ROOT, 'images', image.replace(/\.(vtex|vsvg)_c$/, isSvg ? '.svg' : '.webp'));
+    outputs.add(path.resolve(output));
+    // A picture the game dropped (a seasonal icon) keeps the committed copy; the manifest pins it as absent.
+    if (!directory.has(member) || WITHOUT.has(member)) {
+      if (!existsSync(output)) fail(`pak01 has no ${member} and there is no committed ${output} to keep`);
+      console.log(`pak01 has no ${member}; keeping the committed ${output}.`);
+      continue;
+    }
+    execFileSync(SOURCE2_VIEWER_CLI, ['-i', PAK01, '--vpk_filepath', member, '-o', scratch, '-d'], { stdio: 'pipe' });
+    const decoded = path.join(scratch, member.replace(/\.(vtex|vsvg)_c$/, isSvg ? '.svg' : '.png'));
     await mkdir(path.dirname(output), { recursive: true });
     // Stock vsvgs keep their aspect ratio when scaled; the page stretches the shape to the box it backs
     // (Panorama draws them at 100% 100% the same way), so the copy says so.
     if (isSvg) await writeFile(output, (await readFile(decoded, 'utf8')).replace(/<svg\b(?![^>]*preserveAspectRatio)/, '<svg preserveAspectRatio="none"'));
     else execFileSync(FFMPEG, ['-y', '-loglevel', 'error', '-i', decoded, '-c:v', 'libwebp', '-quality', '82', '-compression_level', '6', output], { stdio: 'pipe' });
+  }
+  // Pictures no longer in PAK_IMAGES go.
+  for (const entry of await readdir(path.join(ASSET_ROOT, 'images'), { recursive: true, withFileTypes: true })) {
+    const file = path.resolve(entry.parentPath, entry.name);
+    if (entry.isFile() && !outputs.has(file)) await rm(file);
   }
   await mkdir(path.join(ASSET_ROOT, 'fonts'), { recursive: true });
   // Subset to the glyphs the site renders and stored as WOFF2 (scripts/subset-font.py).
@@ -316,14 +334,31 @@ function dataText(file) {
   return execFileSync(SOURCE2_VIEWER_CLI, ['-i', file, '-b', 'DATA'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
 }
 
-// The whole-file replacements: [unit][effect] = [{ path, templatePath, templateSha256 }].
-async function collectFileOverrides() {
+// The state of each seasonal card (SEASONAL): dormant when pak01 lacks any of its files. --reuse-template keeps the
+// recorded states, as it reads no pak01.
+async function collectSeasons() {
+  if (REUSE_TEMPLATE) {
+    const { NPC_REMOVAL_META: recorded } = await import(`${pathToFileURL(path.resolve(GENERATED_META_PATH)).href}?t=${Date.now()}`);
+    return recorded.seasonal || fail('--reuse-template needs the seasonal states from an earlier full run');
+  }
+  const directory = readVpkDirectory(PAK01);
+  const seasons = seasonalStates((member) => directory.has(member) && !WITHOUT.has(member));
+  for (const [unit, season] of Object.entries(seasons)) {
+    if (season.state === 'dormant') console.log(`${unit} (${season.id}) is dormant: pak01 has no ${season.missing.join(', ')}. The card is hidden until it returns.`);
+  }
+  return seasons;
+}
+
+// The whole-file replacements: [unit][effect] = [{ path, templatePath, templateSha256 }]. A dormant seasonal unit
+// gets none: its stock files are gone, and its card is not built.
+async function collectFileOverrides(seasons) {
   const recorded = REUSE_TEMPLATE ? (await import(`${pathToFileURL(path.resolve(GENERATED_PATH)).href}?t=${Date.now()}`)).NPC_REMOVAL.fileOverrides || {} : {};
   const out = {};
   for (const [unit, effects] of Object.entries(FILE_OVERRIDES)) {
     out[unit] = {};
     for (const [effect, paths] of Object.entries(effects)) {
       out[unit][effect] = [];
+      if (seasons[unit]?.state === 'dormant') continue;
       for (const filePath of paths) {
         const templatePath = `${FILE_TEMPLATE_ROOT}/${filePath}.template`;
         if (REUSE_TEMPLATE) {
@@ -456,7 +491,7 @@ function collectSlots(template) {
 }
 
 // { meta, units }: what the three generated files are written from (see scripts/lib/npcRemovalSource.mjs).
-function generatedData({ template, stockSha256, slots, emptyParticle, abilityFields, clipOverrides, fileOverrides }) {
+function generatedData({ template, stockSha256, slots, emptyParticle, abilityFields, clipOverrides, fileOverrides, seasons }) {
   return {
     meta: {
       vpkPath: VPK_MEMBER,
@@ -469,6 +504,7 @@ function generatedData({ template, stockSha256, slots, emptyParticle, abilityFie
       particleOverrides: PARTICLE_OVERRIDES,
       clipOverrides,
       fileOverrides,
+      seasonal: seasons,
       abilities: Object.fromEntries(Object.entries(ABILITY_EDITS).map(([unit, edits]) => [unit, Object.fromEntries(Object.keys(edits).map((id) => [id, abilityFields[`${unit}.${id}`]]))]))
     },
     units: Object.fromEntries(UNITS.map((unit) => [unit.id, Object.fromEntries(unit.effects.map((effect) => [effect.id, slots[unit.id][effect.id]]))]))
@@ -482,12 +518,13 @@ async function main() {
   const abilityFields = await collectAbilityFields();
   await checkPins(abilityFields, unitPins);
   const clipOverrides = await collectClipOverrides();
-  const fileOverrides = await collectFileOverrides();
+  const seasons = await collectSeasons();
+  const fileOverrides = await collectFileOverrides(seasons);
   if (!REUSE_TEMPLATE) {
     await mkdir(path.dirname(`public/${TEMPLATE_PATH}`), { recursive: true });
     await writeFile(`public/${TEMPLATE_PATH}`, template);
   }
-  const { meta, units } = generatedData({ template, stockSha256, slots, emptyParticle, abilityFields, clipOverrides, fileOverrides });
+  const { meta, units } = generatedData({ template, stockSha256, slots, emptyParticle, abilityFields, clipOverrides, fileOverrides, seasons });
   await writeFile(GENERATED_PATH, npcRemovalAllSource());
   await writeFile(GENERATED_META_PATH, npcRemovalMetaSource(meta));
   await writeFile(GENERATED_UNITS_PATH, npcRemovalUnitsSource(units));
@@ -501,14 +538,16 @@ async function main() {
   console.log(`Generated ${GENERATED_PATH} from ${template.byteLength} template bytes.`);
   if (!REUSE_TEMPLATE) {
     await extractStyleAssets();
-    writeGameManifestSection('removal', removalManifestSection(clipOverrides, fileOverrides));
+    writeGameManifestSection('removal', removalManifestSection(clipOverrides, fileOverrides, seasons));
   } else if (!readGameManifest().sections.removal) {
     fail('src/data/gameManifest.generated.json has no removal section; run without --reuse-template once');
   }
 }
 
 // What this run read from the install, for src/data/gameManifest.generated.json (scripts/lib/gameManifest.mjs).
-function removalManifestSection(clipOverrides, fileOverrides) {
+// A dormant season's files are pinned even when absent, so their return is drift; images are pinned the same way
+// (a missing one keeps the committed copy).
+function removalManifestSection(clipOverrides, fileOverrides, seasons) {
   const unitsOf = (byUnit, toPaths) => Object.entries(byUnit).flatMap(([unit, effects]) => Object.values(effects).flat().map((entry) => ({ path: toPaths(entry), units: [unit] })));
   const pak = [
     { path: VPK_MEMBER, role: 'patched-from', units: UNITS.map((unit) => unit.id) },
@@ -516,11 +555,13 @@ function removalManifestSection(clipOverrides, fileOverrides) {
     ...unitsOf(PARTICLE_OVERRIDES, (entry) => entry).map((entry) => ({ ...entry, role: 'overridden' })),
     ...unitsOf(clipOverrides, (clip) => clip.path).map((entry) => ({ ...entry, role: 'patched-from' })),
     ...unitsOf(fileOverrides, (file) => file.path).map((entry) => ({ ...entry, role: entry.path === SNOW_CARVERS ? 'overridden' : 'patched-from' })),
-    ...PAK_IMAGES.map((image) => ({ path: `panorama/images/${image}`, role: 'asset' }))
+    ...Object.entries(seasons).filter(([, season]) => season.state === 'dormant').flatMap(([unit]) => SEASONAL[unit].files
+      .map((file) => ({ path: file, units: [unit], role: file === SNOW_CARVERS ? 'overridden' : 'patched-from', pinAbsent: true }))),
+    ...PAK_IMAGES.map((image) => ({ path: `panorama/images/${image}`, role: 'asset', pinAbsent: true }))
   ];
   return {
     clientVersion: readClientVersion(CITADEL),
-    inputs: collectInputs({ citadel: CITADEL, pak, loose: GAME_FONTS.map((font) => ({ path: `panorama/fonts/${font}`, role: 'asset' })) })
+    inputs: collectInputs({ citadel: CITADEL, pak, loose: GAME_FONTS.map((font) => ({ path: `panorama/fonts/${font}`, role: 'asset' })), without: WITHOUT })
   };
 }
 

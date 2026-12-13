@@ -25,16 +25,18 @@ export function readGameManifest(manifestPath = GAME_MANIFEST_PATH) {
   return JSON.parse(readFileSync(manifestPath, 'utf8'));
 }
 
-// Builds the inputs of one section from the install. `pak`: [{ path, role, units?, optional? }] (an optional
-// member missing from pak01 is skipped); `loose`: [{ path, role }] relative to citadel; `external`:
+// Builds the inputs of one section from the install. `pak`: [{ path, role, units?, optional?, pinAbsent? }] (an
+// optional member missing from pak01 is skipped; a pinAbsent one is recorded with crc and size null, so its return
+// is drift); `without`: pak01 members to treat as absent (generate-removal-template --without); `loose`: [{ path, role }] relative to citadel; `external`:
 // [{ path, file, role }] where `file` is read and `path` is what gets recorded.
-export function collectInputs({ citadel, pak = [], loose = [], external = [] }) {
+export function collectInputs({ citadel, pak = [], loose = [], external = [], without = new Set() }) {
   const directory = pak.length > 0 ? readVpkDirectory(path.join(citadel, 'pak01_dir.vpk')) : new Map();
+  for (const member of without) directory.delete(member);
   const inputs = [];
   const merged = new Map();
   for (const entry of pak) {
     if (!ROLES.has(entry.role)) throw new Error(`Unknown manifest role ${entry.role}`);
-    const found = directory.get(entry.path);
+    const found = directory.get(entry.path) || (entry.pinAbsent ? { crc: null, size: null } : null);
     if (!found && entry.optional) continue;
     if (!found) throw new Error(`pak01 has no ${entry.path}`);
     const key = `${entry.path}\0${entry.role}`;
@@ -115,8 +117,10 @@ export function stalePakInputs(manifest, directory) {
     for (const input of inputs) {
       if (input.kind !== 'pak') continue;
       const now = directory.get(input.path) || null;
+      // Pinned absent (a dormant seasonal file) and still absent: current.
+      if (!now && input.crc === null) continue;
       if (!now || now.crc !== input.crc || now.size !== input.size) {
-        stale.push({ section, path: input.path, role: input.role, units: input.units || [], was: { crc: input.crc, size: input.size }, now: now && { crc: now.crc, size: now.size } });
+        stale.push({ section, path: input.path, role: input.role, units: input.units || [], was: input.crc === null ? null : { crc: input.crc, size: input.size }, now: now && { crc: now.crc, size: now.size } });
       }
     }
   }

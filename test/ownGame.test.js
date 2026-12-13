@@ -77,3 +77,25 @@ test('blocks: own files lift a block that only npc_units caused; other changes a
   assert.equal(withOwn['guardian-effects'], STALE_REASON, 'its death clip changed too');
   assert.equal(withOwn['walker-effects'], 'Crashes the Hideout.');
 });
+
+test('the folder pick finds citadel from Deadlock, game or citadel, opening names only', async () => {
+  const pak = ownGamePak();
+  const file = (name, bytes) => ({ kind: 'file', name, getFile: async () => new File([bytes], name) });
+  const folder = (name, children) => ({
+    kind: 'directory',
+    name,
+    getDirectoryHandle: async (child) => { if (children[child]?.kind !== 'directory') throw new Error('NotFound'); return children[child]; },
+    getFileHandle: async (child) => { if (children[child]?.kind !== 'file') throw new Error('NotFound'); return children[child]; },
+    values: () => { throw new Error('listed'); }
+  });
+  const { citadelFolder, readOwnFromFolder } = await import('../src/lib/ownGame.js');
+  const citadel = folder('citadel', { 'pak01_dir.vpk': file('pak01_dir.vpk', pak.directory), 'pak01_000.vpk': file('pak01_000.vpk', pak.archive) });
+  const game = folder('game', { citadel });
+  const deadlock = folder('Deadlock', { game });
+  for (const picked of [deadlock, game, citadel]) assert.equal(await citadelFolder(picked), citadel);
+  await assert.rejects(citadelFolder(folder('Downloads', {})), /That folder has no pak01_dir\.vpk/);
+  const result = await readOwnFromFolder(deadlock);
+  assert.equal(result.folder, citadel);
+  assert.ok(Object.values(result.units).every((value) => value === true));
+  await assert.rejects(readOwnFromFolder(folder('citadel', { 'pak01_dir.vpk': file('pak01_dir.vpk', pak.directory) })), /pak01_000\.vpk is missing from that folder/);
+});

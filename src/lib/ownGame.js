@@ -38,3 +38,36 @@ export async function readOwnNpcUnits({ entry, archiveName, directoryFile }, arc
     archiveName
   };
 }
+
+// One pick instead of two, where the browser can open a folder (showDirectoryPicker: Chromium desktop).
+export const canPickFolder = () => typeof window !== 'undefined' && typeof window.showDirectoryPicker === 'function';
+
+async function child(handle, name, kind) {
+  try {
+    return kind === 'directory' ? await handle.getDirectoryHandle(name) : await handle.getFileHandle(name);
+  } catch {
+    return null;
+  }
+}
+
+// The citadel folder from whichever the player picked: Deadlock, Deadlock\game or Deadlock\game\citadel. Only
+// these names are opened; the folder is never listed.
+export async function citadelFolder(handle) {
+  for (const route of [[], ['citadel'], ['game', 'citadel']]) {
+    let folder = handle;
+    for (const name of route) folder = folder && await child(folder, name, 'directory');
+    if (folder && await child(folder, DIRECTORY_FILE_NAME, 'file')) return folder;
+  }
+  throw new Error(`That folder has no ${DIRECTORY_FILE_NAME}. Pick the Deadlock folder, or Deadlock\\game\\citadel.`);
+}
+
+// Both steps from a folder handle. -> readOwnNpcUnits's result plus `folder` (the citadel handle, to keep).
+export async function readOwnFromFolder(handle) {
+  const folder = await citadelFolder(handle);
+  const directoryFile = await (await folder.getFileHandle(DIRECTORY_FILE_NAME)).getFile();
+  const step = await readOwnDirectory(directoryFile);
+  const archive = step.entry.archive === null ? null : await child(folder, step.archiveName, 'file');
+  if (step.entry.archive !== null && !archive) throw new Error(`${step.archiveName} is missing from that folder; let Steam verify Deadlock's files.`);
+  const archiveFile = archive ? await archive.getFile() : directoryFile;
+  return { ...(await readOwnNpcUnits(step, archiveFile)), folder };
+}

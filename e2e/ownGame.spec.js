@@ -30,7 +30,14 @@ async function openRemoval(page, status = NPC_UNITS_STALE) {
   await expect(page.locator('astro-island[ssr]')).toHaveCount(0);
 }
 
+// Chromium offers the one-pick folder first; the two files are behind a link there.
+async function showTwoFiles(page) {
+  const link = page.getByTestId('own-game-two-files');
+  if (await link.count()) await link.click();
+}
+
 async function pickOwnFiles(page, pak, archiveName = 'pak01_000.vpk') {
+  await showTwoFiles(page);
   await page.getByTestId('own-game-dir').setInputFiles(asFile('pak01_dir.vpk', pak.directory));
   await expect(page.getByTestId('own-game-step')).toContainText(`Now pick ${archiveName} from the same folder.`);
   await page.getByTestId('own-game-archive').setInputFiles(asFile(archiveName, pak.archive));
@@ -75,6 +82,7 @@ test('a file whose units changed in an unknown way turns only those cards off', 
 test('the wrong second file, or one from another install, is refused with the right name', async ({ page }) => {
   await openRemoval(page);
   const pak = ownGamePak();
+  await showTwoFiles(page);
   await page.getByTestId('own-game-dir').setInputFiles(asFile('pak01_dir.vpk', pak.directory));
   await page.getByTestId('own-game-archive').setInputFiles(asFile('pak01_001.vpk', pak.archive));
   await expect(page.getByTestId('own-game-error')).toHaveText('That is pak01_001.vpk. Pick pak01_000.vpk from the same folder as pak01_dir.vpk.');
@@ -98,9 +106,57 @@ test('the real install: npc_units from the player\'s pak01, reading only its sli
     Blob.prototype.arrayBuffer = function () { window.__largestRead = Math.max(window.__largestRead, this.size); return original.call(this); };
   });
   await openRemoval(page);
+  await showTwoFiles(page);
   await page.getByTestId('own-game-dir').setInputFiles(env.pak01);
   await expect(page.getByTestId('own-game-step')).toContainText(`Now pick ${archiveName} from the same folder.`);
   await page.getByTestId('own-game-archive').setInputFiles(archivePath);
   await expect(page.getByTestId('own-game-state')).toContainText(archiveName, { timeout: 30000 });
   expect(await page.evaluate(() => window.__largestRead)).toBeLessThan(20 * 1024 * 1024);
+});
+
+// A stand-in for showDirectoryPicker: a Deadlock folder holding game/citadel/pak01_dir.vpk and pak01_000.vpk,
+// opened by name only (`listed` records any attempt to list a folder).
+async function fakeFolderPicker(page, pak, { citadel = true } = {}) {
+  const base64 = (bytes) => Buffer.from(bytes).toString('base64');
+  await page.addInitScript(({ directory, archive, citadel }) => {
+    const bytes = (text) => Uint8Array.from(atob(text), (c) => c.charCodeAt(0));
+    const file = (name, data) => ({ kind: 'file', name, getFile: async () => new File([bytes(data)], name) });
+    const folder = (name, children) => ({
+      kind: 'directory',
+      name,
+      getDirectoryHandle: async (child) => { const found = children[child]; if (found?.kind !== 'directory') throw new DOMException('Not found', 'NotFoundError'); return found; },
+      getFileHandle: async (child) => { const found = children[child]; if (found?.kind !== 'file') throw new DOMException('Not found', 'NotFoundError'); return found; },
+      values: () => { window.__listed = true; return [][Symbol.iterator](); },
+      queryPermission: async () => 'granted',
+      requestPermission: async () => 'granted'
+    });
+    const citadelFolder = folder('citadel', citadel ? { 'pak01_dir.vpk': file('pak01_dir.vpk', directory), 'pak01_000.vpk': file('pak01_000.vpk', archive) } : {});
+    window.showDirectoryPicker = async () => folder('Deadlock', { game: folder('game', { citadel: citadelFolder }) });
+  }, { directory: base64(pak.directory), archive: base64(pak.archive), citadel });
+}
+
+test('Chromium: one pick of the Deadlock folder finds citadel and builds from it', async ({ page, browserName }) => {
+  test.skip(browserName !== 'chromium', 'showDirectoryPicker is Chromium only');
+  await fakeFolderPicker(page, ownGamePak());
+  await openRemoval(page);
+  await expect(page.getByTestId('own-game-step')).toContainText('Pick your Deadlock folder');
+  await page.getByTestId('own-game-folder').click();
+  await expect(page.getByTestId('own-game-state')).toHaveText("Unit removals are built from your game's unit data (pak01_000.vpk in your Deadlock folder).");
+  await expect(page.getByTestId('removal-off-trooper-effects')).toHaveCount(0);
+  expect(await page.evaluate(() => window.__listed || false)).toBe(false);
+});
+
+test('Chromium: a folder without the game files is refused, naming the folder to pick', async ({ page, browserName }) => {
+  test.skip(browserName !== 'chromium', 'showDirectoryPicker is Chromium only');
+  await fakeFolderPicker(page, ownGamePak(), { citadel: false });
+  await openRemoval(page);
+  await page.getByTestId('own-game-folder').click();
+  await expect(page.getByTestId('own-game-error')).toHaveText('That folder has no pak01_dir.vpk. Pick the Deadlock folder, or Deadlock\\game\\citadel.');
+});
+
+test('Firefox and WebKit offer the two-file pick only', async ({ page, browserName }) => {
+  test.skip(browserName === 'chromium', 'Chromium has the folder pick');
+  await openRemoval(page);
+  await expect(page.getByTestId('own-game-folder')).toHaveCount(0);
+  await expect(page.getByTestId('own-game-dir')).toHaveCount(1);
 });

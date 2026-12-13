@@ -1,7 +1,7 @@
 // BIN-4 / BIN-5: the LZ4 block decoder and the literal-only encoder used for patched clips.
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { decompressLz4Block } from '../../scripts/lib/lz4Block.mjs';
+import { decompressLz4Block } from '../../src/lib/lz4Block.js';
 import { lz4LiteralBlock } from '../../scripts/lib/zeroScaleClip.mjs';
 import { bytesEqual, check, fc } from './helpers/fc.js';
 import { lz4Encode } from './helpers/lz4.js';

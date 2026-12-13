@@ -10,7 +10,7 @@ import { compressSource2Resource } from '../../src/lib/source2ResourceCompressio
 import { walkBinaryKv3Strings } from '../../src/lib/source2Kv3Walker.js';
 import { readVpk } from '../../src/lib/vpkReader.js';
 import { writeVpk } from '../../src/lib/vpkWriter.js';
-import { decompressLz4Block } from '../../scripts/lib/lz4Block.mjs';
+import { decompressLz4Block } from '../../src/lib/lz4Block.js';
 import { lz4Encode } from './helpers/lz4.js';
 import { bytesEqual, check, fc } from './helpers/fc.js';
 import { buildKv3V5 } from './helpers/kv3.js';

@@ -1,5 +1,5 @@
 // Reference LZ4 block encoder for tests. It is written from the LZ4 block format spec, independently of
-// scripts/lib/lz4Block.mjs: sequences of [token][literal length ext][literals][offset][match length ext].
+// src/lib/lz4Block.js: sequences of [token][literal length ext][literals][offset][match length ext].
 // `plan` is a list of integers (from fast-check) that steers which back-reference offsets are tried, so
 // overlapping matches (offset < length) and far references are both generated.
 

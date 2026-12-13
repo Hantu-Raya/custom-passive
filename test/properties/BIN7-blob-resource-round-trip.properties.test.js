@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
 import test from 'node:test';
 import { zstdDecompressSync } from 'node:zlib';
-import { decompressLz4Block } from '../../scripts/lib/lz4Block.mjs';
+import { decompressLz4Block } from '../../src/lib/lz4Block.js';
 import { getSource2DataBlock, parseSource2Blocks, rebuildSource2Resource, uncompressSource2Resource } from '../../src/lib/source2BinaryKv3.js';
 import { check, fc } from './helpers/fc.js';
 import { buildKv3V5, kv } from './helpers/kv3.js';

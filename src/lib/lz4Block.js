@@ -1,7 +1,7 @@
 // Decodes one raw LZ4 block (no frame header). Stock Binary KV3 v5 buffers are
 // written as 16 KiB chained frames, which decode as a single block because
 // back-references may reach any earlier output.
-import { toUint8Array } from '../../src/lib/bytes.js';
+import { toUint8Array } from './bytes.js';
 
 export function decompressLz4Block(input, uncompressedSize) {
   const src = toUint8Array(input, 'LZ4 block');

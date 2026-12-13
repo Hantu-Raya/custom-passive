@@ -9,7 +9,7 @@ import { assertCompletePassiveFlagOffsets, readPassiveFlagTemplate } from '../sr
 import { buildCompressedCustomPassivePackage, buildCustomPassivePackage, OUTPUT_VDATA_PATH } from '../src/lib/packageBuilder.js';
 import { parseSource2Blocks, uncompressSource2Resource } from '../src/lib/source2BinaryKv3.js';
 import { KV3_EMPTY_STRING_ID, KV3_TYPE, walkBinaryKv3Strings } from '../src/lib/source2Kv3Walker.js';
-import { decompressLz4Block } from '../scripts/lib/lz4Block.mjs';
+import { decompressLz4Block } from '../src/lib/lz4Block.js';
 import { lz4LiteralBlock, readClipScales, zeroScaleClip } from '../scripts/lib/zeroScaleClip.mjs';
 import { compressSource2Resource, uncompressSource2ResourceZstd } from '../src/lib/source2ResourceCompression.js';
 import { abilitiesEditsFor, blankAbilitiesFields, loadRemovalUnits, buildRemovalFiles, buildTracerRemovalVdata, describeFilePaths, mergeIntoCustomPassiveVpk, patchAbilitiesInFiles, patchAbilitiesVdata, REMOVAL_EDITS, REMOVAL_ID_ALIASES } from '../src/lib/removalEdits.js';

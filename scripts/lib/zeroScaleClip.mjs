@@ -9,7 +9,7 @@
 import { toUint8Array } from '../../src/lib/bytes.js';
 import { parseSource2Blocks, rebuildSource2Resource } from '../../src/lib/source2BinaryKv3.js';
 import { KV3_TYPE, walkBinaryKv3Strings } from '../../src/lib/source2Kv3Walker.js';
-import { decompressLz4Block } from './lz4Block.mjs';
+import { decompressLz4Block } from '../../src/lib/lz4Block.js';
 
 const HEADER_SIZE = 120;
 const LZ4 = 1;

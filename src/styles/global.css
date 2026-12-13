@@ -1509,6 +1509,9 @@ a:focus-visible {
   .build-panel .build-template-details div { padding-block: 3px; }
   .build-panel .gamebanana-template-link,
   .page-footer { margin-top: 4px; }
+  /* The status line above the details already says this; on a short screen the copy pushes the panel past the
+     bottom (the SHOP · REMOVAL switch took the room it used to have). */
+  .build-panel .build-details-status { display: none; }
 }
 
 @media (max-width: 960px) {

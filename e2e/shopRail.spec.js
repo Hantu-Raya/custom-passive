@@ -8,12 +8,12 @@ import { PRESET_TEMPLATE_IDS, REQUIRED_GAMEBANANA_TEMPLATE, getPresetTemplate } 
 import { readPassiveFlagTemplate } from '../src/lib/source2PassiveFlags.js';
 import { uncompressSource2Resource } from '../src/lib/source2BinaryKv3.js';
 import { readVpk } from '../src/lib/vpkReader.js';
+import { requiredTemplateArchive } from './helpers/templateArchive.js';
 
 const FIXTURE_BASE = new URL('./fixtures/deadlock-api/', import.meta.url);
 const HEROES = JSON.parse(await readFile(new URL('heroes.json', FIXTURE_BASE), 'utf8'));
 const STATS = Object.fromEntries(await Promise.all(['all', 'silver', 'abrams'].map(async (hero) => [hero, JSON.parse(await readFile(new URL(`item-stats-${hero}.json`, FIXTURE_BASE), 'utf8'))])));
-const REQUIRED_TEMPLATE_UPLOAD = process.env.CUSTOM_PASSIVE_TEMPLATE_ARCHIVE
-  || `G:/SteamLibrary/steamapps/common/Deadlock/game/citadel/addons/${REQUIRED_GAMEBANANA_TEMPLATE.fileName}`;
+const REQUIRED_TEMPLATE_UPLOAD = requiredTemplateArchive();
 const STORAGE_KEY = 'custom-passive:selected-items:v2';
 const RAIL = [
   ['selected', 'Selected'], ['popular', 'Popular'], ['all', 'All Items'],

@@ -1,12 +1,25 @@
 import { expect, test } from '@playwright/test';
 import { PRESET_TEMPLATE_IDS, REQUIRED_GAMEBANANA_TEMPLATE, getPresetTemplate } from '../src/lib/presetTemplates.js';
+import { requiredTemplateArchive } from './helpers/templateArchive.js';
 
 test.beforeEach(async ({ page }) => {
   await page.route('https://api.deadlock-api.com/**', (route) => route.abort());
 });
 
-const REQUIRED_TEMPLATE_UPLOAD = process.env.CUSTOM_PASSIVE_TEMPLATE_ARCHIVE
-  || `G:/SteamLibrary/steamapps/common/Deadlock/game/citadel/addons/${REQUIRED_GAMEBANANA_TEMPLATE.fileName}`;
+const REQUIRED_TEMPLATE_UPLOAD = requiredTemplateArchive();
+
+// Text that changes with every GameBanana batch, web build or clock tick, but not with the layout. Masked so a new
+// batch or deploy never changes a baseline; the layout around it is still compared.
+function batchText(page) {
+  return [
+    page.locator('.template-gate-details dd'),
+    page.getByTestId('template-gate-web-state'),
+    page.getByTestId('verification-template'),
+    page.getByTestId('web-version'),
+    page.locator('.build-status'),
+    page.locator('.catalog-supporter-track')
+  ];
+}
 
 async function linkTemplate(page, presetId = PRESET_TEMPLATE_IDS.PASSIVE_ONLY) {
   const preset = getPresetTemplate(presetId);
@@ -46,13 +59,13 @@ test('template gate dialog stays unchanged', async ({ page }) => {
   await page.waitForLoadState('networkidle');
   const dialog = page.locator('[data-testid="template-gate"] section');
   await expect(dialog).toBeVisible();
-  await expect(dialog).toHaveScreenshot('template-gate.png');
+  await expect(dialog).toHaveScreenshot('template-gate.png', { mask: batchText(page) });
 });
 
 test('build panel stays unchanged', async ({ page }) => {
   await openShop(page);
   await parkMouse(page);
-  await expect(page.locator('.build-panel')).toHaveScreenshot('build-panel.png');
+  await expect(page.locator('.build-panel')).toHaveScreenshot('build-panel.png', { mask: batchText(page) });
 });
 
 test('supporter footer stays unchanged', async ({ page }) => {
@@ -101,5 +114,5 @@ test('compact viewport keeps the footer in view', async ({ page }) => {
   const footer = page.locator('.catalog-support-footer');
   await expect(footer).toBeVisible();
   await expect.poll(() => footer.evaluate((element) => element.getBoundingClientRect().bottom - window.innerHeight)).toBeLessThanOrEqual(0);
-  await expect(page.locator('body')).toHaveScreenshot('compact.png');
+  await expect(page.locator('body')).toHaveScreenshot('compact.png', { mask: batchText(page) });
 });

@@ -3,14 +3,14 @@ import { DEADLOCK_ITEMS, TIER_COSTS } from '../src/data/deadlockItems.generated.
 import { PRESET_TEMPLATE_IDS, REQUIRED_GAMEBANANA_TEMPLATE, getPresetTemplate } from '../src/lib/presetTemplates.js';
 import { CATEGORY_TIER_COLUMNS } from '../src/lib/tierBoard.js';
 import { expectRectNear, loadReferenceAnchors, rectOf } from './helpers/shopGeometry.js';
+import { requiredTemplateArchive } from './helpers/templateArchive.js';
 
 test.beforeEach(async ({ page }) => {
   await page.route('https://api.deadlock-api.com/**', (route) => route.abort());
 });
 
 const ANCHORS = loadReferenceAnchors();
-const REQUIRED_TEMPLATE_UPLOAD = process.env.CUSTOM_PASSIVE_TEMPLATE_ARCHIVE
-  || `G:/SteamLibrary/steamapps/common/Deadlock/game/citadel/addons/${REQUIRED_GAMEBANANA_TEMPLATE.fileName}`;
+const REQUIRED_TEMPLATE_UPLOAD = requiredTemplateArchive();
 const centre = ({ x, y, w, h }) => ({ x: x + w / 2, y: y + h / 2 });
 const normalise = (point, origin, unit) => ({ x: (point.x - origin.x) / unit, y: (point.y - origin.y) / unit });
 

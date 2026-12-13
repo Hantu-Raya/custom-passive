@@ -8,14 +8,14 @@ import { extractArchiveMember } from '../src/lib/archiveExtractor.js';
 import { readPassiveFlagTemplate } from '../src/lib/source2PassiveFlags.js';
 import { uncompressSource2Resource } from '../src/lib/source2BinaryKv3.js';
 import { readVpk } from '../src/lib/vpkReader.js';
+import { requiredTemplateArchive } from './helpers/templateArchive.js';
 
 test.beforeEach(async ({ page }) => {
   await page.route('https://api.deadlock-api.com/**', (route) => route.abort());
 });
 
 const ITEM_IDS = DEADLOCK_ITEMS.map((item) => item.id);
-const REQUIRED_TEMPLATE_UPLOAD = process.env.CUSTOM_PASSIVE_TEMPLATE_ARCHIVE
-  || `G:/SteamLibrary/steamapps/common/Deadlock/game/citadel/addons/${REQUIRED_GAMEBANANA_TEMPLATE.fileName}`;
+const REQUIRED_TEMPLATE_UPLOAD = requiredTemplateArchive();
 const TEMPLATE_VERIFICATION_STORAGE_KEY = 'custom-passive:template-verification:v1';
 const SELECTED_ITEMS_STORAGE_KEY = 'custom-passive:selected-items:v2';
 const TEMPLATE_VERIFICATION_TTL_MS = 12 * 60 * 60 * 1000;
@@ -209,6 +209,8 @@ test('downloads a compressed archive with browser-selected passive flag bytes', 
 });
 
 test('loads verified GameBanana presets before building', async ({ page }) => {
+  // Tall enough that the details keep their copy of the status (a short screen drops it; see below).
+  await page.setViewportSize({ width: 1600, height: 900 });
   await page.goto('/custom-passive/');
   await waitForHydration(page);
   const passiveOnly = getPresetTemplate(PRESET_TEMPLATE_IDS.PASSIVE_ONLY);
@@ -226,6 +228,12 @@ test('loads verified GameBanana presets before building', async ({ page }) => {
   await expect(page.getByRole('status')).toHaveAttribute('title', completeStatus);
   await expect(page.locator('.build-details-status dd')).toBeVisible();
   await expect(page.locator('.build-details-status dd')).toHaveText(completeStatus);
+  // On a short screen the copy goes so the panel fits; the status line above still holds the whole text.
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await expect(page.locator('.build-details-status dd')).toBeHidden();
+  await expect(page.getByRole('status')).toBeVisible();
+  await expect(page.getByRole('status')).toHaveText(completeStatus);
+  await page.setViewportSize({ width: 1600, height: 900 });
   await expect(page.getByTestId('preset-template-archive-sha')).toHaveText(REQUIRED_GAMEBANANA_TEMPLATE.sha256);
   await expect(page.getByTestId('preset-template-sha')).toHaveText(passiveOnly.templateSha256);
   await expect(page.getByTestId('output-filename')).toHaveText(passiveOnly.archiveOutputFileName);

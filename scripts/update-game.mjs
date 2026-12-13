@@ -235,7 +235,7 @@ export async function updateGame(options = {}) {
       report.review.push({
         kind: 'pins', key, explained: entry.explained,
         summary: `${key}: +${count(entry.added)} -${count(entry.removed)} ~${count(entry.changed)} records (${Object.keys(entry.added).concat(Object.keys(entry.removed), Object.keys(entry.changed)).slice(0, 3).join(', ')})`,
-        detail: PINS_DIFF_PATH, accept: 'npm run update:game -- --accept-pins', decline: 'add the record to HERO_GUN_SKIP (or the edit\'s rule) in scripts/generate-removal-template.mjs'
+        detail: PINS_DIFF_PATH, accept: 'npm run update:game -- --accept-pins', decline: key.startsWith('units.') ? 'the unit changed in the game: check the card in game before accepting' : 'add the record to HERO_GUN_SKIP (or the edit\'s rule) in scripts/generate-removal-template.mjs'
       });
     }
     report.changedFiles = changedPaths().length;

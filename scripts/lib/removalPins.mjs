@@ -1,10 +1,14 @@
-// scripts/removalPins.json: the reviewed records (and their field counts) of each abilities edit in
-// scripts/generate-removal-template.mjs. Shared with the update command and tests.
+// scripts/removalPins.json: the reviewed records of each abilities edit (record -> field count) and of each
+// npc_units effect (`units.<unit>.<effect>`: record -> slot count) in scripts/generate-removal-template.mjs. Shared with the update command and tests.
 
-// Record-level difference between the pins and this run, per edit key: { added, removed, changed, explained }.
-// "explained" (safe to accept without a person) only when the edit is `bindable`, nothing was removed or changed
-// shape, and every added record is bound to a hero in heroes.vdata. Anything else needs the owner.
-export function pinsDiff(pinned, current, bound, bindableKeys) {
+// Record-level difference between the pins and this run, per key: { added, removed, changed, explained }.
+// "explained" (safe to accept without a person):
+// - an abilities edit in `bindableKeys`: nothing removed or reshaped, and every added record is bound to a hero in
+//   heroes.vdata (`bound`; null when it couldn't be read, which explains nothing);
+// - a unit effect in `patternKeys` (records found by name pattern, like jungle camps): nothing reshaped, and every
+//   added record has a count some pinned record already has. Records of such a unit may also go.
+// Anything else needs the owner.
+export function pinsDiff(pinned, current, bound, bindableKeys, { patternKeys = new Set() } = {}) {
   const out = {};
   for (const key of new Set([...Object.keys(pinned), ...Object.keys(current)])) {
     const was = pinned[key] || {};
@@ -13,8 +17,11 @@ export function pinsDiff(pinned, current, bound, bindableKeys) {
     const removed = Object.fromEntries(Object.entries(was).filter(([record]) => !(record in now)));
     const changed = Object.fromEntries(Object.entries(now).filter(([record, count]) => record in was && was[record] !== count).map(([record, count]) => [record, [was[record], count]]));
     if (Object.keys(added).length + Object.keys(removed).length + Object.keys(changed).length === 0) continue;
-    const explained = bindableKeys.has(key) && bound !== null && Object.keys(removed).length === 0 && Object.keys(changed).length === 0
-      && Object.keys(added).every((record) => bound.has(record));
+    const reshaped = Object.keys(changed).length > 0;
+    const known = new Set(Object.values(was));
+    const explained = !reshaped && (patternKeys.has(key)
+      ? known.size > 0 && Object.values(added).every((count) => known.has(count))
+      : bindableKeys.has(key) && bound !== null && Object.keys(removed).length === 0 && Object.keys(added).every((record) => bound.has(record)));
     out[key] = { added, removed, changed, explained };
   }
   return out;

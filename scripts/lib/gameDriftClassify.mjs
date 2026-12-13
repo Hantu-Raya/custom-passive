@@ -110,6 +110,8 @@ export function classifyDrift({ changes, before, after, overridden = {}, candida
     .filter(([vdata, named]) => named.has(path) && !reviewed.includes(vdata)).map(([vdata]) => ({ path, vdata })))
     .sort((a, b) => (a.path + a.vdata < b.path + b.vdata ? -1 : 1));
   const classified = changes.map((change) => {
+    const named = stop.filter((item) => item.vdata === change.path).map((item) => item.path);
+    if (named.length) return { path: change.path, class: 'stop', why: `names ${named.join(', ')}, which a card overrides` };
     const [name, why] = classifyChange(change, { unitDiff, abilityDiff, textError });
     return { path: change.path, class: name, why };
   });

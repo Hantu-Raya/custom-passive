@@ -171,8 +171,9 @@ export function driftIssue(status, cards) {
     '',
     '## Done when',
     '',
-    `- A PR from \`game-update/${status.gt.build ?? '<build>'}\` is open and CI is green.`,
-    '- The PR body lists any in-game checks still owed.',
+    ...(status.triage?.class === 'stop'
+      ? ['- The `stop` lines are posted here and the owner is asked to review them. The update itself waits for the next triage.']
+      : [`- A PR from \`game-update/${status.gt.build ?? '<build>'}\` is open and CI is green.`, '- The PR body lists any in-game checks still owed.']),
     '- After the merge, the watcher closes this issue on its next run, when every file above matches the manifest.',
     ''
   ];

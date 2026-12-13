@@ -144,6 +144,7 @@ test('a vdata naming an overridden particle is stop until that referrer is revie
   const triage = classifyDrift({ changes: [change(ABILITIES)], before: BEFORE, after: named, overridden: { [OVERRIDDEN]: ['models/x.vmdl_c'] } });
   assert.equal(triage.class, 'stop');
   assert.deepEqual(triage.stop, [{ path: OVERRIDDEN, vdata: ABILITIES }]);
+  assert.equal(triage.changes[0].class, 'stop');
   const reviewed = classifyDrift({ changes: [change(ABILITIES)], before: BEFORE, after: named, overridden: { [OVERRIDDEN]: ['models/x.vmdl_c', ABILITIES] } });
   assert.equal(reviewed.class, 'regen');
 });
@@ -172,6 +173,8 @@ test('the drift issue shows the triage per file and the stop steps', () => {
   assert.match(stopIssue, new RegExp(`- stop ${OVERRIDDEN} is named by ${ABILITIES}`));
   assert.match(stopIssue, /Do not run `update:game`/);
   assert.doesNotMatch(stopIssue, /npm run doctor/);
+  assert.doesNotMatch(stopIssue, /game-update\//);
+  assert.match(regenIssue, /game-update\/9999/);
 
   // Without a triage the issue is as before.
   assert.doesNotMatch(driftIssue(status, CARDS), /Triage/);

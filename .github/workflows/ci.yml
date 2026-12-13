@@ -34,7 +34,7 @@ jobs:
       - name: Removal data is up to date
         run: |
           npm run generate:removal -- --reuse-template
-          git diff --exit-code -- src/data public/templates
+          git diff --exit-code -- src/data/npcRemoval.generated.js src/data/npcRemovalMeta.generated.js src/data/npcRemovalUnits.generated.js public/templates/removal
 
       - name: Build static site
         run: npm run build

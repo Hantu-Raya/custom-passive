@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
 import test from 'node:test';
 import { decompressLz4Block } from '../../src/lib/lz4Block.js';
-import { readClipScales, zeroScaleClip } from '../../scripts/lib/zeroScaleClip.mjs';
+import { readClipScales, zeroScaleClip } from '../../src/lib/zeroScaleClip.js';
 import { parseSource2Blocks } from '../../src/lib/source2BinaryKv3.js';
 import { bytesEqual, check, fc } from './helpers/fc.js';
 import { buildKv3V5, kv, TYPE } from './helpers/kv3.js';

@@ -12,14 +12,14 @@ import { uncompressSource2Resource } from '../src/lib/source2BinaryKv3.js';
 import { KV3_TYPE, walkBinaryKv3Strings } from '../src/lib/source2Kv3Walker.js';
 import { decompressLz4Block } from '../src/lib/lz4Block.js';
 import { npcRemovalAllSource, npcRemovalMetaSource, npcRemovalUnitsSource } from './lib/npcRemovalSource.mjs';
-import { zeroScaleClip } from './lib/zeroScaleClip.mjs';
-import { patchKv3Doubles } from './lib/patchKv3Doubles.mjs';
+import { zeroScaleClip } from '../src/lib/zeroScaleClip.js';
+import { patchKv3Doubles } from '../src/lib/patchKv3Doubles.js';
 import { subsetFont } from './lib/subsetFont.mjs';
 import { zstdDecompressSync } from 'node:zlib';
 import { findEnvironment, readClientVersion } from './lib/environment.mjs';
 import { collectInputs, readGameManifest, writeGameManifestSection } from './lib/gameManifest.mjs';
 import { pinsDiff } from './lib/removalPins.mjs';
-import { UNITS, collectUnitSlots, hitSpark, ownKeys, unitPinKey, weaponKey } from '../src/lib/removalRules.js';
+import { MATERIAL_EDITS, SNOW_CARVERS, SNOW_CARVER_SCHEMA, SNOW_VMAT, SNOWFALL_VMAT, UNITS, collectUnitSlots, hitSpark, ownKeys, unitPinKey, weaponKey } from '../src/lib/removalRules.js';
 
 const ENVIRONMENT = findEnvironment();
 const MODS_REPO = ENVIRONMENT.modsRepo;
@@ -148,7 +148,7 @@ const PARTICLE_OVERRIDES = Object.freeze({
   }
 });
 
-// Death animations replaced by a copy with every bone at scale 0 (scripts/lib/zeroScaleClip.mjs): the unit vanishes
+// Death animations replaced by a copy with every bone at scale 0 (src/lib/zeroScaleClip.js): the unit vanishes
 // as its death starts and stays gone, since the graph holds the clip's last frame. Only clips a unit's death states
 // play: the Guardian graph (animgraphs/animgraph2/npc_units/t1/t1_brazier_guardian.vnmgraph) picks one of its three
 // falls; the Walker graph plays death, then death_end_loop. The Guardian's *_end_loop clips are unused.
@@ -183,15 +183,8 @@ const CLIP_TEMPLATE_ROOT = 'templates/removal/clips';
 //   flake by g_flFlakeRadius. g_flFarClip = 1 culls every column and flake; g_flFlakeRadius = 0 leaves nothing to
 //   draw if one got through. client.dll also reads g_flFarClip on the CPU for the column grid.
 const FILE_TEMPLATE_ROOT = 'templates/removal/files';
-const SNOW_CARVERS = 'scripts/snow_carvers.vdata_c';
-const SNOW_CARVER_SCHEMA = 'CitadelSnowCarverDef_t';
-const SNOW_VMAT = 'materials/dev/citadel_snow.vmat_c';
-const SNOWFALL_VMAT = 'materials/dev/citadel_snowfall.vmat_c';
-// Float material parameters set per patched material; nothing else in the file may change.
-const MATERIAL_EDITS = Object.freeze({
-  [SNOW_VMAT]: Object.freeze({ g_flMaxHeight: -1.0e9, g_flMaxSnowDepth: 0.0 }),
-  [SNOWFALL_VMAT]: Object.freeze({ g_flFarClip: 1.0, g_flFlakeRadius: 0.0 })
-});
+// SNOW_CARVERS, SNOW_VMAT, SNOWFALL_VMAT and MATERIAL_EDITS live in src/lib/removalRules.js (the page patches the
+// player's own materials with them too).
 const FILE_OVERRIDES = Object.freeze({
   snow: { carvers: [SNOW_CARVERS], cover: [SNOW_VMAT], snowfall: [SNOWFALL_VMAT] }
 });

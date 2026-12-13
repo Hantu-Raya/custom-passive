@@ -99,3 +99,80 @@ test('the folder pick finds citadel from Deadlock, game or citadel, opening name
   assert.ok(Object.values(result.units).every((value) => value === true));
   await assert.rejects(readOwnFromFolder(folder('citadel', { 'pak01_dir.vpk': file('pak01_dir.vpk', pak.directory) })), /pak01_000\.vpk is missing from that folder/);
 });
+
+// A citadel folder handle over a vpkPair (or real files: name -> Blob).
+function folderOf(named) {
+  const file = (name) => ({ kind: 'file', name, getFile: async () => (named[name] instanceof Uint8Array ? new File([named[name]], name) : new File([named[name]], name)) });
+  return {
+    kind: 'directory',
+    name: 'citadel',
+    getDirectoryHandle: async () => { throw new Error('NotFound'); },
+    getFileHandle: async (name) => { if (!(name in named)) throw new Error('NotFound'); return file(name); },
+    values: () => { throw new Error('listed'); }
+  };
+}
+
+const ALL_CARDS = REMOVAL_EDITS.map((edit) => edit.id);
+async function sameAsTemplateMode(own, ids = ALL_CARDS) {
+  const mine = await buildRemovalFiles(ids, loadFromDisk, { ownNpcUnits: own });
+  const theirs = await buildRemovalFiles(ids, loadFromDisk);
+  assert.deepEqual(mine.map((file) => file.path), theirs.map((file) => file.path));
+  for (let index = 0; index < mine.length; index += 1) assert.ok(Buffer.from(mine[index].bytes).equals(Buffer.from(theirs[index].bytes)), mine[index].path);
+}
+
+test('the folder pick reads clips, snow and the empty particle too; from stock-shaped files the build equals template mode', async () => {
+  const { fullGamePak } = await import('../e2e/helpers/ownGamePak.js');
+  const { readOwnFromFolder } = await import('../src/lib/ownGame.js');
+  const pak = fullGamePak();
+  const own = await readOwnFromFolder(folderOf({ 'pak01_dir.vpk': pak.directory, ...pak.archives }));
+  assert.deepEqual(own.failed, {});
+  assert.ok(own.covered.includes(NPC_REMOVAL.emptyParticle) && own.covered.includes('scripts/snow_carvers.vdata_c'));
+  assert.deepEqual(Object.keys(own.files).sort(), [...Object.values(NPC_REMOVAL.clipOverrides).flatMap((unit) => Object.values(unit).flat().map((clip) => clip.path)), 'materials/dev/citadel_snow.vmat_c', 'materials/dev/citadel_snowfall.vmat_c', NPC_REMOVAL.emptyParticle].sort());
+  await sameAsTemplateMode(own);
+});
+
+test('a clip missing from the player\'s game turns off only its card', async () => {
+  const { fullGamePak } = await import('../e2e/helpers/ownGamePak.js');
+  const { readOwnFromFolder } = await import('../src/lib/ownGame.js');
+  const clip = NPC_REMOVAL.clipOverrides.guardians.body[0].path;
+  const pak = fullGamePak({ drop: [clip] });
+  const own = await readOwnFromFolder(folderOf({ 'pak01_dir.vpk': pak.directory, ...pak.archives }));
+  assert.match(own.failed[clip], /no longer has/);
+  const blocked = blocksWithOwnGame({ blocked: {}, staleFiles: {} }, REMOVAL_EDITS, own, { folderPick: true });
+  assert.equal(blocked['guardian-effects'], OWN_MISMATCH_REASON);
+  assert.equal(blocked['walker-effects'], undefined);
+});
+
+test('blocks: in folder mode a changed clip or snow material can come from the player\'s files', () => {
+  const clip = NPC_REMOVAL.clipOverrides.guardians.body[0].path;
+  const availability = {
+    blocked: { 'guardian-effects': STALE_REASON, snow: STALE_REASON },
+    staleFiles: { 'guardian-effects': ['scripts/npc_units.vdata_c', clip], snow: ['materials/dev/citadel_snow.vmat_c'] }
+  };
+  assert.equal(blocksWithOwnGame(availability, REMOVAL_EDITS, null)['guardian-effects'], STALE_REASON, 'two-file pick reads npc_units only');
+  assert.equal(blocksWithOwnGame(availability, REMOVAL_EDITS, null, { folderPick: true })['guardian-effects'], OWN_FILES_HINT);
+  assert.equal(blocksWithOwnGame(availability, REMOVAL_EDITS, null, { folderPick: true }).snow, OWN_FILES_HINT);
+  const units = Object.fromEntries(UNIT_CARDS.map((card) => [card.unit, true]));
+  const twoFiles = blocksWithOwnGame(availability, REMOVAL_EDITS, { units });
+  assert.equal(twoFiles['guardian-effects'], STALE_REASON);
+  const folder = blocksWithOwnGame(availability, REMOVAL_EDITS, { units, covered: [clip, 'materials/dev/citadel_snow.vmat_c'], failed: {} }, { folderPick: true });
+  assert.equal(folder['guardian-effects'], undefined);
+  assert.equal(folder.snow, undefined);
+});
+
+// The real install, when this machine has one: every card built from the player's own files equals template mode.
+test('the real install: all nine cards from the player\'s folder equal template mode', async (t) => {
+  const { findEnvironment } = await import('../scripts/lib/environment.mjs');
+  const { existsSync, openAsBlob, readdirSync } = await import('node:fs');
+  const path = await import('node:path');
+  const env = findEnvironment();
+  if (!existsSync(env.pak01)) return t.skip('No Deadlock install on this machine');
+  const citadel = path.dirname(env.pak01);
+  const names = readdirSync(citadel).filter((name) => /^pak01_(dir|\d{3})\.vpk$/.test(name));
+  const named = Object.fromEntries(await Promise.all(names.map(async (name) => [name, await openAsBlob(path.join(citadel, name))])));
+  const { readOwnFromFolder } = await import('../src/lib/ownGame.js');
+  const own = await readOwnFromFolder(folderOf(named));
+  assert.deepEqual(own.failed, {});
+  assert.ok(Object.values(own.units).every((value) => value === true));
+  await sameAsTemplateMode(own);
+});

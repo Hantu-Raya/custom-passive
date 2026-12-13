@@ -3,7 +3,8 @@
 // int32 string-id slot so callers can patch the value in a copy.
 // `onStrings` (optional) receives the string table before the walk starts.
 // `onNode` (optional) sees every node with the absolute offset of its type byte, so a caller can swap
-// same-size types (e.g. DOUBLE_ONE for DOUBLE_ZERO). Binary blobs (animation clips) are skipped, not read.
+// same-size types (e.g. DOUBLE_ONE for DOUBLE_ZERO). `onScalar` (optional) sees every scalar stored in a buffer
+// ({ path, type, slotOffset, size }), so a caller can read a number. Binary blobs (animation clips) are skipped, not read.
 // Used by /removal (generator, browser patching, tests) and by source2PassiveFlags.js (the one KV3 parser).
 import { toUint8Array } from './bytes.js';
 import { align, BINARY_KV3_HEADER_SIZE, parseSource2Blocks } from './source2BinaryKv3.js';
@@ -149,6 +150,7 @@ function walkValue(ctx, typeInfo, path) {
     const seg = ctx.buffer[scalar[0]];
     const slotOffset = ctx.dataBlockOffset + seg.absoluteBase + seg.offset;
     const raw = take(seg, scalar[1], scalar[0]);
+    ctx.onScalar?.({ path, type, slotOffset, size: scalar[1] });
     if (type === KV3_TYPE.STRING) {
       const stringId = new DataView(raw.buffer, raw.byteOffset, 4).getInt32(0, true);
       ctx.visit({ path, type, flag: typeInfo.flag, slotOffset, stringId, value: stringById(ctx, stringId) });
@@ -191,7 +193,7 @@ function walkArray(ctx, length, path) {
 }
 
 // visit({ path, type, flag, slotOffset, stringId, value }) is called for every string node.
-export function walkBinaryKv3Strings(resourceBytes, visit, { onNode, onStrings } = {}) {
+export function walkBinaryKv3Strings(resourceBytes, visit, { onNode, onStrings, onScalar } = {}) {
   const bytes = toUint8Array(resourceBytes, 'Source 2 resource');
   const dataBlock = parseSource2Blocks(bytes).find((block) => block.type === 'DATA');
   if (!dataBlock) fail('Compiled resource has no DATA block');
@@ -244,7 +246,8 @@ export function walkBinaryKv3Strings(resourceBytes, visit, { onNode, onStrings }
     objectLengths: buffer2.objectLengths,
     dataBlockOffset: dataBlock.offset,
     visit,
-    onNode
+    onNode,
+    onScalar
   };
   walkValue(ctx, readType(ctx), []);
   return { strings };

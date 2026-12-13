@@ -2,14 +2,15 @@ import { expect, test } from '@playwright/test';
 import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { PRESET_TEMPLATE_IDS, REQUIRED_GAMEBANANA_TEMPLATE, getPresetTemplate } from '../src/lib/presetTemplates.js';
-import { OWN_FILES_HINT, OWN_MISMATCH_REASON } from '../src/lib/gameStatus.js';
+import { OWN_FILES_HINT, OWN_MISMATCH_REASON, STALE_REASON } from '../src/lib/gameStatus.js';
 import { BUILD_INFO_PATH } from '../src/lib/downloadInfo.js';
 import { extractArchiveMember } from '../src/lib/archiveExtractor.js';
 import { readVpk } from '../src/lib/vpkReader.js';
 import { findEnvironment } from '../scripts/lib/environment.mjs';
 import { parseVpkDirectoryEntries } from '../src/lib/gamePak.js';
 import { gameStatus, mockGameStatus } from './helpers/gameStatus.js';
-import { RENAMED_KEY, asFile, ownGamePak } from './helpers/ownGamePak.js';
+import { RENAMED_KEY, asFile, fullGamePak, ownGamePak } from './helpers/ownGamePak.js';
+import { NPC_REMOVAL_META as NPC_REMOVAL } from '../src/data/npcRemovalMeta.generated.js';
 
 const NPC_UNITS = 'scripts/npc_units.vdata_c';
 const UNIT_CARDS = ['trooper-effects', 'guardian-effects', 'walker-effects', 'shrine-effects', 'patron-effects', 'jungle-effects', 'mid-boss-effects'];
@@ -118,7 +119,8 @@ test('the real install: npc_units from the player\'s pak01, reading only its sli
 // opened by name only (`listed` records any attempt to list a folder).
 async function fakeFolderPicker(page, pak, { citadel = true } = {}) {
   const base64 = (bytes) => Buffer.from(bytes).toString('base64');
-  await page.addInitScript(({ directory, archive, citadel }) => {
+  const named = { 'pak01_dir.vpk': base64(pak.directory), ...Object.fromEntries(Object.entries(pak.archives).map(([name, bytes]) => [name, base64(bytes)])) };
+  await page.addInitScript(({ named, citadel }) => {
     const bytes = (text) => Uint8Array.from(atob(text), (c) => c.charCodeAt(0));
     const file = (name, data) => ({ kind: 'file', name, getFile: async () => new File([bytes(data)], name) });
     const folder = (name, children) => ({
@@ -130,25 +132,65 @@ async function fakeFolderPicker(page, pak, { citadel = true } = {}) {
       queryPermission: async () => 'granted',
       requestPermission: async () => 'granted'
     });
-    const citadelFolder = folder('citadel', citadel ? { 'pak01_dir.vpk': file('pak01_dir.vpk', directory), 'pak01_000.vpk': file('pak01_000.vpk', archive) } : {});
+    const citadelFolder = folder('citadel', citadel ? Object.fromEntries(Object.entries(named).map(([name, data]) => [name, file(name, data)])) : {});
     window.showDirectoryPicker = async () => folder('Deadlock', { game: folder('game', { citadel: citadelFolder }) });
-  }, { directory: base64(pak.directory), archive: base64(pak.archive), citadel });
+  }, { named, citadel });
 }
 
 test('Chromium: one pick of the Deadlock folder finds citadel and builds from it', async ({ page, browserName }) => {
   test.skip(browserName !== 'chromium', 'showDirectoryPicker is Chromium only');
-  await fakeFolderPicker(page, ownGamePak());
+  await fakeFolderPicker(page, fullGamePak());
   await openRemoval(page);
   await expect(page.getByTestId('own-game-step')).toContainText('Pick your Deadlock folder');
   await page.getByTestId('own-game-folder').click();
-  await expect(page.getByTestId('own-game-state')).toHaveText("Unit removals are built from your game's unit data (pak01_000.vpk in your Deadlock folder).");
-  await expect(page.getByTestId('removal-off-trooper-effects')).toHaveCount(0);
+  await expect(page.getByTestId('own-game-state')).toHaveText('Removals are built from the files in your Deadlock folder: unit data, death animations and snow.');
+  await expect(page.getByTestId('own-game-mismatch')).toHaveCount(0);
+  await expect(page.locator('.rmEditOff')).toHaveCount(0);
   expect(await page.evaluate(() => window.__listed || false)).toBe(false);
+});
+
+// The game changed a Guardian death clip and the snow material: those cards wait for the site, unless the player
+// gives their folder, which holds the new files.
+const CLIP = NPC_REMOVAL.clipOverrides.guardians.body[0].path;
+const CLIP_AND_SNOW_STALE = gameStatus({
+  state: 'stale',
+  staleCards: ['guardian-effects', 'snow'],
+  changes: [
+    { path: CLIP, change: 'modified', was: { crc: '0000000001', size: 1 }, now: { crc: '0000000002', size: 1 }, cards: ['guardian-effects'] },
+    { path: 'materials/dev/citadel_snow.vmat_c', change: 'modified', was: { crc: '0000000001', size: 1 }, now: { crc: '0000000002', size: 1 }, cards: ['snow'] }
+  ]
+});
+
+test('Chromium: a changed death clip and snow material come from the player\'s folder', async ({ page, browserName }) => {
+  test.skip(browserName !== 'chromium', 'showDirectoryPicker is Chromium only');
+  await fakeFolderPicker(page, fullGamePak());
+  await openRemoval(page, CLIP_AND_SNOW_STALE);
+  await expect(page.getByTestId('removal-off-guardian-effects')).toHaveText(OWN_FILES_HINT);
+  await expect(page.getByTestId('removal-off-snow')).toHaveText(OWN_FILES_HINT);
+  await page.getByTestId('own-game-folder').click();
+  await expect(page.getByTestId('removal-off-guardian-effects')).toHaveCount(0);
+  await page.getByTestId('removal-edit-guardian-effects').click();
+  await page.getByTestId('removal-edit-snow').click();
+  const downloadPromise = page.waitForEvent('download');
+  await page.getByTestId('removal-build').click();
+  const download = await downloadPromise;
+  const preset = getPresetTemplate(PRESET_TEMPLATE_IDS.PASSIVE_ONLY);
+  const files = new Map(readVpk(await extractArchiveMember(readFileSync(await download.path()), 'own.7z', preset.outputFileName)).map((file) => [file.path, file.bytes]));
+  expect(files.has(CLIP)).toBe(true);
+  expect(files.has('materials/dev/citadel_snow.vmat_c')).toBe(true);
+  const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('custom-passive:last-download:v1')));
+  expect(saved.ownFiles).toEqual(expect.arrayContaining([NPC_UNITS, CLIP, 'materials/dev/citadel_snow.vmat_c']));
+});
+
+test('a changed death clip stays off where only the two-file pick exists', async ({ page, browserName }) => {
+  test.skip(browserName === 'chromium', 'Chromium has the folder pick');
+  await openRemoval(page, CLIP_AND_SNOW_STALE);
+  await expect(page.getByTestId('removal-off-guardian-effects')).toHaveText(STALE_REASON);
 });
 
 test('Chromium: a folder without the game files is refused, naming the folder to pick', async ({ page, browserName }) => {
   test.skip(browserName !== 'chromium', 'showDirectoryPicker is Chromium only');
-  await fakeFolderPicker(page, ownGamePak(), { citadel: false });
+  await fakeFolderPicker(page, fullGamePak(), { citadel: false });
   await openRemoval(page);
   await page.getByTestId('own-game-folder').click();
   await expect(page.getByTestId('own-game-error')).toHaveText('That folder has no pak01_dir.vpk. Pick the Deadlock folder, or Deadlock\\game\\citadel.');

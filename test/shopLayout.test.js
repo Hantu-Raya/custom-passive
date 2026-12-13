@@ -76,8 +76,7 @@ test('stock layout preserves panel size, flow, margins, and navigation order', (
       ? { fontSize: 28, marginLeft: 0, marginTop: -28, marginBottom: 26 }
       : { fontSize: 28, marginLeft: -15, marginTop: -31, marginBottom: 30 });
   }
-  assert.ok(Number.isSafeInteger(SHOP_LAYOUT.provenance.clientVersion));
-  assert.ok(SHOP_LAYOUT.provenance.clientVersion > 0);
+  assert.equal(SHOP_LAYOUT.provenance.clientVersion, undefined);
   assert.deepEqual(SHOP_LAYOUT.provenance.files.map((file) => file.path), [
     'panorama/styles/citadel_hud_hero_shop.vcss_c',
     'panorama/styles/citadel_shop_mods_filtered.vcss_c',

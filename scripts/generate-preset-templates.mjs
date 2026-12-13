@@ -17,7 +17,8 @@ import { readPassiveFlagSelectedItemIds } from '../src/lib/source2PassiveFlags.j
 import { uncompressSource2Resource } from '../src/lib/source2BinaryKv3.js';
 import { readVpk } from '../src/lib/vpkReader.js';
 import { injectStockExternalRefs } from './inject-stock-external-refs.mjs';
-import { findEnvironment } from './lib/environment.mjs';
+import { findEnvironment, readClientVersion } from './lib/environment.mjs';
+import { collectInputs, writeGameManifestSection } from './lib/gameManifest.mjs';
 import { findGameBananaArchive } from './lib/gamebananaArchive.mjs';
 
 // The Deadlock-mods-collection checkout (DEADLOCK_MODS_REPO overrides it).
@@ -272,3 +273,15 @@ for (const preset of PRESETS) {
   console.log(`${result.id}: wrote ${result.outputPath} (${result.bytes} bytes, template sha256 ${result.templateSha256})`);
 }
 await updateGeneratedTemplateHashes(results);
+
+// What this run read, for src/data/gameManifest.generated.json (scripts/lib/gameManifest.mjs): the stock
+// abilities.vdata_c whose external references are injected, and the mods repo sources and transforms.
+const modsInput = (file, role = 'read') => ({ path: `Deadlock-mods-collection/${path.relative(MODS_REPO, file).replace(/\\/g, '/')}`, file, role });
+writeGameManifestSection('presets', {
+  clientVersion: readClientVersion(CITADEL),
+  inputs: collectInputs({
+    citadel: CITADEL,
+    pak: [{ path: 'scripts/abilities.vdata_c', role: 'read' }],
+    external: [...new Set(PRESETS.flatMap((preset) => [preset.sourcePath, preset.transformPath]))].map((file) => modsInput(file))
+  })
+});

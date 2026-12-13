@@ -15,7 +15,8 @@ import { zeroScaleClip } from './lib/zeroScaleClip.mjs';
 import { patchKv3Doubles } from './lib/patchKv3Doubles.mjs';
 import { subsetFont } from './lib/subsetFont.mjs';
 import { zstdDecompressSync } from 'node:zlib';
-import { findEnvironment } from './lib/environment.mjs';
+import { findEnvironment, readClientVersion } from './lib/environment.mjs';
+import { collectInputs, readGameManifest, writeGameManifestSection } from './lib/gameManifest.mjs';
 
 const ENVIRONMENT = findEnvironment();
 const MODS_REPO = ENVIRONMENT.modsRepo;
@@ -678,7 +679,29 @@ async function main() {
   console.log(`Clips: ${Object.entries(clipOverrides).map(([unit, effects]) => `${unit} ${Object.values(effects).flat().map((clip) => `${clip.path.split('/').pop()} (${clip.bones} bones)`).join(', ')}`).join('; ')}.`);
   console.log(`Overrides: ${Object.entries(PARTICLE_OVERRIDES).map(([unit, effects]) => `${unit} ${Object.values(effects).flat().length}`).join(', ')}; abilities: ${Object.entries(abilityFields).map(([key, edits]) => `${key} ${edits.reduce((sum, edit) => sum + edit.fields.length, 0)} in ${edits.length}`).join(', ')}.`);
   console.log(`Generated ${GENERATED_PATH} from ${template.byteLength} template bytes.`);
-  if (!REUSE_TEMPLATE) await extractStyleAssets();
+  if (!REUSE_TEMPLATE) {
+    await extractStyleAssets();
+    writeGameManifestSection('removal', removalManifestSection(clipOverrides, fileOverrides));
+  } else if (!readGameManifest().sections.removal) {
+    fail('src/data/gameManifest.generated.json has no removal section; run without --reuse-template once');
+  }
+}
+
+// What this run read from the install, for src/data/gameManifest.generated.json (scripts/lib/gameManifest.mjs).
+function removalManifestSection(clipOverrides, fileOverrides) {
+  const unitsOf = (byUnit, toPaths) => Object.entries(byUnit).flatMap(([unit, effects]) => Object.values(effects).flat().map((entry) => ({ path: toPaths(entry), units: [unit] })));
+  const pak = [
+    { path: VPK_MEMBER, role: 'patched-from', units: UNITS.map((unit) => unit.id) },
+    { path: EMPTY_PARTICLE, role: 'ships-whole' },
+    ...unitsOf(PARTICLE_OVERRIDES, (entry) => entry).map((entry) => ({ ...entry, role: 'overridden' })),
+    ...unitsOf(clipOverrides, (clip) => clip.path).map((entry) => ({ ...entry, role: 'patched-from' })),
+    ...unitsOf(fileOverrides, (file) => file.path).map((entry) => ({ ...entry, role: entry.path === SNOW_CARVERS ? 'overridden' : 'patched-from' })),
+    ...PAK_IMAGES.map((image) => ({ path: `panorama/images/${image}`, role: 'asset' }))
+  ];
+  return {
+    clientVersion: readClientVersion(CITADEL),
+    inputs: collectInputs({ citadel: CITADEL, pak, loose: GAME_FONTS.map((font) => ({ path: `panorama/fonts/${font}`, role: 'asset' })) })
+  };
 }
 
 await main();

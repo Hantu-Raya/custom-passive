@@ -166,6 +166,7 @@ After any Deadlock patch: `npm run doctor`, then `npm run update:game`. Follow `
 - Exit 0: done (`--open-pr` opens the PR). Exit 10: review items in `.tmp/update-summary.md`; an agent may run `--accept-pins` only when every pins item says `explained: true`. Exit 20: machine not ready, fix the printed line. Exit 1: a step failed, read its log in `.tmp/update/`.
 - Hero card records are pinned in `scripts/removalPins.json` (record -> field count); change it only with `--accept-pins`. `UNITS` counts in the Removal generator are still pinned in code.
 - In-game checks named in the summary are the owner's; list them in the PR before merging.
+- `npm run game:drift` needs no game: it checks the manifest's pak01 inputs against GameTracking (`--gt [clone]` for a local clone, `--replay A..B` over its history) and writes `.tmp/game-status.json` and the drift issue body `.tmp/game-drift.md`. Loose files and the mods repo are not in GameTracking; only `update:game` checks those.
 
 ## Verification
 
@@ -176,6 +177,7 @@ npm run test:e2e  # Playwright, http://127.0.0.1:4321/custom-passive/
 npm run check     # generate:data + generate:presets + generate:removal + test + build + test:e2e
 npm run doctor    # what the generators found on this machine, and the fix for anything missing
 npm run update:game  # the game-update procedure (docs/game-update.md)
+npm run game:drift   # which shipped game files changed, from GameTracking (no game needed)
 ```
 
 - After `npm run build` or a generator runs next to `npm run dev`, the dev server can fail with "Failed to fetch dynamically imported module .../.vite/deps/7z-wasm.js" (stale dependency cache) or 404 recreated public files. Restart it before trusting a failing e2e run. To test what Pages serves, `npm run build && npm run preview` and point Playwright's `baseURL` at it.

@@ -121,29 +121,25 @@ export const UNITS = Object.freeze([
 ]);
 
 
-// Every record name in a compiled npc_units.vdata_c, for units given by recordPattern.
-function recordNames(template) {
-  const names = new Set();
-  walkBinaryKv3Strings(template, (node) => names.add(node.path[0]));
-  return [...names];
-}
-
-// The string slots of every unit effect in `template` (an uncompressed npc_units.vdata_c), and the pins they imply:
+// The string slots of every unit effect, and the pins they imply:
 // { slots: { unit: { effect: [slot] } }, pins: { 'units.<unit>.<effect>': { record: count } } }. A record whose
 // values are all blank in stock is pinned at 0. Throws on a value that is not a particle string.
-export function collectUnitSlots(template) {
-  const names = recordNames(template);
-  const units = UNITS.map((unit) => ({ ...unit, records: unit.records || names.filter((name) => unit.recordPattern.test(name)) }));
+// `walkStrings(visit)` calls visit({ path, type, value, slotOffset?, stringId? }) (type 'string' for strings) for every string in the file: the
+// binary walker over a compiled npc_units.vdata_c (collectUnitSlots), or a KV3 text tree (the drift triage).
+export function collectUnitSlotsFrom(walkStrings) {
+  const names = new Set();
+  walkStrings((node) => names.add(node.path[0]));
+  const units = UNITS.map((unit) => ({ ...unit, records: unit.records || [...names].filter((name) => unit.recordPattern.test(name)) }));
   const unitByRecord = new Map(units.flatMap((unit) => unit.records.map((record) => [record, unit])));
   const slots = Object.fromEntries(units.map((unit) => [unit.id, Object.fromEntries(unit.effects.map((effect) => [effect.id, []]))]));
   const counts = Object.fromEntries(units.flatMap((unit) => unit.effects.map((effect) => [unitPinKey(unit.id, effect.id), {}])));
-  walkBinaryKv3Strings(template, (node) => {
+  walkStrings((node) => {
     const unit = unitByRecord.get(node.path[0]);
     if (!unit) return;
     for (const effect of unit.effects) {
       if (!effect.match(node.path)) continue;
       const where = `${unit.id}.${effect.id} ${node.path.join('/')}`;
-      if (node.type !== KV3_TYPE.STRING) throw new Error(`${where} is type ${node.type}, expected string`);
+      if (node.type !== 'string') throw new Error(`${where} is type ${node.type}, expected string`);
       const count = counts[unitPinKey(unit.id, effect.id)];
       count[node.path[0]] = count[node.path[0]] || 0;
       // Already blank in stock (e.g. m_MeleeSwingParticle on the ranged troopers): nothing to remove.
@@ -165,6 +161,11 @@ export function collectUnitSlots(template) {
   }
   const sortedRecords = (map) => Object.fromEntries(Object.entries(map).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)));
   return { slots, pins: Object.fromEntries(Object.entries(counts).map(([key, map]) => [key, sortedRecords(map)])) };
+}
+
+// collectUnitSlotsFrom over a compiled (uncompressed) npc_units.vdata_c.
+export function collectUnitSlots(template) {
+  return collectUnitSlotsFrom((visit) => walkBinaryKv3Strings(template, (node) => visit({ ...node, type: node.type === KV3_TYPE.STRING ? 'string' : node.type })));
 }
 
 // Units whose effects in `pins` (from collectUnitSlots) all match `pinned` (scripts/removalPins.json):
@@ -239,4 +240,104 @@ export function isSnowCarverFile(stock) {
     if (node.path.length === 1 && node.path[0] === 'generic_data_type' && node.value === SNOW_CARVER_SCHEMA) found = true;
   });
   return found;
+}
+
+// A gun's bullet trail (also the own-view and charged-shot trails some heroes have), muzzle flash and where a shot
+// lands (hitSpark). Blood on a hit hero stays.
+export const gunEffects = (p) => weaponKey('m_szBulletTravelTracerParticle')(p) || weaponKey('m_szSelfBulletTravelTracerParticle')(p)
+  || weaponKey('m_szChargedBulletTravelTracerParticle')(p) || weaponKey('m_szMuzzleFlashEffectName')(p) || hitSpark(p);
+// Hero melee: the swing and hit of the light, heavy and air heavy attacks. The heavy wind-up (m_HoldBeginEffect,
+// m_MeleeAttackParticle, m_MeleeActivateParticle) warns of the strike and stays, and so do the parry effects.
+export const MELEE_ATTACKS = Object.freeze(['EAttackType_Light', 'EAttackType_Heavy', 'EAttackType_HeavyAir']);
+export const meleeEffects = (p) => p.length === 4 && p[1] === 'm_mapAttacks' && MELEE_ATTACKS.includes(p[2])
+  && (p[3] === 'm_MeleeSwingParticle' || p[3] === 'm_MeleeImpactParticle');
+// Weapon-type records that are not a hero's gun: the Walker's and Patron's guns (their own cards), the base turret,
+// and abilities that fire through a weapon record.
+export const HERO_GUN_SKIP = Object.freeze(new Set([
+  'citadel_weapon_bosstier2_set',
+  'citadel_weapon_bosstier3_set',
+  'citadel_weapon_base_defense_turret',
+  'ability_artist_pullbrush',
+  'ability_chessmaster_knightbuff_trigger',
+  'ability_chessmaster_movechesspiece',
+  'weapon_alternative_rmb+lmb_activate',
+  'weapon_alternative_rmb_activate'
+]));
+// Each edit picks its records by name (`records`) or by m_eAbilityType (`abilityType`, minus `skip`; only records
+// with a matching field), then blanks every matching field. The records and their field counts are pinned in
+// scripts/removalPins.json: a new hero or a changed weapon stops generation until someone reviews it
+// (`--accept-pins` accepts this run's list). `bindable` edits may count an added record as "explained" when
+// heroes.vdata binds it to a hero (see pinsDiff).
+export const ABILITY_EDITS = Object.freeze({
+  walkers: {
+    // The Walker's gun: bullet trail, muzzle flash and the spark per surface.
+    gun: { records: ['citadel_weapon_bosstier2_set'], match: gunEffects }
+  },
+  patrons: {
+    // The Patron's gun, the same nine fields.
+    gun: { records: ['citadel_weapon_bosstier3_set'], match: gunEffects }
+  },
+  heroes: {
+    // Every hero gun, alt-fire guns included (and the weapon_base records they were built from).
+    gun: { abilityType: 'EAbilityType_Weapon', skip: HERO_GUN_SKIP, match: gunEffects, bindable: true },
+    melee: { abilityType: 'EAbilityType_Melee', match: meleeEffects, bindable: true },
+    // The line between a hero and the zipline, and the speed lines while riding. The path preview (where you will
+    // attach) and the knockdown-protection buff stay.
+    zipline: {
+      records: ['citadel_ability_zip_line', 'ability_deadpack_zip_line'],
+      match: ownKeys('m_ZipLineTetherParticle', 'm_ZipLineTetherAttachParticle', 'm_ZipLineTetherStartParticle', 'm_ZipLineSpeedParticle')
+    }
+  }
+});
+
+// The fields each abilities edit blanks: { '<unit>.<edit>': [{ record, fields: [path] }] }, from a walk over the
+// strings of an abilities.vdata (binary: a preset template; text: GameTracking). Throws when a named record has
+// nothing to blank, or a matched value is not a particle.
+export function abilityFieldsFrom(walkStrings) {
+  const abilityType = new Map();
+  walkStrings((node) => {
+    if (node.path.length === 2 && node.path[1] === 'm_eAbilityType') abilityType.set(node.path[0], node.value);
+  });
+  const found = {};
+  for (const [unit, edits] of Object.entries(ABILITY_EDITS)) {
+    for (const [id, edit] of Object.entries(edits)) {
+      const key = `${unit}.${id}`;
+      const takes = edit.records
+        ? (record) => edit.records.includes(record)
+        : (record) => abilityType.get(record) === edit.abilityType && !edit.skip?.has(record);
+      const byRecord = new Map();
+      walkStrings((node) => {
+        if (!takes(node.path[0]) || !edit.match(node.path)) return;
+        if (node.type !== 'string') throw new Error(`${node.path.join('/')} is type ${node.type}, expected string`);
+        // Already blank in stock: nothing to remove.
+        if (node.value === '') return;
+        if (!node.value.endsWith('.vpcf')) throw new Error(`${node.path.join('/')} is ${JSON.stringify(node.value)}, expected a particle`);
+        if (!byRecord.has(node.path[0])) byRecord.set(node.path[0], []);
+        byRecord.get(node.path[0]).push(node.path.slice(1).join('/'));
+      });
+      const missing = (edit.records || []).filter((record) => !byRecord.has(record));
+      if (missing.length > 0) throw new Error(`${key} found nothing in ${missing.join(', ')}`);
+      found[key] = [...byRecord].map(([record, fields]) => ({ record, fields }));
+    }
+  }
+  return found;
+}
+
+// { record: fieldCount } per edit key, the shape of scripts/removalPins.json.
+export function abilityPins(abilityFields) {
+  return Object.fromEntries(Object.entries(abilityFields).map(([key, edits]) => [key, Object.fromEntries(edits.map((edit) => [edit.record, edit.fields.length]).sort(([a], [b]) => a.localeCompare(b)))]));
+}
+
+// Pin keys whose records are found by name pattern (jungle camps): a record shaped like the pinned ones may come or go.
+export const PATTERN_PIN_KEYS = Object.freeze(new Set(UNITS.filter((unit) => unit.recordPattern).flatMap((unit) => unit.effects.map((effect) => unitPinKey(unit.id, effect.id)))));
+// Abilities edits where a new record is explained by heroes.vdata binding it to a hero.
+export const BINDABLE_PIN_KEYS = Object.freeze(new Set(Object.entries(ABILITY_EDITS).flatMap(([unit, edits]) => Object.entries(edits).filter(([, edit]) => edit.bindable).map(([id]) => `${unit}.${id}`))));
+
+// Records heroes.vdata binds to a hero: any m_mapBoundAbilities slot of a hero_* record.
+export function boundRecordsFrom(walkStrings) {
+  const bound = new Set();
+  walkStrings((node) => {
+    if (/^hero_/.test(node.path[0]) && node.path[1] === 'm_mapBoundAbilities' && typeof node.value === 'string' && node.value) bound.add(node.value);
+  });
+  return bound;
 }

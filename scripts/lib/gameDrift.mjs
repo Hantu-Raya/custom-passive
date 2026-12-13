@@ -1,6 +1,7 @@
 // Compares the game manifest with a pak01 listing (GameTracking's pak01_dir.txt, or the install's directory) and
 // describes what went stale: the status file the page reads, the drift issue the watcher posts, and the replay.
 // Only pak01 members are checked. Loose files and the mods repo are not in GameTracking; update:game checks those.
+import { triageLines } from './gameDriftClassify.mjs';
 
 const SECTION_USE = {
   data: "The Shop's item data",
@@ -84,6 +85,37 @@ export function driftStatus({ manifest, directory, cards, gt = {}, checkedAt = n
   };
 }
 
+// The status with a triage (classifyDrift) folded in: each change gets its class and why, and `triage` holds the
+// overall class and the lines the issue prints under it (the pin difference, stop and candidates). A null triage
+// (nothing changed) leaves the status as it is.
+export function withTriage(status, triage) {
+  if (!triage) return status;
+  const byPath = new Map(triage.changes.map((item) => [item.path, item]));
+  return {
+    ...status,
+    changes: status.changes.map((change) => ({ ...change, class: byPath.get(change.path)?.class ?? null, why: byPath.get(change.path)?.why ?? null })),
+    triage: { class: triage.class, lines: triageLines(triage, { files: false }) }
+  };
+}
+
+// What each triage class tells the reader to expect (scripts/lib/gameDriftClassify.mjs has the rules).
+const TRIAGE_MEANING = {
+  regen: 'The Removal rules, run on GameTracking\'s text for this build, give the records, fields and counts the site was built from. Expect `update:game` to regenerate cleanly.',
+  review: 'Something here needs a person: a pin difference, a clip, material or the empty particle, or a file that came or went. Expect `update:game` to stop with exit 10 or to list in-game checks; the table says why per file.',
+  stop: 'Game data now names a particle a Removal card blanks, so the card would change more than it says. Do not regenerate until the owner has reviewed it.'
+};
+
+const STOP_STEPS = [
+  'Do not run `update:game`. Post the `stop` lines above as a comment, ask the owner to review them and stop.',
+  '',
+  'The owner runs `node scripts/particle-review.mjs referrers` on the machine with Deadlock installed at this build. If every new referrer is fine, `node scripts/particle-review.mjs referrers --accept` records them, and once that is merged the next watcher run triages again. If not, the override comes out of the card.'
+];
+
+function triageSection(triage) {
+  if (!triage) return [];
+  return ['', `## Triage: ${triage.class}`, '', TRIAGE_MEANING[triage.class], ...(triage.lines.length ? ['', ...triage.lines.map((line) => `- ${line}`)] : [])];
+}
+
 function describeEntry(entry) {
   return entry ? `CRC \`${entry.crc}\`, ${entry.size} bytes` : 'absent';
 }
@@ -101,17 +133,21 @@ export function driftIssue(status, cards) {
     '',
     `GameTracking commit \`${(status.gt.commit || '?').slice(0, 7)}\`${status.gt.time ? `, ${status.gt.time.slice(0, 10)}` : ''}.`,
     '',
-    '| File | Before | After | Used by |',
-    '|---|---|---|---|',
-    ...status.changes.map((change) => `| \`${change.path}\` | ${describeEntry(change.was)} | ${describeEntry(change.now)} | ${change.usedBy} |`),
+    ...(status.triage
+      ? ['| File | Before | After | Used by | Triage |', '|---|---|---|---|---|',
+        ...status.changes.map((change) => `| \`${change.path}\` | ${describeEntry(change.was)} | ${describeEntry(change.now)} | ${change.usedBy} | ${change.class}: ${change.why} |`)]
+      : ['| File | Before | After | Used by |', '|---|---|---|---|',
+        ...status.changes.map((change) => `| \`${change.path}\` | ${describeEntry(change.was)} | ${describeEntry(change.now)} | ${change.usedBy} |`)]),
     '',
     status.staleCards.length
       ? `Blocked for visitors now: ${status.staleCards.map((id) => titleOf.get(id) || id).join(', ')}.`
       : 'No Removal card is blocked: the changed files are images, fonts or Shop inputs.',
     ...(status.shop.state === 'stale' ? ['', `The Shop shows a notice that its data is older than the game${status.shop.upstream ? '. Its presets also need a new GameBanana batch' : ''}.`] : []),
+    ...triageSection(status.triage),
     '',
     '## Do this',
     '',
+    ...(status.triage?.class === 'stop' ? STOP_STEPS : [
     'On the Windows machine with Deadlock installed, from the repo root, on a clean tree:',
     '',
     '```',
@@ -125,6 +161,7 @@ export function driftIssue(status, cards) {
     '- **Exit 10:** read `.tmp/update-summary.md`. If every `Review` line says `explained: true`, run `npm run update:game -- --accept-pins` (it regenerates and checks everything again) and follow its exit code. If any line says `explained: false`, paste the summary here and stop; the owner decides.',
     '- **Exit 20:** the machine is not ready. Paste the failing `doctor` line here and stop. Do not work around it.',
     '- **Exit 1:** paste the name of the failing step and the last 20 lines of its log (`.tmp/update/<step>.log`) here and stop.',
+    ]),
     '',
     '## Not part of this task',
     '',
@@ -134,8 +171,9 @@ export function driftIssue(status, cards) {
     '',
     '## Done when',
     '',
-    `- A PR from \`game-update/${status.gt.build ?? '<build>'}\` is open and CI is green.`,
-    '- The PR body lists any in-game checks still owed.',
+    ...(status.triage?.class === 'stop'
+      ? ['- The `stop` lines are posted here and the owner is asked to review them. The update itself waits for the next triage.']
+      : [`- A PR from \`game-update/${status.gt.build ?? '<build>'}\` is open and CI is green.`, '- The PR body lists any in-game checks still owed.']),
     '- After the merge, the watcher closes this issue on its next run, when every file above matches the manifest.',
     ''
   ];

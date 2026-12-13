@@ -90,13 +90,18 @@ test('BIN-12: a blanking that fails on any slot leaves the buffer untouched (eve
   assert.ok(bytesEqual(copy, TEMPLATE), 'a failed blanking must not modify the buffer');
 });
 
-test('APP-7: any selection of cards blanks the union of their slots: additive, never twice (exhaustive over all 127 selections)', async () => {
+test('APP-7: any selection of cards blanks the union of their slots: additive, never twice (exhaustive over every selection)', async () => {
   const loader = async () => TEMPLATE.slice();
   const ids = REMOVAL_EDITS.map((edit) => edit.id);
   for (let mask = 1; mask < 2 ** ids.length; mask += 1) {
     const selected = REMOVAL_EDITS.filter((_, i) => mask & (1 << i));
     const files = await buildRemovalFiles(selected.map((edit) => edit.id), loader);
     const npc = files.find((file) => file.path === NPC_REMOVAL.vpkPath);
+    // A selection of cards that only edit abilities.vdata_c (the hero card) brings no npc_units.vdata_c.
+    if (!selected.some((edit) => edit.target)) {
+      assert.deepEqual(files, []);
+      continue;
+    }
     const union = new Set(selected.flatMap((edit) => slotsOf(edit).map((slot) => slot.offset)));
     let changedWords = 0;
     for (let i = 0; i < TEMPLATE.length; i += 1) if (npc.bytes[i] !== TEMPLATE[i]) changedWords += 1;

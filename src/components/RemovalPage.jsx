@@ -5,7 +5,7 @@ import { useEffect, useRef, useState } from 'preact/hooks';
 import { describeAge, loadLastBuild } from '../lib/buildHandoff.js';
 import { sha256Hex } from '../lib/bytes.js';
 import { downloadBytes } from '../lib/download.js';
-import { abilitiesEditsFor, buildRemovalFiles, describeFilePaths, mergeIntoCustomPassiveVpk, patchAbilitiesInFiles, REMOVAL_EDITS, REMOVAL_ID_ALIASES } from '../lib/removalEdits.js';
+import { abilitiesEditsFor, buildRemovalFiles, describeFilePaths, mergeIntoCustomPassiveVpk, patchAbilitiesInFiles, REMOVAL_EDITS, REMOVAL_ID_ALIASES, removalAddsFiles } from '../lib/removalEdits.js';
 import { loadRemovalSelection, saveRemovalSelection } from '../lib/removalSelection.js';
 import { readVpk } from '../lib/vpkReader.js';
 import PageSwitch from './PageSwitch.jsx';
@@ -95,11 +95,18 @@ function useTemplateGate() {
   return { ...gate, onTemplateFile: flow.onTemplateFile, onRefresh: flow.onRefresh };
 }
 
-function buildBlocker(source, selected, busy) {
+function buildBlocker(source, selected, busy, autoMode) {
   if (busy) return 'Building...';
   if (!source) return 'Add your build first.';
   if (selected.size === 0) return 'Pick at least one removal.';
+  // Removals only carries no abilities.vdata_c, so cards made only of abilities edits would download nothing.
+  const picked = REMOVAL_EDITS.filter((edit) => selected.has(edit.id));
+  if (removalsOnlyBuild(source, autoMode) && !picked.some(removalAddsFiles)) return `${abilitiesOwners(picked)} effects need the passive filter.`;
   return null;
+}
+
+function removalsOnlyBuild(source, autoMode) {
+  return source?.origin === 'auto' && autoMode === 'removalsOnly' && !source.picks.saved;
 }
 
 function AutoSourceBody({ source, autoMode, onAutoMode }) {
@@ -168,11 +175,10 @@ function BuildSource({ source, lookedUp, onFile, onDrop, autoMode, onAutoMode })
   );
 }
 
-// "The Walker's" / "The Walker's and the Patron's": whose gun an abilities edit covers, for the status line.
-const GUN_OWNERS = Object.freeze({ citadel_weapon_bosstier2_set: "the Walker's", citadel_weapon_bosstier3_set: "the Patron's" });
-function gunOwners(abilityEdits) {
-  const owners = abilityEdits.map((edit) => GUN_OWNERS[edit.record] || 'Some');
-  const text = owners.length > 1 ? `${owners.slice(0, -1).join(', ')} and ${owners.at(-1)}` : owners[0];
+// "The Walker's gun" / "The Walker's gun and hero": whose abilities.vdata_c effects the picked cards cover, for the status line.
+function abilitiesOwners(edits) {
+  const owners = edits.filter((edit) => edit.abilities.length > 0).map((edit) => edit.abilitiesLabel || 'some');
+  const text = owners.length > 1 ? `${owners.slice(0, -1).join(', ')} and ${owners.at(-1)}` : owners[0] || 'some';
   return text.charAt(0).toUpperCase() + text.slice(1);
 }
 
@@ -233,7 +239,7 @@ export default function RemovalPage() {
   }
 
   async function onBuild() {
-    if (buildBlocker(source, selected, busy)) return;
+    if (buildBlocker(source, selected, busy, autoMode)) return;
     setBusy(true);
     try {
       setStatus({ tone: 'quiet', text: 'Applying removals...' });
@@ -277,7 +283,7 @@ export default function RemovalPage() {
 
   // The automatic build: the Shop's abilities.vdata_c for the saved picks plus the removals, or the removals only.
   async function buildAutomatic({ files, abilityEdits, writeVpk, writeSevenZipArchive }) {
-    const removalsOnly = autoMode === 'removalsOnly' && !source.picks.saved;
+    const removalsOnly = removalsOnlyBuild(source, autoMode);
     let vpkFiles = files;
     if (!removalsOnly) {
       setStatus({ tone: 'quiet', text: `Building ${source.presetLabel} with ${source.picks.ids.length} items...` });
@@ -292,13 +298,14 @@ export default function RemovalPage() {
     downloadBytes(archiveName, archive);
     const contents = removalsOnly
       ? `${describeFilePaths(files.map((file) => file.path))} only, no passive filter`
-      : `the ${source.presetLabel} filter (${source.picks.ids.length} items) and ${describeFilePaths(files.map((file) => file.path))}`;
+      : `the ${source.presetLabel} filter (${source.picks.ids.length} items)${files.length > 0 ? ` and ${describeFilePaths(files.map((file) => file.path))}` : ''}`;
     // Without the filter there is no abilities.vdata_c to edit, and shipping a stock one would replace the user's filter.
-    const skipped = removalsOnly && abilityEdits.length > 0 ? ` ${gunOwners(abilityEdits)} gun effects need the passive filter, so this download leaves them out.` : '';
+    const pickedWithAbilities = REMOVAL_EDITS.filter((edit) => selected.has(edit.id) && edit.abilities.length > 0);
+    const skipped = removalsOnly && abilityEdits.length > 0 ? ` ${abilitiesOwners(pickedWithAbilities)} effects need the passive filter, so this download leaves them out.` : '';
     setStatus({ tone: 'done', text: `Built ${archiveName}: ${memberName} with ${contents} (${archive.byteLength.toLocaleString()} bytes). Extract ${memberName} into addons.${skipped}` });
   }
 
-  const blocker = buildBlocker(source, selected, busy);
+  const blocker = buildBlocker(source, selected, busy, autoMode);
   const pickedEdits = REMOVAL_EDITS.filter((edit) => selected.has(edit.id));
 
   return (

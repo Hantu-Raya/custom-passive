@@ -12,7 +12,7 @@ import { KV3_EMPTY_STRING_ID, KV3_TYPE, walkBinaryKv3Strings } from '../src/lib/
 import { decompressLz4Block } from '../scripts/lib/lz4Block.mjs';
 import { lz4LiteralBlock, readClipScales, zeroScaleClip } from '../scripts/lib/zeroScaleClip.mjs';
 import { compressSource2Resource, uncompressSource2ResourceZstd } from '../src/lib/source2ResourceCompression.js';
-import { abilitiesEditsFor, blankAbilitiesFields, loadRemovalUnits, buildRemovalFiles, buildTracerRemovalVdata, describeFilePaths, mergeIntoCustomPassiveVpk, patchAbilitiesInFiles, patchAbilitiesVdata, REMOVAL_EDITS, REMOVAL_ID_ALIASES } from '../src/lib/removalEdits.js';
+import { abilitiesEditsFor, blankAbilitiesFields, loadRemovalUnits, buildRemovalFiles, buildTracerRemovalVdata, describeFilePaths, mergeIntoCustomPassiveVpk, patchAbilitiesInFiles, patchAbilitiesVdata, REMOVAL_EDITS, REMOVAL_ID_ALIASES, removalAddsFiles } from '../src/lib/removalEdits.js';
 import { loadRemovalSelection, pickRemovalsForYes, REMOVAL_SELECTION_KEY } from '../src/lib/removalSelection.js';
 import { readVpk } from '../src/lib/vpkReader.js';
 import { writeVpk } from '../src/lib/vpkWriter.js';
@@ -195,14 +195,14 @@ test('the jungle card covers every jungle camp and keeps blood on hit heroes', a
   assert.ok(blood.every((node) => node.value === 'particles/blood_impact/blood_impact_red_01.vpcf'));
 });
 
-test('all seven cards together patch one npc_units.vdata_c that still round-trips', async () => {
+test('all eight cards together patch one npc_units.vdata_c that still round-trips', async () => {
   const bytes = await template();
   const [file, ...rest] = await buildRemovalFiles(ALL_IDS, async () => bytes);
   // The rest are the particle overrides, compiled already.
   assert.ok(rest.every((other) => other.compiled && (other.path.startsWith('particles/') || other.path.endsWith('.vnmclip_c'))));
   assert.equal(file.path, NPC_REMOVAL.vpkPath);
   assert.equal(file.compiled, false);
-  assert.equal(ALL_IDS.length, 7);
+  assert.equal(ALL_IDS.length, 8);
   const patched = stringNodes(file.bytes);
   // Lane and base Guardians keep their beam even with every card picked.
   const stock = stringNodes(bytes);
@@ -382,7 +382,7 @@ async function shopAbilities(templateUrl) {
 }
 
 for (const [cardId, gunRecord] of [['walker-effects', WALKER_GUN], ['patron-effects', 'citadel_weapon_bosstier3_set']]) test(`the ${cardId} card blanks its gun in a Shop build of every preset, nothing else`, async () => {
-  assert.deepEqual(abilitiesEditsFor(ALL_IDS.filter((id) => id !== 'walker-effects' && id !== 'patron-effects')), []);
+  assert.deepEqual(abilitiesEditsFor(ALL_IDS.filter((id) => !['walker-effects', 'patron-effects', 'hero-effects'].includes(id))), []);
   const edits = abilitiesEditsFor([cardId]);
   assert.deepEqual(edits.map((edit) => edit.record), [gunRecord]);
   assert.equal(edits[0].fields.length, 9);
@@ -407,6 +407,56 @@ for (const [cardId, gunRecord] of [['walker-effects', WALKER_GUN], ['patron-effe
       if (before[index] !== after[index]) assert.ok(allowed.has(index), `byte ${index}`);
     }
     // A build that went through Removal before patches again without changes.
+    const again = await uncompressSource2ResourceZstd(await patchAbilitiesVdata(patched, edits));
+    assert.deepEqual(again, after);
+  }
+});
+
+test('the hero card blanks hero gun, melee and zipline effects in a Shop build of every preset, nothing else', async () => {
+  const edits = abilitiesEditsFor(['hero-effects']);
+  const hero = REMOVAL_EDITS.find((edit) => edit.id === 'hero-effects');
+  // Its effects all live in abilities.vdata_c: no file of its own, so Removals only has nothing to carry for it.
+  assert.equal(removalAddsFiles(hero), false);
+  assert.deepEqual(await buildRemovalFiles(['hero-effects'], async () => assert.fail('the hero card loads no template')), []);
+  const wanted = new Set(edits.flatMap((edit) => edit.fields.map((field) => `${edit.record}/${field}`)));
+  assert.equal(wanted.size, 785 + 266 + 8);
+  const keep = /(\/flesh\/|m_HoldBeginEffect|Parry|m_MeleeAttackParticle|m_MeleeActivateParticle|m_ZipLinePreviewParticle|KnockdownProtection)/;
+  assert.ok([...wanted].every((key) => !keep.test(key) && !/^(upgrade_|citadel_weapon_bosstier|citadel_weapon_base_defense_turret)/.test(key)));
+  for (const templateUrl of PRESET_ABILITIES) {
+    const compiled = await shopAbilities(templateUrl);
+    const before = await uncompressSource2ResourceZstd(compiled);
+    const patched = await patchAbilitiesVdata(compiled, edits);
+    const after = await uncompressSource2ResourceZstd(patched);
+    assert.equal(after.byteLength, before.byteLength);
+    const beforeNodes = stringNodes(before);
+    const afterNodes = stringNodes(after);
+    const changed = beforeNodes.filter((node, index) => node.value !== afterNodes[index].value);
+    assert.deepEqual(changed.map((node) => node.path.join('/')).sort(), [...wanted].sort(), templateUrl.pathname);
+    // Read independently of the generated list: every hero gun has no trail or muzzle flash left, every hero
+    // melee no light or heavy swing, and the zipline no tether; the warnings and blood are untouched.
+    let checked = 0;
+    afterNodes.forEach((node, index) => {
+      const key = node.path.join('/');
+      const record = node.path[0];
+      const gone = (/^citadel_weapon_(?!bosstier|base_defense_turret)/.test(record) && /\/m_mapWeaponInfos\/[^/]+\/(m_szBulletTravelTracerParticle|m_szMuzzleFlashEffectName)$/.test(key))
+        || (/^(citadel_ability|ability)_melee_/.test(record) && /\/m_mapAttacks\/EAttackType_(Light|Heavy)\/m_Melee(Swing|Impact)Particle$/.test(key))
+        || (record === 'citadel_ability_zip_line' && /\/m_ZipLineTether(Start|Attach)?Particle$/.test(key));
+      if (gone) {
+        assert.equal(node.value, '', key);
+        checked += 1;
+      }
+      if (keep.test(key) && beforeNodes[index].value.endsWith('.vpcf')) assert.equal(node.value, beforeNodes[index].value, key);
+    });
+    assert.ok(checked > 400, `${checked} independently checked slots`);
+    // Every other byte is untouched but the KV3 header's compressed size.
+    const dataOffset = parseSource2Blocks(before).find((block) => block.type === 'DATA').offset;
+    const allowed = new Set([...changed.map((node) => node.slotOffset), dataOffset + 52].flatMap((offset) => [0, 1, 2, 3].map((delta) => offset + delta)));
+    for (let index = 0; index < before.byteLength; index += 1) {
+      if (before[index] !== after[index]) assert.ok(allowed.has(index), `byte ${index}`);
+    }
+    // Together with the boss cards, every edit lands on one copy.
+    const all = await uncompressSource2ResourceZstd(await patchAbilitiesVdata(compiled, abilitiesEditsFor(ALL_IDS)));
+    assert.equal(stringNodes(all).filter((node, index) => node.value !== beforeNodes[index].value).length, wanted.size + 18);
     const again = await uncompressSource2ResourceZstd(await patchAbilitiesVdata(patched, edits));
     assert.deepEqual(again, after);
   }

@@ -27,7 +27,7 @@ export function npcRemovalMetaSource(meta) {
     `  particleOverrides: ${JSON.stringify(meta.particleOverrides)},`,
     // Death clips the download replaces with a zero-scale copy: [unit][effect] = [{ path, templatePath, templateSha256, bones }].
     `  clipOverrides: ${JSON.stringify(meta.clipOverrides)},`,
-    // scripts/abilities.vdata_c strings blanked in the user's build: { record, fields }.
+    // scripts/abilities.vdata_c strings blanked in the user's build: [unit][effect] = [{ record, fields }].
     `  abilities: ${JSON.stringify(meta.abilities)}`,
     '});',
     ''

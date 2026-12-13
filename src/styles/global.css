@@ -549,8 +549,9 @@ a:focus-visible {
 }
 .build-removal-prompt-icons { display: flex; flex: none; gap: 2px; }
 .build-actions .build-removal-prompt.is-many { flex-direction: column; gap: 8px; }
-.build-removal-prompt.is-many .build-removal-prompt-icons { flex-wrap: wrap; gap: 4px; }
-.build-removal-prompt.is-many .build-removal-prompt-icons img { width: 32px; height: 32px; }
+/* One row however many cards there are: each icon shrinks from 32px to share the width. */
+.build-removal-prompt.is-many .build-removal-prompt-icons { gap: 3px; min-width: 0; }
+.build-removal-prompt.is-many .build-removal-prompt-icons img { flex: 0 1 32px; min-width: 0; width: 32px; height: auto; aspect-ratio: 1; }
 .build-removal-prompt-icons img { width: 44px; height: 44px; object-fit: contain; filter: drop-shadow(0 4px 6px #000000a0); }
 .build-removal-prompt-body { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
 .build-removal-prompt-title { color: #ffefd7; font-family: var(--font-oracle); font-size: 15px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.5px; }

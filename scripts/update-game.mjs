@@ -219,7 +219,10 @@ function openPullRequest(report, { dryRun = false } = {}) {
   git(['commit', '-q', '-m', `Game update ${report.build.install}: regenerate ${report.ran.join(', ')}`]);
   if (dryRun) return `dry run: committed ${paths.length} file(s) on ${branch}; not pushed. PR body: ${SUMMARY_PATH}`;
   git(['push', '-q', '-u', 'origin', branch]);
-  const pr = spawnSync('gh', ['pr', 'create', '--base', 'main', '--head', branch, '--title', `Game update ${report.build.install}`, '--body-file', SUMMARY_PATH], { encoding: 'utf8' });
+  // The summary without its "Next:" line, which tells the operator to open this very PR.
+  const body = path.join(path.dirname(SUMMARY_PATH), 'update-pr-body.md');
+  writeFileSync(body, readFileSync(SUMMARY_PATH, 'utf8').split('\n').filter((line) => !line.startsWith('Next: ')).join('\n'));
+  const pr = spawnSync('gh', ['pr', 'create', '--base', 'main', '--head', branch, '--title', `Game update ${report.build.install}`, '--body-file', body], { encoding: 'utf8' });
   if (pr.status !== 0) throw new Error(`gh pr create: ${pr.stderr}`);
   return pr.stdout.trim();
 }

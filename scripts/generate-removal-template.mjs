@@ -12,6 +12,7 @@ import { KV3_TYPE, walkBinaryKv3Strings } from '../src/lib/source2Kv3Walker.js';
 import { decompressLz4Block } from './lib/lz4Block.mjs';
 import { npcRemovalAllSource, npcRemovalMetaSource, npcRemovalUnitsSource } from './lib/npcRemovalSource.mjs';
 import { zeroScaleClip } from './lib/zeroScaleClip.mjs';
+import { patchKv3Doubles } from './lib/patchKv3Doubles.mjs';
 import { subsetFont } from './lib/subsetFont.mjs';
 import { zstdDecompressSync } from 'node:zlib';
 
@@ -25,7 +26,7 @@ const FFMPEG = process.env.FFMPEG || 'ffmpeg';
 const ASSET_ROOT = 'public/assets/removal';
 const PAK_IMAGES = Object.freeze([
   // One icon per Removal card: trooper, Guardian, Walker, Shrine, Patron, jungle, Mid-Boss (its minimap marker;
-  // pak01 has no Mid-Boss portrait), heroes (Haze's small portrait).
+  // pak01 has no Mid-Boss portrait), heroes (Haze's small portrait), snow (the seasonal snowball item icon).
   'npcs/trooper_psd.vtex_c',
   'npcs/tier_1_boss_psd.vtex_c',
   'npcs/tier_2_boss_psd.vtex_c',
@@ -34,6 +35,7 @@ const PAK_IMAGES = Object.freeze([
   'npcs/neutrals/neutral_lantern_normal_psd.vtex_c',
   'minimap/super_neutral_marker_psd.vtex_c',
   'heroes/haze_sm_psd.vtex_c',
+  'items/seasonal/2025_snowball_psd.vtex_c',
   'main_menu/nav_bg_01.vsvg_c',
   'global/wash_rectangle_bg_psd.vtex_c',
   'main_menu/text_speckle_mask_main_psd.vtex_c',
@@ -194,6 +196,12 @@ const PARTICLE_OVERRIDES = Object.freeze({
     // Wood debris around the Amber Patron's core (core_amber model).
     coreDebris: ['particles/npc/patron_amber/patron_amber_core_wood_debris.vpcf_c']
   },
+  snow: {
+    // The snow the machine at the decorated shop blows (and its child _snow). Only winter_shop_open_ambient (the
+    // shop_xmas_01 model's effect) starts it; the shop's winter lights and traces stay. The only other snow-named
+    // particle in dl_midtown, broken_winter_glow, is a single glow sprite at the souls dealer, not snow.
+    shopSnowMachine: ['particles/environment/winter/winter_shop_open_ambient_snow_machine.vpcf_c']
+  },
   heroes: {
     // The glow, sparks, smoke and steam of a hero's gun while reloading. No vdata names them: each hero's reload
     // clips start them. Picked from the 111 pak01 particles named *reload*: a byte search of every pak01_*.vpk plus
@@ -257,6 +265,23 @@ const CLIP_OVERRIDES = Object.freeze({
   }
 });
 const CLIP_TEMPLATE_ROOT = 'templates/removal/clips';
+
+// Whole files the download replaces, per unit and effect. The seasonal snow in a match is drawn by client.dll passes,
+// not particles; no convar or video setting a player can set turns them off (E:/dll/snow_6909/FINDINGS.md). What an
+// addon can do, as snow_lite/build.py in Deadlock-mods-collection does (the user confirmed cover and flakes gone):
+// - `carvers`: scripts/snow_carvers.vdata_c with no carvers, so abilities stop carving marks and the per-particle
+//   carver match returns at once. Compiled by resourcecompiler from `generic_data_type = "CitadelSnowCarverDef_t"`
+//   alone and committed as the template (not Valve data); the run checks the stock file still has that schema.
+// - `cover`: materials/dev/citadel_snow.vmat_c with g_flMaxHeight = -1e9 (the snow pixel shader discards every pixel
+//   after its depth read) and g_flMaxSnowDepth = 0. Built from stock on every full run.
+const FILE_TEMPLATE_ROOT = 'templates/removal/files';
+const SNOW_CARVERS = 'scripts/snow_carvers.vdata_c';
+const SNOW_CARVER_SCHEMA = 'CitadelSnowCarverDef_t';
+const SNOW_VMAT = 'materials/dev/citadel_snow.vmat_c';
+const SNOW_VMAT_EDITS = Object.freeze({ g_flMaxHeight: -1.0e9, g_flMaxSnowDepth: 0.0 });
+const FILE_OVERRIDES = Object.freeze({
+  snow: { carvers: [SNOW_CARVERS], cover: [SNOW_VMAT] }
+});
 
 // Effects set in scripts/abilities.vdata_c, the file the Shop builds. Removal blanks them in the user's own build,
 // found by record and field, so every preset works. The fields come from the Shop's preset templates.
@@ -426,6 +451,71 @@ async function collectClipOverrides() {
   return out;
 }
 
+// Source2Viewer's text dump of a resource's DATA block.
+function dataText(file) {
+  return execFileSync(SOURCE2_VIEWER_CLI, ['-i', file, '-b', 'DATA'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
+}
+
+// The whole-file replacements: [unit][effect] = [{ path, templatePath, templateSha256 }].
+async function collectFileOverrides() {
+  const recorded = REUSE_TEMPLATE ? (await import(`${pathToFileURL(path.resolve(GENERATED_PATH)).href}?t=${Date.now()}`)).NPC_REMOVAL.fileOverrides || {} : {};
+  const out = {};
+  for (const [unit, effects] of Object.entries(FILE_OVERRIDES)) {
+    out[unit] = {};
+    for (const [effect, paths] of Object.entries(effects)) {
+      out[unit][effect] = [];
+      for (const filePath of paths) {
+        const templatePath = `${FILE_TEMPLATE_ROOT}/${filePath}.template`;
+        if (REUSE_TEMPLATE) {
+          const previous = (recorded[unit]?.[effect] || []).find((file) => file.path === filePath) || fail(`No recorded ${filePath}; run without --reuse-template`);
+          const bytes = new Uint8Array(await readFile(`public/${templatePath}`));
+          if (createHash('sha256').update(bytes).digest('hex') !== previous.templateSha256) fail(`public/${templatePath} is not the recorded file; run without --reuse-template`);
+          out[unit][effect].push(previous);
+          continue;
+        }
+        const scratch = path.resolve('.tmp/removal/files', filePath);
+        try {
+          execFileSync(VPKEDIT_CLI, ['--no-progress', '--extract', filePath, '--output', scratch, PAK01], { stdio: 'pipe' });
+        } catch {
+          fail(`pak01 has no ${filePath}; review FILE_OVERRIDES`);
+        }
+        let bytes;
+        if (filePath === SNOW_CARVERS) {
+          // The committed empty file stands in for the stock one, so the stock schema must not have moved.
+          if (!dataText(scratch).includes(`generic_data_type = "${SNOW_CARVER_SCHEMA}"`)) fail(`Stock ${filePath} is no longer ${SNOW_CARVER_SCHEMA}; rebuild the empty template`);
+          bytes = new Uint8Array(await readFile(`public/${templatePath}`));
+          const text = dataText(`public/${templatePath}`);
+          // The text after the `<!-- kv3 ... -->` header line, between the outer braces.
+          const body = (text.match(/\n\{([\s\S]*)\}\s*$/)?.[1] || '').trim();
+          if (body !== `generic_data_type = "${SNOW_CARVER_SCHEMA}"`) fail(`public/${templatePath} is not an empty ${SNOW_CARVER_SCHEMA} file: ${body.slice(0, 200)}`);
+        } else if (filePath === SNOW_VMAT) {
+          const stock = new Uint8Array(await readFile(scratch));
+          const stockValue = (name) => {
+            const match = dataText(scratch).match(new RegExp(`m_name = "${name}"\\s*m_flValue = (-?[0-9.e+-]+)`));
+            return match ? Number(match[1]) : fail(`Stock ${filePath} has no ${name}`);
+          };
+          try {
+            bytes = patchKv3Doubles(stock, Object.entries(SNOW_VMAT_EDITS).map(([name, to]) => ({ name, from: stockValue(name), to })));
+          } catch (error) {
+            fail(`${filePath}: ${error.message}`);
+          }
+          await mkdir(path.dirname(`public/${templatePath}`), { recursive: true });
+          await writeFile(`public/${templatePath}`, bytes);
+          const patched = dataText(`public/${templatePath}`);
+          for (const [name, to] of Object.entries(SNOW_VMAT_EDITS)) {
+            const match = patched.match(new RegExp(`m_name = "${name}"\\s*m_flValue = (-?[0-9.e+-]+)`));
+            if (!match || Number(match[1]) !== to) fail(`${filePath}: ${name} reads back as ${match?.[1]}, expected ${to}`);
+          }
+        } else {
+          fail(`No builder for ${filePath}`);
+        }
+        out[unit][effect].push({ path: filePath, templatePath, templateSha256: createHash('sha256').update(bytes).digest('hex') });
+      }
+    }
+  }
+  return out;
+}
+
 // The [{ record, fields }] each abilities edit blanks; every preset template must have the same ones.
 async function collectAbilityFields() {
   const found = {};
@@ -527,7 +617,7 @@ function collectSlots(template) {
 }
 
 // { meta, units }: what the three generated files are written from (see scripts/lib/npcRemovalSource.mjs).
-function generatedData({ template, stockSha256, slots, emptyParticle, abilityFields, clipOverrides }) {
+function generatedData({ template, stockSha256, slots, emptyParticle, abilityFields, clipOverrides, fileOverrides }) {
   return {
     meta: {
       vpkPath: VPK_MEMBER,
@@ -539,6 +629,7 @@ function generatedData({ template, stockSha256, slots, emptyParticle, abilityFie
       emptyParticleSha256: createHash('sha256').update(emptyParticle).digest('hex'),
       particleOverrides: PARTICLE_OVERRIDES,
       clipOverrides,
+      fileOverrides,
       abilities: Object.fromEntries(Object.entries(ABILITY_EDITS).map(([unit, edits]) => [unit, Object.fromEntries(Object.keys(edits).map((id) => [id, abilityFields[`${unit}.${id}`]]))]))
     },
     units: Object.fromEntries(UNITS.map((unit) => [unit.id, Object.fromEntries(unit.effects.map((effect) => [effect.id, slots[unit.id][effect.id]]))]))
@@ -551,11 +642,12 @@ async function main() {
   const emptyParticle = await collectParticleOverrides();
   const abilityFields = await collectAbilityFields();
   const clipOverrides = await collectClipOverrides();
+  const fileOverrides = await collectFileOverrides();
   if (!REUSE_TEMPLATE) {
     await mkdir(path.dirname(`public/${TEMPLATE_PATH}`), { recursive: true });
     await writeFile(`public/${TEMPLATE_PATH}`, template);
   }
-  const { meta, units } = generatedData({ template, stockSha256, slots, emptyParticle, abilityFields, clipOverrides });
+  const { meta, units } = generatedData({ template, stockSha256, slots, emptyParticle, abilityFields, clipOverrides, fileOverrides });
   await writeFile(GENERATED_PATH, npcRemovalAllSource());
   await writeFile(GENERATED_META_PATH, npcRemovalMetaSource(meta));
   await writeFile(GENERATED_UNITS_PATH, npcRemovalUnitsSource(units));
@@ -563,6 +655,7 @@ async function main() {
   for (const unit of UNITS) {
     console.log(`${unit.id}: ${unit.effects.map((effect) => `${slots[unit.id][effect.id].length} ${effect.id}`).join(', ')}`);
   }
+  console.log(`Files: ${Object.values(fileOverrides).flatMap((effects) => Object.values(effects).flat()).map((file) => file.path).join(', ')}.`);
   console.log(`Clips: ${Object.entries(clipOverrides).map(([unit, effects]) => `${unit} ${Object.values(effects).flat().map((clip) => `${clip.path.split('/').pop()} (${clip.bones} bones)`).join(', ')}`).join('; ')}.`);
   console.log(`Overrides: ${Object.entries(PARTICLE_OVERRIDES).map(([unit, effects]) => `${unit} ${Object.values(effects).flat().length}`).join(', ')}; abilities: ${Object.entries(abilityFields).map(([key, edits]) => `${key} ${edits.reduce((sum, edit) => sum + edit.fields.length, 0)} in ${edits.length}`).join(', ')}.`);
   console.log(`Generated ${GENERATED_PATH} from ${template.byteLength} template bytes.`);

@@ -14,6 +14,7 @@ import { lz4LiteralBlock, readClipScales, zeroScaleClip } from '../scripts/lib/z
 import { compressSource2Resource, uncompressSource2ResourceZstd } from '../src/lib/source2ResourceCompression.js';
 import { abilitiesEditsFor, blankAbilitiesFields, loadRemovalUnits, buildRemovalFiles, buildTracerRemovalVdata, describeFilePaths, mergeIntoCustomPassiveVpk, patchAbilitiesInFiles, patchAbilitiesVdata, REMOVAL_EDITS, REMOVAL_ID_ALIASES } from '../src/lib/removalEdits.js';
 import { loadRemovalSelection, pickRemovalsForYes, REMOVAL_SELECTION_KEY } from '../src/lib/removalSelection.js';
+import { patchKv3Doubles } from '../scripts/lib/patchKv3Doubles.mjs';
 import { readVpk } from '../src/lib/vpkReader.js';
 import { writeVpk } from '../src/lib/vpkWriter.js';
 
@@ -24,6 +25,7 @@ const TEMPLATE_URL = new URL(`../public/${NPC_REMOVAL.templatePath}`, import.met
 const ABILITIES_URL = new URL('fixtures/templates/custom_passive/scripts/abilities.vdata_c.template', import.meta.url);
 const TROOPERS = ['trooper_base', 'trooper_zipline_container', 'trooper_normal', 'trooper_medic', 'trooper_melee'];
 const ALL_IDS = REMOVAL_EDITS.map((edit) => edit.id);
+const FILE_PATHS = Object.values(NPC_REMOVAL.fileOverrides).flatMap((unit) => Object.values(unit).flat()).map((file) => file.path);
 
 // Independent reading of the template: which trooper string nodes each effect means.
 const EFFECT_KEYS = {
@@ -195,14 +197,14 @@ test('the jungle card covers every jungle camp and keeps blood on hit heroes', a
   assert.ok(blood.every((node) => node.value === 'particles/blood_impact/blood_impact_red_01.vpcf'));
 });
 
-test('all eight cards together patch one npc_units.vdata_c that still round-trips', async () => {
+test('all nine cards together patch one npc_units.vdata_c that still round-trips', async () => {
   const bytes = await template();
   const [file, ...rest] = await buildRemovalFiles(ALL_IDS, async () => bytes);
-  // The rest are the particle overrides, compiled already.
-  assert.ok(rest.every((other) => other.compiled && (other.path.startsWith('particles/') || other.path.endsWith('.vnmclip_c'))));
+  // The rest are the particle, clip and whole-file overrides, compiled already.
+  assert.ok(rest.every((other) => other.compiled && (other.path.startsWith('particles/') || other.path.endsWith('.vnmclip_c') || FILE_PATHS.includes(other.path))));
   assert.equal(file.path, NPC_REMOVAL.vpkPath);
   assert.equal(file.compiled, false);
-  assert.equal(ALL_IDS.length, 8);
+  assert.equal(ALL_IDS.length, 9);
   const patched = stringNodes(file.bytes);
   // Lane and base Guardians keep their beam even with every card picked.
   const stock = stringNodes(bytes);
@@ -260,8 +262,8 @@ test('buildRemovalFiles loads each target once and rejects an empty or unknown s
   const bytes = await template();
   const loads = [];
   const files = await buildRemovalFiles(ALL_IDS, async (target) => { loads.push(target.vpkPath); return bytes; });
-  assert.deepEqual(loads, [NPC_REMOVAL.vpkPath, NPC_REMOVAL.emptyParticle, ...CLIPS.map((clip) => clip.path)]);
-  assert.equal(files.length, 1 + 11 + 30 + 5);
+  assert.deepEqual(loads, [NPC_REMOVAL.vpkPath, NPC_REMOVAL.emptyParticle, ...CLIPS.map((clip) => clip.path), ...FILE_PATHS]);
+  assert.equal(files.length, 1 + 12 + 30 + 5 + 2);
   await assert.rejects(buildRemovalFiles([], async () => new Uint8Array()), /Pick at least one removal/);
   await assert.rejects(buildRemovalFiles(['nope'], async () => new Uint8Array()), /Unknown removal: nope/);
 });
@@ -335,7 +337,8 @@ const OVERRIDES = {
   ],
   'walker-effects': ['particles/npc/tier2boss/tier2_boss_head_ambient.vpcf_c', 'particles/npc/tier2boss/tier2_boss_head_enemy_ambient.vpcf_c'],
   'shrine-effects': ['particles/npc/shrine/shrine_sapphire_ambient_smoke.vpcf_c'],
-  'patron-effects': ['particles/npc/patron_amber/patron_amber_core_wood_debris.vpcf_c']
+  'patron-effects': ['particles/npc/patron_amber/patron_amber_core_wood_debris.vpcf_c'],
+  snow: ['particles/environment/winter/winter_shop_open_ambient_snow_machine.vpcf_c']
 };
 
 // Loads any removal target from public/, as the page does: npc_units, the empty particle, a patched clip.
@@ -480,6 +483,47 @@ test('the hero card blanks hero gun, melee and zipline effects in a Shop build o
     const again = await uncompressSource2ResourceZstd(await patchAbilitiesVdata(patched, edits));
     assert.deepEqual(again, after);
   }
+});
+
+test('the snow card replaces the snow material and the snow carvers, and silences the shop snow machine', async () => {
+  const snow = REMOVAL_EDITS.find((edit) => edit.id === 'snow');
+  assert.equal(snow.target, null);
+  assert.deepEqual(snow.abilities, []);
+  assert.deepEqual([...snow.overrides], ['particles/environment/winter/winter_shop_open_ambient_snow_machine.vpcf_c']);
+  assert.deepEqual(snow.files.map((file) => file.path).sort(), ['materials/dev/citadel_snow.vmat_c', 'scripts/snow_carvers.vdata_c']);
+  const files = new Map((await buildRemovalFiles(['snow'], loadByTarget)).map((file) => [file.path, file]));
+  assert.deepEqual([...files.keys()].sort(), [...snow.overrides, ...snow.files.map((file) => file.path)].sort());
+  for (const file of files.values()) assert.equal(file.compiled, true);
+  for (const file of snow.files) {
+    assert.equal(createHash('sha256').update(files.get(file.path).bytes).digest('hex'), file.templateSha256, file.path);
+  }
+  // The material: DATA rewritten uncompressed, with g_flMaxHeight = -1e9 and g_flMaxSnowDepth = 0 (stock 4932.13 and 6).
+  const vmat = files.get('materials/dev/citadel_snow.vmat_c').bytes;
+  const doubles = (value) => {
+    const view = new DataView(vmat.buffer, vmat.byteOffset, vmat.byteLength);
+    let count = 0;
+    for (let index = 0; index + 8 <= vmat.byteLength; index += 1) if (view.getFloat64(index, true) === value) count += 1;
+    return count;
+  };
+  assert.equal(doubles(-1e9), 1);
+  assert.equal(doubles(6), 0);
+  assert.equal(new DataView(vmat.buffer, vmat.byteOffset).getUint32(0, true), vmat.byteLength);
+  // The carvers: an empty list of the stock schema, nothing else.
+  const carvers = files.get('scripts/snow_carvers.vdata_c').bytes;
+  assert.ok(carvers.byteLength < 2048, `${carvers.byteLength} bytes`);
+  assert.ok(Buffer.from(carvers).includes('CitadelSnowCarverDef_t'));
+  assert.ok(!Buffer.from(carvers).includes('m_Stencil'));
+});
+
+test('patchKv3Doubles rewrites one double by its value and refuses a value it finds twice or not at all', async () => {
+  const snow = REMOVAL_EDITS.find((edit) => edit.id === 'snow');
+  const vmat = new Uint8Array(await loadByTarget(snow.files.find((file) => file.path.endsWith('.vmat_c'))));
+  const moved = patchKv3Doubles(vmat, [{ name: 'g_flMaxHeight', from: -1e9, to: 1234.5 }]);
+  assert.equal(moved.byteLength, vmat.byteLength);
+  assert.deepEqual(patchKv3Doubles(moved, [{ name: 'g_flMaxHeight', from: 1234.5, to: -1e9 }]), vmat);
+  assert.throws(() => patchKv3Doubles(vmat, [{ name: 'missing', from: 98765.4321, to: 0 }]), /found 0 times/);
+  const twice = patchKv3Doubles(moved, [{ name: 'g_flMaxHeight', from: 1234.5, to: 0 }]);
+  assert.throws(() => patchKv3Doubles(twice, [{ name: 'zero', from: 0, to: 1 }]), /found [2-9]\d* times|found \d{2,} times/);
 });
 
 test('abilities edits find the file in a build and fail on a build without the Walker gun', async () => {

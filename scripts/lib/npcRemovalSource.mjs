@@ -11,7 +11,7 @@ const freezeList = (list, indent) => [
 ].join('\n');
 
 // meta: { vpkPath, templatePath, templateSha256, stockSha256, emptyParticle, emptyParticleTemplatePath,
-//         emptyParticleSha256, particleOverrides, clipOverrides, abilities }
+//         emptyParticleSha256, particleOverrides, clipOverrides, fileOverrides, abilities }
 export function npcRemovalMetaSource(meta) {
   return [
     HEADER,
@@ -27,6 +27,8 @@ export function npcRemovalMetaSource(meta) {
     `  particleOverrides: ${JSON.stringify(meta.particleOverrides)},`,
     // Death clips the download replaces with a zero-scale copy: [unit][effect] = [{ path, templatePath, templateSha256, bones }].
     `  clipOverrides: ${JSON.stringify(meta.clipOverrides)},`,
+    // Whole files the download replaces with a template: [unit][effect] = [{ path, templatePath, templateSha256 }].
+    `  fileOverrides: ${JSON.stringify(meta.fileOverrides)},`,
     // scripts/abilities.vdata_c strings blanked in the user's build: [unit][effect] = [{ record, fields }].
     `  abilities: ${JSON.stringify(meta.abilities)}`,
     '});',

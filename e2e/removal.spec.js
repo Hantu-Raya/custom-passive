@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
+import { createHash } from 'node:crypto';
 import { zstdDecompressSync } from 'node:zlib';
 import { NPC_REMOVAL } from '../src/data/npcRemoval.generated.js';
 import { extractArchiveMember } from '../src/lib/archiveExtractor.js';
@@ -150,6 +151,7 @@ const EMPTY_PARTICLE = readFile(new URL(`../public/${NPC_REMOVAL.emptyParticleTe
 const OVERRIDE_PATHS = Object.values(NPC_REMOVAL.particleOverrides).flatMap((unit) => Object.values(unit).flat());
 const CLIPS = Object.values(NPC_REMOVAL.clipOverrides).flatMap((unit) => Object.values(unit).flat());
 const GUNS = Object.values(NPC_REMOVAL.abilities).flatMap((unit) => Object.values(unit).flat());
+const FILES = Object.values(NPC_REMOVAL.fileOverrides).flatMap((unit) => Object.values(unit).flat());
 
 function selectedPassiveIds(abilitiesBytes) {
   const uncompressed = uncompressSource2Resource(abilitiesBytes, { decompressZstd: zstdDecompressSync });
@@ -269,6 +271,18 @@ test('with no Shop picks, Removal warns and can leave the passive filter out', a
   for (const overridePath of heroOverrides) expect(Buffer.from(withHero.get(overridePath)).equals(empty), overridePath).toBe(true);
   await expect(page.getByTestId('removal-status')).toContainText('Hero gun, melee and zipline effects need the passive filter, so this download leaves them out.');
   await expect(page.getByTestId('removal-status')).toContainText(`${heroOverrides.length} effect files only`);
+
+  // Snow is all files of its own, so Removals only carries all of it: the material, the carvers and the shop snow machine.
+  await page.getByTestId('removal-edit-hero-effects').click();
+  await page.getByTestId('removal-edit-snow').click();
+  const withSnow = await downloadVpk(page, REMOVALS_ONLY_ARCHIVE, 'pak06_dir.vpk');
+  const snowFiles = Object.values(NPC_REMOVAL.fileOverrides.snow).flat();
+  const snowOverrides = Object.values(NPC_REMOVAL.particleOverrides.snow).flat();
+  expect([...withSnow.keys()].sort()).toEqual([...snowFiles.map((file) => file.path), ...snowOverrides].sort());
+  for (const file of snowFiles) {
+    expect(createHash('sha256').update(withSnow.get(file.path)).digest('hex'), file.path).toBe(file.templateSha256);
+  }
+  await expect(page.getByTestId('removal-status')).not.toContainText('need the passive filter');
 });
 
 test('a template verified on the Shop also opens Removal', async ({ page }) => {
@@ -312,7 +326,7 @@ test('Build & Download asks about removals; No downloads as before', async ({ pa
 
   await page.getByTestId('build-download').click();
   await expect(prompt).toContainText('Add removals to this build?');
-  await expect(prompt).toContainText('Effects of troopers, Guardians, Walkers, Shrines, the Patron, jungle creatures, the Mid-Boss and heroes.');
+  await expect(prompt).toContainText('Effects of troopers, Guardians, Walkers, Shrines, the Patron, jungle creatures, the Mid-Boss, heroes and the winter snow.');
   await expect(page.getByTestId('build-prompt-no')).toBeFocused();
   await page.keyboard.press('Escape');
   await expect(prompt).toHaveCount(0);
@@ -358,9 +372,9 @@ test('Yes carries the Shop build to Removal with every removal picked on a first
   await expect(source).toContainText('Your last Shop build');
   await expect(source).toContainText(shopName);
   // First visit: nothing saved yet, so Yes picks every removal it offered.
-  for (const id of ['trooper', 'guardian', 'walker', 'shrine', 'patron', 'jungle', 'mid-boss', 'hero']) {
-    await expect(page.getByTestId(`removal-edit-${id}-effects`)).toHaveAttribute('aria-pressed', 'true');
-    await expect(page.getByTestId(`removal-edit-${id}-effects`)).toContainText('Picked');
+  for (const id of ['trooper-effects', 'guardian-effects', 'walker-effects', 'shrine-effects', 'patron-effects', 'jungle-effects', 'mid-boss-effects', 'hero-effects', 'snow']) {
+    await expect(page.getByTestId(`removal-edit-${id}`)).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.getByTestId(`removal-edit-${id}`)).toContainText('Picked');
   }
 
   const downloadPromise = page.waitForEvent('download');
@@ -369,7 +383,7 @@ test('Yes carries the Shop build to Removal with every removal picked on a first
   expect(download.suggestedFilename()).toBe(shopName);
 
   const files = new Map(readVpk(await extractArchiveMember(await readFile(await download.path()), 'removal.7z', shopMember)).map((file) => [file.path, file.bytes]));
-  expect([...files.keys()].sort()).toEqual([OUTPUT_VDATA_PATH, NPC_REMOVAL.vpkPath, ...OVERRIDE_PATHS, ...CLIPS.map((clip) => clip.path)].sort());
+  expect([...files.keys()].sort()).toEqual([OUTPUT_VDATA_PATH, NPC_REMOVAL.vpkPath, ...OVERRIDE_PATHS, ...CLIPS.map((clip) => clip.path), ...FILES.map((file) => file.path)].sort());
   // The model effects are the stock empty particle; the death clips are the zero-scale copies.
   const empty = await EMPTY_PARTICLE;
   for (const overridePath of OVERRIDE_PATHS) expect(Buffer.from(files.get(overridePath)).equals(empty), overridePath).toBe(true);

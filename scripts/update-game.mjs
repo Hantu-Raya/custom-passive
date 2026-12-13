@@ -141,7 +141,8 @@ function restoreGenerated(paths) {
 }
 
 function summaryLines(report) {
-  const lines = [`# Game update: build ${report.build.install ?? '?'} (data was built for ${report.build.manifest ?? '?'}; live ${report.build.live ?? '?'})`, ''];
+  const builtFor = (report.build.builtFor || [report.build.manifest]).filter(Boolean).join(', ') || '?';
+  const lines = [`# Game update: build ${report.build.install ?? '?'} (site was built for ${builtFor}; live ${report.build.live ?? '?'})`, ''];
   lines.push(`Result: ${report.result} (exit ${report.exit})`);
   if (report.message) lines.push(report.message);
   if (report.stale.length > 0) {
@@ -200,7 +201,8 @@ export async function updateGame(options = {}) {
   const env = findEnvironment();
   const manifest = readGameManifest();
   const manifestBuild = Math.max(0, ...Object.values(manifest.sections || {}).map((section) => section.clientVersion || 0)) || null;
-  const report = { build: { manifest: manifestBuild, install: readClientVersion(env.citadel), live: null }, stale: [], ran: [], review: [], ingameChecks: [], steps: [], changedFiles: 0, result: '', exit: EXIT.CLEAN };
+  const builtFor = [...new Set(Object.values(manifest.sections || {}).map((section) => section.clientVersion).filter(Boolean))].sort((a, b) => a - b);
+  const report = { build: { manifest: manifestBuild, builtFor, install: readClientVersion(env.citadel), live: null }, stale: [], ran: [], review: [], ingameChecks: [], steps: [], changedFiles: 0, result: '', exit: EXIT.CLEAN };
 
   // 1. The machine. Being behind the live build is waited out below; anything else stops here.
   const doctor = await runChecks({ requireGh: openPr });

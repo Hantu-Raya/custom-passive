@@ -20,7 +20,8 @@
     "test:props": "node --test \"test/properties/**/*.test.js\"",
     "test:e2e": "playwright test",
     "check": "npm run generate:data && npm run generate:presets && npm run generate:removal && npm test && npm run build && npm run test:e2e",
-    "doctor": "node scripts/doctor.mjs"
+    "doctor": "node scripts/doctor.mjs",
+    "update:game": "node scripts/update-game.mjs"
   },
   "dependencies": {
     "@bokuweb/zstd-wasm": "^0.0.27",

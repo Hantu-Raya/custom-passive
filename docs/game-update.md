@@ -1,0 +1,90 @@
+# Updating Custom Passive after a Deadlock patch
+
+This page is for the owner and for any coding agent. It is all you need to run an update.
+
+The site ships copies of game files: the Shop's `abilities.vdata_c` templates, the Removal page's `npc_units.vdata_c`, death clips and snow materials, and the shop layout, images and fonts. When the game changes one of them, the copy must be rebuilt on a Windows machine that has Deadlock installed through Steam. `src/data/gameManifest.generated.json` records which game files each copy was built from, so the update command can tell what is out of date.
+
+## The two commands
+
+```
+npm run doctor
+npm run update:game
+```
+
+Run them from the repo root on a clean working tree. No flags or environment variables are needed when Deadlock is installed through Steam and `Deadlock-mods-collection` sits next to this repo.
+
+`npm run doctor` checks the machine and prints one line per check. Each failing line ends with the fix. It changes nothing.
+
+`npm run update:game` does the whole update:
+
+1. Runs the doctor checks. It also stops if files other than generated ones have changed.
+2. Waits up to 20 minutes for Steam to finish updating Deadlock to the live build (it polls every 15 seconds).
+3. Compares the installed game with the manifest. If nothing the site uses has changed, it stops with exit 0.
+4. Runs the generators that need it, in order: shop data, presets, Removal. A generator that runs makes every later one run too.
+5. Runs them a second time and checks that nothing changes.
+6. Checks that the installed build did not change during the run.
+7. Runs `npm test`, `npm run build` and `npm run test:e2e`.
+8. Checks that every changed file is a generated file.
+9. Writes `.tmp/update-report.json` and `.tmp/update-summary.md`.
+
+It prints at most 25 lines. Each step's full log is in `.tmp/update/<step>.log`. A full regeneration takes about 4 minutes, plus about 1 minute of browser tests.
+
+## What to do with the exit code
+
+| Exit | Meaning | Do this |
+|---|---|---|
+| 0 | Up to date, or regenerated with nothing to review | If files changed: `npm run update:game -- --open-pr` |
+| 10 | Regenerated, and something needs a decision | Read `.tmp/update-summary.md`; see "Review items" |
+| 20 | The machine is not ready | Do what the printed line says, then run again. Don't work around it |
+| 1 | A step failed | Read the log named in the summary. Don't commit |
+
+`--open-pr` reruns nothing. It creates the branch `game-update/<build>`, commits the changed generated files, pushes, and opens a PR whose body is the summary.
+
+## Review items
+
+Exit 10 means the report has a `review` list. Today there is one kind.
+
+**`pins`.** The hero card blanks fields in a reviewed list of records (`scripts/removalPins.json`: each hero gun, melee and zipline record and its field count). The game added, removed or changed one. `.tmp/update/pins-diff.json` lists each record with `+` (added), `-` (removed) or `~` (field count changed).
+
+- `explained: true` means every change is a new record that `heroes.vdata` binds to a hero, such as a new hero's gun or melee. Anyone, an agent included, may accept it with `npm run update:game -- --accept-pins`.
+- `explained: false` needs the owner. A new weapon record that no hero owns is usually an ability firing through a weapon record, and blanking it would hide an ability. Keep it out by adding it to `HERO_GUN_SKIP` in `scripts/generate-removal-template.mjs`, or accept it with `--accept-pins`.
+
+After accepting or declining, run `npm run update:game` again. It should now exit 0.
+
+Other generator failures, such as a unit record that appeared or disappeared in `npc_units.vdata_c` or a particle override that left pak01, exit 1 with the generator's message in `.tmp/update/removal.log`. They need the owner.
+
+## In-game checks
+
+The summary lists `In-game checks owed`: the cards whose game files changed (for example `guardian-effects` when a Guardian death clip changed) and `shop-build` when the Shop's inputs changed. Before the PR is merged, someone must build a download with those cards in game and look at the effects the card's "What changes" list names. List what you checked in the PR. An agent cannot do these checks.
+
+## What you must not do
+
+- Don't edit `*.generated.js`, `*.generated.json` or anything under `public/templates/` by hand.
+- Don't edit `scripts/removalPins.json` by hand. Use `--accept-pins`.
+- Don't update visual baselines in `e2e/__screenshots__/` as part of a game update.
+- Don't commit a file outside the update's own changes. The command fails if one changed.
+- Don't touch the mods repo. If the Shop's presets need a new GameBanana batch, tell the owner.
+- Don't set environment variables to make `doctor` pass unless its fix line says so.
+
+## If you are an agent
+
+1. Run `npm run doctor`, then `npm run update:game`.
+2. Exit 0 with changes: run `npm run update:game -- --open-pr`, post the PR link where you were asked, and stop.
+3. Exit 10: run `--accept-pins` only if every `pins` item says `explained: true`. Otherwise post `.tmp/update-summary.md` and stop.
+4. Exit 20: post the failing line and stop.
+5. Exit 1: post the failing step's name and the last 20 lines of its log, and stop.
+
+You are done when the PR is open, CI is green, and the PR body lists any in-game checks still owed.
+
+## Flags
+
+| Flag | Effect |
+|---|---|
+| `--open-pr` | Branch, commit and open the PR when files changed |
+| `--accept-pins` | Accept the pin changes this run finds (reruns every generator) |
+| `--force` | Regenerate everything even if nothing changed |
+| `--skip-e2e` | Skip the browser tests (the PR's CI still runs unit tests and the build) |
+| `--json` | Print only the report |
+| `--wait-minutes N` | Wait up to N minutes for Steam (default 20) |
+
+If GameTracking can't be reached, the command can't see the live build. It continues with the installed game and doesn't wait.

@@ -95,4 +95,4 @@ async function main() {
   process.exitCode = result.ready ? 0 : EXIT_NOT_READY;
 }
 
-if (import.meta.url === pathToFileURL(process.argv[1]).href) await main();
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) await main();

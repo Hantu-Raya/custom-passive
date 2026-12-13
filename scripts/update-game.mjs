@@ -1,7 +1,7 @@
 // npm run update:game: brings the site's game data up to date with the installed Deadlock, in a fixed order, and
 // says what (if anything) needs a person. See docs/game-update.md.
 //
-//   node scripts/update-game.mjs [--open-pr] [--accept-pins] [--force] [--skip-e2e] [--json] [--wait-minutes N]
+//   node scripts/update-game.mjs [--open-pr [--dry-run]] [--accept-pins] [--force] [--skip-e2e] [--json] [--wait-minutes N]
 //
 // Exit codes: 0 up to date or regenerated cleanly, 10 needs review, 20 machine not ready, 1 a step failed.
 // Prints at most 25 lines; full logs go to .tmp/update/<step>.log, the report to .tmp/update-report.json and
@@ -170,12 +170,24 @@ function finish(report, { json }) {
   return report;
 }
 
-function openPullRequest(report) {
+// The last run's report if it regenerated files for this install and they are still the only changes.
+function lastRegeneration(install) {
+  if (!existsSync(REPORT_PATH) || !existsSync(SUMMARY_PATH)) return null;
+  const report = JSON.parse(readFileSync(REPORT_PATH, 'utf8'));
+  const changed = changedPaths();
+  const ok = report.result === 'regenerated' && report.exit === EXIT.CLEAN && report.build?.install === install
+    && changed.length > 0 && changed.every(isAllowedChange);
+  return ok ? report : null;
+}
+
+// Branch, commit, push, PR (body: the summary). `dryRun` stops after the local commit.
+function openPullRequest(report, { dryRun = false } = {}) {
   const branch = `game-update/${report.build.install}`;
   git(['switch', '-c', branch]);
   const paths = changedPaths().filter(isAllowedChange);
   git(['add', '--', ...paths]);
   git(['commit', '-q', '-m', `Game update ${report.build.install}: regenerate ${report.ran.join(', ')}`]);
+  if (dryRun) return `dry run: committed ${paths.length} file(s) on ${branch}; not pushed. PR body: ${SUMMARY_PATH}`;
   git(['push', '-q', '-u', 'origin', branch]);
   const pr = spawnSync('gh', ['pr', 'create', '--base', 'main', '--head', branch, '--title', `Game update ${report.build.install}`, '--body-file', SUMMARY_PATH], { encoding: 'utf8' });
   if (pr.status !== 0) throw new Error(`gh pr create: ${pr.stderr}`);
@@ -183,7 +195,7 @@ function openPullRequest(report) {
 }
 
 export async function updateGame(options = {}) {
-  const { openPr = false, acceptPins = false, force = false, skipE2e = false, json = false, waitMinutes = 20 } = options;
+  const { openPr = false, dryRun = false, acceptPins = false, force = false, skipE2e = false, json = false, waitMinutes = 20 } = options;
   const say = (line) => { if (!json) console.log(line); };
   const env = findEnvironment();
   const manifest = readGameManifest();
@@ -211,7 +223,16 @@ export async function updateGame(options = {}) {
   const staleSections = new Set(report.stale.map((entry) => entry.section));
   for (const generator of GENERATORS) if (!manifest.sections?.[generator.section]) staleSections.add(generator.section);
   const plan = generatorsToRun(staleSections, { force: force || acceptPins });
-  if (plan.length === 0) return finish({ ...report, result: 'up to date' }, { json });
+  if (plan.length === 0) {
+    // `--open-pr` after a run that regenerated: the files are already in place, so open the PR from that run's
+    // report and summary instead of running everything again.
+    const previous = openPr ? lastRegeneration(startBuild) : null;
+    if (previous) {
+      say(`PR: ${openPullRequest(previous, { dryRun })}`);
+      return previous;
+    }
+    return finish({ ...report, result: 'up to date' }, { json });
+  }
 
   // 4. Generate, twice: the second run must change nothing.
   const runAll = async (round) => {
@@ -274,7 +295,7 @@ export async function updateGame(options = {}) {
     .flatMap((entry) => entry.units.length > 0 ? entry.units.map((unit) => CARD_BY_UNIT[unit] || unit) : ['removal']))].sort();
   if (report.stale.some((entry) => entry.section !== 'removal')) report.ingameChecks.push('shop-build');
   const result = finish({ ...report, result: changed.length > 0 ? 'regenerated' : 'up to date' }, { json });
-  if (openPr && changed.length > 0) say(`PR: ${openPullRequest(report)}`);
+  if (openPr && changed.length > 0) say(`PR: ${openPullRequest(report, { dryRun })}`);
   return result;
 }
 
@@ -282,7 +303,7 @@ function parseArgs(argv) {
   const has = (flag) => argv.includes(flag);
   const waitIndex = argv.indexOf('--wait-minutes');
   return {
-    openPr: has('--open-pr'), acceptPins: has('--accept-pins'), force: has('--force'), skipE2e: has('--skip-e2e'), json: has('--json'),
+    openPr: has('--open-pr'), dryRun: has('--dry-run'), acceptPins: has('--accept-pins'), force: has('--force'), skipE2e: has('--skip-e2e'), json: has('--json'),
     waitMinutes: waitIndex === -1 ? 20 : Number(argv[waitIndex + 1])
   };
 }

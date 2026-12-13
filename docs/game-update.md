@@ -38,7 +38,7 @@ It prints at most 25 lines. Each step's full log is in `.tmp/update/<step>.log`.
 | 20 | The machine is not ready | Do what the printed line says, then run again. Don't work around it |
 | 1 | A step failed | Read the log named in the summary. Don't commit |
 
-`--open-pr` reruns nothing. It creates the branch `game-update/<build>`, commits the changed generated files, pushes, and opens a PR whose body is the summary.
+`--open-pr` reruns nothing after a run that regenerated: it creates the branch `game-update/<build>`, commits the changed generated files, pushes, and opens a PR whose body is that run's summary. If nothing was run yet, it does the whole update first. With `--dry-run` it stops after the local commit.
 
 ## Review items
 
@@ -90,6 +90,7 @@ You are done when the PR is open, CI is green, and the PR body lists any in-game
 | Flag | Effect |
 |---|---|
 | `--open-pr` | Branch, commit and open the PR when files changed |
+| `--dry-run` | With `--open-pr`: commit on the branch, but don't push or open the PR |
 | `--accept-pins` | Accept the pin changes this run finds (reruns every generator) |
 | `--force` | Regenerate everything even if nothing changed |
 | `--skip-e2e` | Skip the browser tests (the PR's CI still runs unit tests and the build) |

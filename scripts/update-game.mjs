@@ -151,7 +151,8 @@ function summaryLines(report) {
     for (const [section, paths] of Object.entries(bySection)) lines.push(`- ${section}: ${paths.length} changed input(s): ${paths.slice(0, 4).join(', ')}${paths.length > 4 ? ', ...' : ''}`);
   }
   if (report.ran.length > 0) lines.push(`Ran: ${report.ran.join(', ')}`);
-  for (const item of report.review) lines.push(`Review (${item.kind}${item.explained ? ', explained' : ''}): ${item.summary}. Accept: \`${item.accept}\``);
+  // Say explained: true or false on every item; an agent acts on that word alone.
+  for (const item of report.review) lines.push(`Review (${item.kind}, explained: ${item.explained ? 'true' : 'false, needs the owner'}): ${item.summary}. Accept: \`${item.accept}\``);
   if (report.ingameChecks.length > 0) lines.push(`In-game checks owed: ${report.ingameChecks.join(', ')} (see docs/game-update.md)`);
   // A pins stop is a review item, not a failure.
   const failed = report.steps.filter((step) => !step.ok && !(step.code === EXIT_PINS && report.review.length > 0));

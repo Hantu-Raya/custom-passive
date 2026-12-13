@@ -71,7 +71,7 @@ async function fetchText(url, headers = {}) {
 }
 
 // Resolves master to a commit first, then reads both files at that commit, so they always come from one build.
-async function remoteSnapshot() {
+export async function remoteSnapshot() {
   const auth = process.env.GITHUB_TOKEN ? { Authorization: `Bearer ${process.env.GITHUB_TOKEN}` } : {};
   const head = JSON.parse(await fetchText(`https://api.github.com/repos/${GT_REPO}/commits/master`, { Accept: 'application/vnd.github+json', ...auth }));
   const raw = (file) => fetchText(`https://raw.githubusercontent.com/${GT_REPO}/${head.sha}/${file}`);

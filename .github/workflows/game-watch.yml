@@ -1,0 +1,56 @@
+name: Game watch
+
+# Hourly: checks the files the site ships copies of against GameTracking, publishes game-status.json on the
+# `status` branch (the page reads it), keeps the game-drift issue in step, and applies kill-switch issues.
+# A kill-switch issue being labelled, edited or closed runs it at once.
+on:
+  schedule:
+    - cron: '17 * * * *'
+  workflow_dispatch:
+  issues:
+    types: [labeled, unlabeled, edited, closed, reopened]
+
+permissions:
+  contents: write
+  issues: write
+  actions: write
+
+concurrency:
+  group: game-watch
+  cancel-in-progress: false
+
+jobs:
+  watch:
+    if: github.event_name != 'issues' || github.event.label.name == 'kill-switch' || contains(github.event.issue.labels.*.name, 'kill-switch')
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Setup Node
+        uses: actions/setup-node@v6
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Previous status
+        run: git fetch --depth=1 origin status && git show FETCH_HEAD:game-status.json > .tmp-previous-status.json || echo "No status branch yet"
+
+      - name: Watch
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: node scripts/game-watch.mjs --previous .tmp-previous-status.json --out .tmp/status
+
+      - name: Publish status
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          cd .tmp/status
+          git init -q -b status
+          git add game-status.json
+          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -qm "Game status $(date -u +%FT%TZ)"
+          git push -qf "https://x-access-token:${GITHUB_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" status

@@ -166,6 +166,7 @@ After any Deadlock patch: `npm run doctor`, then `npm run update:game`. Follow `
 - Exit 0: done (`--open-pr` opens the PR). Exit 10: review items in `.tmp/update-summary.md`; an agent may run `--accept-pins` only when every pins item says `explained: true`. Exit 20: machine not ready, fix the printed line. Exit 1: a step failed, read its log in `.tmp/update/`.
 - Hero card records are pinned in `scripts/removalPins.json` (record -> field count); change it only with `--accept-pins`. `UNITS` counts in the Removal generator are still pinned in code.
 - In-game checks named in the summary are the owner's; list them in the PR before merging.
+- `.github/workflows/game-watch.yml` (hourly, and on kill-switch issue events) runs `scripts/game-watch.mjs`: publishes `game-status.json` to the orphan `status` branch (force-pushed, one commit), keeps one `game-drift` issue open while files are stale, turns open `kill-switch` issues titled `disable: <card id>` into `disabledCards`, starts `deploy.yml` on a new GameBanana batch, and re-enables itself (keepalive). Decisions live in `scripts/lib/gameWatch.mjs`.
 - `npm run game:drift` needs no game: it checks the manifest's pak01 inputs against GameTracking (`--gt [clone]` for a local clone, `--replay A..B` over its history) and writes `.tmp/game-status.json` and the drift issue body `.tmp/game-drift.md`. Loose files and the mods repo are not in GameTracking; only `update:game` checks those.
 
 ## Verification

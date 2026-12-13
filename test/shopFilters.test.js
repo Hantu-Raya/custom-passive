@@ -6,6 +6,7 @@ import { deriveShopFilters, parseShopFilterRecord } from '../scripts/lib/shopFil
 import { SHOP_FILTER_TREE, SHOP_FILTER_UI } from '../src/data/shopFilters.generated.js';
 import { SHOP_LAYOUT } from '../src/data/shopLayout.generated.js';
 import { filterItems, flattenFilters } from '../src/lib/shopFilterSelection.js';
+const GAME_MANIFEST = JSON.parse(readFileSync(new URL('../src/data/gameManifest.generated.json', import.meta.url), 'utf8'));
 
 const oracle = JSON.parse(readFileSync(new URL('./fixtures/shop-filter-oracle.json', import.meta.url), 'utf8'));
 const GROUP_CHILDREN = Object.freeze({
@@ -60,8 +61,9 @@ test('generated stock filter tree preserves category, group and leaf order with 
   assert.ok(Object.isFrozen(SHOP_FILTER_TREE));
   assert.ok(Object.isFrozen(SHOP_FILTER_UI));
   assert.equal(SHOP_FILTER_UI.helpLines.length, 2);
-  assert.equal(SHOP_FILTER_UI.provenance.clientVersion, SHOP_LAYOUT.provenance.clientVersion);
-  assert.ok(SHOP_FILTER_UI.provenance.clientVersion >= oracle.client_version);
+  // The client build the filters were read from lives in the game manifest, not in the shop data files.
+  assert.equal(SHOP_FILTER_UI.provenance.clientVersion, undefined);
+  assert.ok(GAME_MANIFEST.sections.data.clientVersion >= oracle.client_version);
   for (const node of nodes) {
     assert.ok(Object.isFrozen(node), node.id);
     if (node.children) assert.ok(Object.isFrozen(node.children), node.id);

@@ -14,7 +14,8 @@ import { stripResourceEditInfo } from './lib/stripResourceEditInfo.mjs';
 import { deriveShopFilters, parseShopFilterRecord } from './lib/shopFilters.mjs';
 import { frozenSource, parseShopFilterTree } from './lib/shopFilterTree.mjs';
 import { subsetFont } from './lib/subsetFont.mjs';
-import { findEnvironment } from './lib/environment.mjs';
+import { findEnvironment, readClientVersion } from './lib/environment.mjs';
+import { collectInputs, writeGameManifestSection } from './lib/gameManifest.mjs';
 
 // The Deadlock-mods-collection checkout (DEADLOCK_MODS_REPO overrides it).
 const ENVIRONMENT = findEnvironment();
@@ -520,7 +521,7 @@ async function extractShopLayout(localization, items) {
   const opacityValue = shopStyleValue(rules, 'CitadelShopModsFiltered .tierRow.EmptyTier', 'opacity');
   if (!/^(?:\d+(?:\.\d+)?|\.\d+)$/.test(opacityValue) || Number(opacityValue) > 1) fail(`Unparsable stock empty tier opacity: ${opacityValue}`);
   const layout = {
-    provenance: { clientVersion, files: files.filter((file) => !/shop_filters|ability_property_icons/.test(file.path)) },
+    provenance: { files: files.filter((file) => !/shop_filters|ability_property_icons/.test(file.path)) },
     mainPanel: { width: pixels('#MainPanel', 'width'), height: pixels('#MainPanel', 'height') },
     mod: { width: pixels('CitadelShopMod', 'width'), height: pixels('CitadelShopMod', 'height'), margin: pixels('CitadelShopMod', 'margin') },
     passiveModsFlow,
@@ -532,8 +533,32 @@ async function extractShopLayout(localization, items) {
   console.log(`Generated stock shop layout for ClientVersion ${clientVersion}: ${JSON.stringify(layout.provenance)}`);
   const oracle = JSON.parse(await readFile('test/fixtures/shop-filter-oracle.json', 'utf8'));
   const filters = parseShopFilterTree(filterXml, rules, localization, items, oracle);
-  filters.ui.provenance = { clientVersion, files: files.filter((file) => /shop_filters|ability_property_icons/.test(file.path)), localization: 'resource/localization/citadel_main/citadel_main_english.txt' };
+  filters.ui.provenance = { files: files.filter((file) => /shop_filters|ability_property_icons/.test(file.path)), localization: 'resource/localization/citadel_main/citadel_main_english.txt' };
   return { layout, filters };
+}
+
+// What this run read, for src/data/gameManifest.generated.json (scripts/lib/gameManifest.mjs). The client build
+// lives there, not in the shop data files, so a game update that leaves the shop alone changes no shop file.
+function dataManifestSection(assetPaths) {
+  const citadelRelative = (file) => path.relative(CITADEL, file).replace(/\\/g, '/');
+  const members = [...assetPaths].map((asset) => asset.replace(/\.png$/, '.vtex_c').replace(/\.svg$/, '.vsvg_c'));
+  return {
+    clientVersion: readClientVersion(CITADEL),
+    inputs: collectInputs({
+      citadel: CITADEL,
+      pak: [
+        ...SHOP_LAYOUT_PATHS.map((layoutPath) => ({ path: layoutPath, role: 'read' })),
+        // Some kept images are recovered from other names; those have no pak01 member of their own.
+        ...members.map((member) => ({ path: member, role: 'asset', optional: true }))
+      ],
+      loose: [
+        ...SHOP_FONT_NAMES.map((name) => ({ path: `panorama/fonts/${name}`, role: 'asset' })),
+        { path: citadelRelative(SHOP_LOCALIZATION), role: 'read' },
+        { path: citadelRelative(GC_MOD_NAMES_LOCALIZATION), role: 'read', optional: true }
+      ],
+      external: [{ path: 'Deadlock-mods-collection/abilities/scripts/abilities.vdata', file: ABILITIES_SOURCE, role: 'read' }]
+    })
+  };
 }
 
 async function main() {
@@ -574,6 +599,7 @@ async function main() {
   await writeFile('src/data/deadlockItemIds.generated.js', deadlockItemIdsSource(items));
   await writeFile('src/data/shopLayout.generated.js', `export const SHOP_LAYOUT = Object.freeze(${JSON.stringify(shopLayout, null, 2)});\n`);
   await writeFile('src/data/shopFilters.generated.js', `export const SHOP_FILTER_TREE = ${frozenSource(filters.tree)};\n\nexport const SHOP_FILTER_UI = ${frozenSource(filters.ui)};\n`);
+  writeGameManifestSection('data', dataManifestSection(referencedAssetPaths(items, filters.assetPaths)));
   console.log(`Generated ${items.length} items and ${template.byteLength} template bytes.`);
 }
 

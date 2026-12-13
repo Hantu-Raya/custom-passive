@@ -1,0 +1,2553 @@
+{
+  "format": 1,
+  "sections": {
+    "data": {
+      "clientVersion": 6913,
+      "inputs": [
+        {
+          "kind": "external",
+          "path": "Deadlock-mods-collection/abilities/scripts/abilities.vdata",
+          "sha256": "eaed4549265165bb18260c10a39afe3b254b8b313b6b70c98c2a58a6e150a638",
+          "role": "read"
+        },
+        {
+          "kind": "loose",
+          "path": "panorama/fonts/radiance-bold.otf",
+          "sha256": "f9108894ffdc2a25e39801a1331b5c4501d9e24f151ab62c0d5ce41307f41cb8",
+          "role": "asset"
+        },
+        {
+          "kind": "loose",
+          "path": "panorama/fonts/radiance-regular.otf",
+          "sha256": "2c2e920d063978122e0f0489e3cb311b9f1a6b77f038b8939df261989b828840",
+          "role": "asset"
+        },
+        {
+          "kind": "loose",
+          "path": "panorama/fonts/radiance-semibold.otf",
+          "sha256": "4412d8580963f8b2ed557dcf2afe3dfb3034f0c76e74ba0c4dc4e5d2b9716d9b",
+          "role": "asset"
+        },
+        {
+          "kind": "loose",
+          "path": "panorama/fonts/valveoracle-medium.ttf",
+          "sha256": "93ab96ee6775596bb196797fbe4bd2f86c7cf0264c11230be63d51cd9e223c34",
+          "role": "asset"
+        },
+        {
+          "kind": "loose",
+          "path": "panorama/fonts/valveoracle-semibold.ttf",
+          "sha256": "52f5c587d31459e1a0ea4f420927b9d1744a672f175c3b7d5773137d2e483a50",
+          "role": "asset"
+        },
+        {
+          "kind": "loose",
+          "path": "panorama/fonts/valvepulp-bold.ttf",
+          "sha256": "60b904cb9353c2a8a8c7b9e6b052c9c368a8ea1e941dd4d4005a185822d205b9",
+          "role": "asset"
+        },
+        {
+          "kind": "loose",
+          "path": "resource/localization/citadel_gc_mod_names/citadel_gc_mod_names_english.txt",
+          "sha256": "4c235a5dcc910e05aab2ad8e48dc7ba722825764c7531e93778abb732d9669d3",
+          "role": "read"
+        },
+        {
+          "kind": "loose",
+          "path": "resource/localization/citadel_main/citadel_main_english.txt",
+          "sha256": "b026d0f8e976faf58284bbeea38275fee1af280fff1c40601b6a19a5a2237637",
+          "role": "read"
+        },
+        {
+          "kind": "pak",
+          "path": "panorama/images/icons/properties/ammo.vsvg_c",
+          "crc": "00807c9a10",
+          "size": 1451,
+          "role": "asset"
+        },
+        {
+          "kind": "pak",
+          "path": "panorama/images/icons/properties/armor_alt.vsvg_c",
+          "crc": "00a9d486c0",
+          "size": 7597,
+          "role": "asset"
+        },
+        {
+          "kind": "pak",
+          "path": "panorama/images/icons/properties/armor_bullet.vsvg_c",
+          "crc": "00891fe967",
+          "size": 7575,
+          "role": "asset"
+        },
+        {
+          "kind": "pak",
+          "path": "panorama/images/icons/properties/armor_debuff_bullet_reduction.vsvg_c",
+          "crc": "00ea89bbce",
+          "size": 2186,
+          "role": "asset"
+        },
+        {
+          "kind": "pak",
+          "path": "panorama/images/icons/properties/armor_debuff_spirit_reduction.vsvg_c",
+          "crc": "0087839c7a",
+          "size": 3653,
+          "role": "asset"
+        },
+        {
+          "kind": "pak",
+          "path": "panorama/images/icons/properties/armor_melee.vsvg_c",
+          "crc": "007e6f34fe",
+          "size": 3931,
+          "role": "asset"
+        },
+        {
+          "kind": "pak",
+          "path": "panorama/images/icons/properties/armor_spirit.vsvg_c",
+          "crc": "0093dc8011",
+          "size": 3767,
+          "role": "asset"
+        },
+        {
+          "kind": "pak",
+          "path": "panorama/images/icons/properties/bullet_velocity.vsvg_c",
+          "crc": "006b9c23d6",
+          "size": 1888,
+          "role": "asset"
+        },
+        {
+          "kind": "pak",
+          "path": "panorama/images/icons/properties/condition_curse.vsvg_c",
+          "crc": "00795c3a26",
+          "size": 2800,
+          "role": "asset"
+        },
+        {
+          "kind": "pak",
+          "path": "panorama/images/icons/properties/condition_disarm.vsvg_c",
+          "crc": "0048494d48",
+          "size": 2163,
+          "role": "asset"
+        },
+        {
+          "kind": "pak",
+          "path": "panorama/images/icons/properties/condition_immobilize.vsvg_c",
+          "crc": "00ed5643cf",
+          "size": 6400,
+          "role": "asset"
+        },
+        {
+          "kind": "pak",
+          "path": "panorama/images/icons/properties/condition_silence.vsvg_c",
+          "crc": "00ab1e5f6c",
+          "size": 1794,
+          "role": "asset"
+        },
+        {
+          "kind": "pak",
+          "path": "panorama/images/icons/properties/condition_slow.vsvg_c",
+          "crc": "00d328199c",
+          "size": 1443,
+          "role": "asset"
+        },
+        {
+          "kind": "pak",
+          "path": "panorama/images/icons/properties/condition_stun.vsvg_c",
+          "crc": "00d9b0cdb8",
+          "size": 4188,
+          "role": "asset"
+        },
+        {
+          "kind": "pak",
+          "path": "panorama/images/icons/properties/cooldown.vsvg_c",
+          "crc": "00f2f75c2f",
+          "size": 2272,
+          "role": "asset"
+        },
+        {
+          "kind": "pak",
+          "path": "panorama/images/icons/properties/damage_bullet.vsvg_c",
+          "crc": "00813bcf1a",
+          "size": 1833,
+          "role": "asset"
+        },
+        {
+          "kind": "pak",
+          "path": "panorama/images/icons/properties/damage_magic_color.vsvg_c",
+          "crc": "00e3a13410",
+          "size": 4019,
+          "role": "asset"
+        },
+        {
+          "kind": "pak",
+          "path": "panorama/images/icons/properties/damage_over_time_color.vsvg_c",
+          "crc": "00e165b452",
+          "size": 3181,
+          "role": "asset"
+        },
+        {
+          "kind": "pak",
+          "path": "panorama/images/icons/properties/debuff_fire_rate_reduction.vsvg_c",
+          "crc": "00d9937c20",
+          "size": 2031,
+          "role": "asset"
+        },
+        {
+          "kind": "pak",
+          "path": "panorama/images/icons/properties/debuff_gun_damage.vsvg_c",
+          "crc": "00c7622749",
+          "size": 2386,
+          "role": "asset"
+        },
+        {
+          "kind": "pak",
+          "path": "panorama/images/icons/properties/debuff_healing_reduction.vsvg_c",
+          "crc": "00fa8c0fbc",
+          "size": 2193,
+          "role": "asset"
+        },
+        {
+          "kind": "pak",
+          "path": "panorama/images/icons/properties/debuff_move_speed.vsvg_c",
+          "crc": "001b82f433",
+          "size": 1486,
+          "role": "asset"
+        },
+        {
+          "kind": "pak",
+          "path": "panorama/images/icons/properties/debuff_remove.vsvg_c",
+          "crc": "008b8c9dc5",
+          "size": 3962,
+          "role": "asset"
+        },
+        {
+          "kind": "pak",
+          "path": "panorama/images/icons/properties/debuff_spirit.vsvg_c",
+          "crc": "009cb71259",
+          "size": 3334,
+          "role": "asset"
+        },
+        {
+          "kind": "pak",
+          "path": "panorama/images/icons/properties/debuff.vsvg_c",
+          "crc": "00c4d004cb",
+          "size": 1901,
+          "role": "asset"
+        },
+        {
+          "kind": "pak",
+          "path": "panorama/images/icons/properties/duration.vsvg_c",
+          "crc": "00932dcb46",
+          "size": 1245,
+          "role": "asset"
+        },
+        {
+          "kind": "pak",
+          "path": "panorama/images/icons/properties/fire_rate.vsvg_c",
+          "crc": "0057c2e8ee",
+          "size": 1637,
+          "role": "asset"
+        },
+        {
+          "kind": "pak",
+          "path": "panorama/images/icons/properties/gun.vsvg_c",
+          "crc": "0022b65f09",
+          "size": 1902,
+          "role": "asset"
+        },
+        {
+          "kind": "pak",
+          "path": "panorama/images/icons/properties/heal.vsvg_c",
+          "crc": "00db25b119",
+          "size": 1643,
+          "role": "asset"
+        },
+        {
+          "kind": "pak",
+          "path": "panorama/images/icons/properties/health_regen.vsvg_c",
+          "crc": "0089773125",
+          "size": 2498,
+          "role": "asset"
+        },
+        {
+          "kind": "pak",
+          "path": "panorama/images/icons/properties/health_steal.vsvg_c",
+          "crc": "00531e3a15",
+          "size": 2203,
+          "role": "asset"
+        },
+        {
+          "kind": "pak",
+          "path": "panorama/images/icons/properties/health.vsvg_c",
+          "crc": "00dbde50c2",
+          "size": 1382,
+          "role": "asset"
+        },
+        {
+          "kind": "pak",
+          "path": "panorama/images/icons/properties/melee.vsvg_c",
+          "crc": "00d14ee2cb",
+          "size": 2878,
+          "role": "asset"
+        },
+        {
+          "kind": "pak",
+          "path": "panorama/images/icons/properties/move_slide.vsvg_c",
+          "crc": "005cb10670",
+          "size": 3053,
+          "role": "asset"
+        },
+        {
+          "kind": "pak",
+          "path": "panorama/images/icons/properties/move_speed.vsvg_c",
+          "crc": "0044c702f6",
+          "size": 1130,
+          "role": "asset"
+        },
+        {
+          "kind": "pak",
+          "path": "panorama/images/icons/properties/move_sprint.vsvg_c",
+          "crc": "007f6da457",
+          "size": 1858,
+          "role": "asset"
+        },
+        {
+          "kind": "pak",
+          "path": "panorama/images/icons/properties/move_stamina.vsvg_c",
+          "crc": "006464f612",
+          "size": 2928,
+          "role": "asset"
+        },
+        {
+          "kind": "pak",
+          "path": "panorama/images/icons/properties/range.vsvg_c",
+          "crc": "00e22654d9",
+          "size": 1502,
+          "role": "asset"
+        },
+        {
+          "kind": "pak",
+          "path": "panorama/images/icons/properties/spirit.vsvg_c",
+          "crc": "00e582ceea",
+          "size": 2972,
+          "role": "asset"
+        },
+        {
+          "kind": "pak",
+          "path": "panorama/images/icons/properties/visibility.vsvg_c",
+          "crc": "003f0307b9",
+          "size": 4087,
+          "role": "asset"
+        },
+        {
+          "kind": "pak",
+          "path": "panorama/images/items/spirit/arcane_surge_psd.vtex_c",
+          "crc": "00da8657ad",
+          "size": 215392,
+          "role": "asset"
+        },
+        {
+          "kind": "pak",
+          "path": "panorama/images/items/spirit/arctic_blast_psd.vtex_c",
+          "crc": "0088451c8a",
+          "size": 55796,
+          "role": "asset"
+        },
+        {
+          "kind": "pak",
+          "path": "panorama/images/items/spirit/boundless_spirit_psd.vtex_c",
+          "crc": "0049652d51",
+          "size": 215392,
+          "role": "asset"
+        },
+        {
+          "kind": "pak",
+          "path": "panorama/images/items/spirit/bullet_resist_shredder_psd.vtex_c",
+          "crc": "00f1746cc1",
+          "size": 215392,
+          "role": "asset"
+        },
+        {
+          "kind": "pak",
+          "path": "panorama/images/items/spirit/cold_front_psd.vtex_c",
+          "crc": "006253eb7f",
+          "size": 215360,
+          "role": "asset"
+        },
+        {
+          "kind": "pak",
+          "path": "panorama/images/items/spirit/curse_psd.vtex_c",
+          "crc": "00851644f0",
+          "size": 55796,
+          "role": "asset"
+        },
+        {
+          "kind": "pak",
+          "path": "panorama/images/items/spirit/decay_psd.vtex_c",
+          "crc": "00b7b737d1",
+          "size": 215344,
+          "role": "asset"
+        },
+        {
+          "kind": "pak",
+          "path": "panorama/images/items/spirit/disarming_hex_psd.vtex_c",
+          "crc": "0077ca62f3",
+          "size": 215360,
+          "role": "asset"
+        },
+        {
+          "kind": "pak",
+          "path": "panorama/images/items/spirit/duration_extender_psd.vtex_c",
+          "crc": "00a47f99ed",
+          "size": 55796,
+          "role": "asset"
+        },
+        {
+          "kind": "pak",
+          "path": "panorama/images/items/spirit/echo_shard_psd.vtex_c",
+          "crc": "005804f4ba",
+          "size": 215360,
+          "role": "asset"
+        },
+        {
+          "kind": "pak",
+          "path": "panorama/images/items/spirit/escalating_exposure_psd.vtex_c",
+          "crc": "0034bf9f6d",
+          "size": 215392,
+          "role": "asset"
+        },
+        {
+          "kind": "pak",
+          "path": "panorama/images/items/spirit/ethereal_shift_psd.vtex_c",
+          "crc": "00160860cd",
+          "size": 215392,
+          "role": "asset"
+        },
+        {
+          "kind": "pak",
+          "path": "panorama/images/items/spirit/extra_charge_psd.vtex_c",
+          "crc": "001c645d0d",
+          "size": 215392,
+          "role": "asset"
+        },
+        {
+          "kind": "pak",
+          "path": "panorama/images/items/spirit/extra_spirit_psd.vtex_c",
+          "crc": "00a717d899",
+          "size": 215392,
+          "role": "asset"
+        },
+        {
+          "kind": "pak",
+          "path": "panorama/images/items/spirit/focus_lens_psd.vtex_c",
+          "crc": "005e5c2ab6",
+          "size": 55796,
+          "role": "asset"
+        },
+        {
+          "kind": "pak",
+          "path": "panorama/images/items/spirit/goose_egg_psd.vtex_c",
+          "crc": "00791c1da0",
+          "size": 215360,
+          "role": "asset"
+        },
+        {
+          "kind": "pak",
+          "path": "panorama/images/items/spirit/greater_expansion_psd.vtex_c",
+          "crc": "002c18fdf6",
+          "size": 215392,
+          "role": "asset"
+        },
+        {
+          "kind": "pak",
+          "path": "panorama/images/items/spirit/improved_cooldown_psd.vtex_c",
+          "crc": "009f6499ff",
+          "size": 215360,
+          "role": "asset"
+        },
+        {
+          "kind": "pak",
+          "path": "panorama/images/items/spirit/improved_spirit_psd.vtex_c",
+          "crc": "0045ab5f11",
+          "size": 215392,
+          "role": "asset"
+        },
+        {
+          "kind": "pak",
+          "path": "panorama/images/items/spirit/knockdown_psd.vtex_c",
+          "crc": "00f9a14d84",
+          "size": 215360,
+          "role": "asset"
+        },
+        {
+          "kind": "pak",
+          "path": "panorama/images/items/spirit/lightning_scroll_psd.vtex_c",
+          "crc": "00f54e53af",
+          "size": 55796,
+          "role": "asset"
+        },
+        {
+          "kind": "pak",
+          "path": "panorama/images/items/spirit/magic_carpet_psd.vtex_c",
+          "crc": "0053ee143e",
+          "size": 55796,
+          "role": "asset"
+        },
+        {
+          "kind": "pak",
+          "path": "panorama/images/items/spirit/mercurial_magnum_psd.vtex_c",
+          "crc": "00b8d96205",
+          "size": 55796,
+          "role": "asset"
+        },
+        {
+          "kind": "pak",
+          "path": "panorama/images/items/spirit/mystic_burst_psd.vtex_c",
+          "crc": "006744bbc3",
+          "size": 215392,
+          "role": "asset"
+        },
+        {
+          "kind": "pak",
+          "path": "panorama/images/items/spirit/mystic_reach_psd.vtex_c",
+          "crc": "005921e6ba",
+          "size": 215392,
+          "role": "asset"
+        },
+        {
+          "kind": "pak",
+          "path": "panorama/images/items/spirit/mystic_regen_psd.vtex_c",
+          "crc": "0039590ada",
+          "size": 215392,
+          "role": "asset"
+        },
+        {
+          "kind": "pak",
+          "path": "panorama/images/items/spirit/mystic_reverb_psd.vtex_c",
+          "crc": "00c4e28c44",
+          "size": 215360,
+          "role": "asset"
+        },
+        {
+          "kind": "pak",
+          "path": "panorama/images/items/spirit/mystic_slow_psd.vtex_c",
+          "crc": "0054144e61",
+          "size": 215392,
+          "role": "asset"
+        },
+        {
+          "kind": "pak",
+          "path": "panorama/images/items/spirit/mystic_vulnerability_psd.vtex_c",
+          "crc": "0058d33b0f",
+          "size": 215392,
+          "role": "asset"
+        },
+        {
+          "kind": "pak",
+          "path": "panorama/images/items/spirit/quicksilver_reload_psd.vtex_c",
+          "crc": "00d90f1a81",
+          "size": 215392,
+          "role": "asset"
+        },
+        {
+          "kind": "pak",
+          "path": "panorama/images/items/spirit/radiant_regeneration_psd.vtex_c",
+          "crc": "00a768f1a3",
+          "size": 55812,
+          "role": "asset"
+        },
+        {
+          "kind": "pak",
+          "path": "panorama/images/items/spirit/rapid_recharge_psd.vtex_c",
+          "crc": "0024e51221",
+          "size": 55796,
+          "role": "asset"
+        },
+        {
+          "kind": "pak",
+          "path": "panorama/images/items/spirit/refresher_psd.vtex_c",
+          "crc": "0083c6210a",
+          "size": 215392,
+          "role": "asset"
+        },
+        {
+          "kind": "pak",
+          "path": "panorama/images/items/spirit/rusted_barrel_psd.vtex_c",
+          "crc": "0029f8b60f",
+          "size": 215360,
+          "role": "asset"
+        },
+        {
+          "kind": "pak",
+          "path": "panorama/images/items/spirit/scourge_psd.vtex_c",
+          "crc": "00c7ad0b60",
+          "size": 215360,
+          "role": "asset"
+        },
+        {
+          "kind": "pak",
+          "path": "panorama/images/items/spirit/silence_glyph_psd.vtex_c",
+          "crc": "0080406c06",
+          "size": 55796,
+          "role": "asset"
+        },
+        {
+          "kind": "pak",
+          "path": "panorama/images/items/spirit/slowing_hex_psd.vtex_c",
+          "crc": "006034bdcf",
+          "size": 55796,
+          "role": "asset"
+        },
+        {
+          "kind": "pak",
+          "path": "panorama/images/items/spirit/spirit_burn_psd.vtex_c",
+          "crc": "00d84bfaf9",
+          "size": 215360,
+          "role": "asset"
+        },
+        {
+          "kind": "pak",
+          "path": "panorama/images/items/spirit/spirit_sap_psd.vtex_c",
+          "crc": "00234961f7",
+          "size": 215376,
+          "role": "asset"
+        },
+        {
+          "kind": "pak",
+          "path": "panorama/images/items/spirit/spirit_snatch_psd.vtex_c",
+          "crc": "00934f4e28",
+          "size": 215392,
+          "role": "asset"
+        },
+        {
+          "kind": "pak",
+          "path": "panorama/images/items/spirit/spirit_strike_psd.vtex_c",
+          "crc": "00a03ea2d4",
+          "size": 215376,
+          "role": "asset"
+        },
+        {
+          "kind": "pak",
+          "path": "panorama/images/items/spirit/superior_cooldown_psd.vtex_c",
+          "crc": "00dd63cee8",
+          "size": 215360,
+          "role": "asset"
+        },
+        {
+          "kind": "pak",
+          "path": "panorama/images/items/spirit/superior_duration_psd.vtex_c",
+          "crc": "0034508eac",
+          "size": 215392,
+          "role": "asset"
+        },
+        {
+          "kind": "pak",
+          "path": "panorama/images/items/spirit/suppressor_psd.vtex_c",
+          "crc": "00149026cc",
+          "size": 55796,
+          "role": "asset"
+        },
+        {
+          "kind": "pak",
+          "path": "panorama/images/items/spirit/surge_of_power_psd.vtex_c",
+          "crc": "0064641686",
+          "size": 55796,
+          "role": "asset"
+        },
+        {
+          "kind": "pak",
+          "path": "panorama/images/items/spirit/tankbuster_psd.vtex_c",
+          "crc": "00994fc39e",
+          "size": 55796,
+          "role": "asset"
+        },
+        {
+          "kind": "pak",
+          "path": "panorama/images/items/spirit/torment_pulse_psd.vtex_c",
+          "crc": "00d2457ec0",
+          "size": 215392,
+          "role": "asset"
+        },
+        {
+          "kind": "pak",
+          "path": "panorama/images/items/spirit/transcendent_cooldown_psd.vtex_c",
+          "crc": "00350b62f5",
+          "size": 55796,
+          "role": "asset"
+        },
+        {
+          "kind": "pak",
+          "path": "panorama/images/items/spirit/vortex_web_psd.vtex_c",
+          "crc": "006b5f1136",
+          "size": 215392,
+          "role": "asset"
+        },
+        {
+          "kind": "pak",
+          "path": "panorama/images/items/vitality/battle_vest_psd.vtex_c",
+          "crc": "00bdcdfe52",
+          "size": 215392,
+          "role": "asset"
+        },
+        {
+          "kind": "pak",
+          "path": "panorama/images/items/vitality/bullet_lifesteal_psd.vtex_c",
+          "crc": "002e3f6e01",
+          "size": 215360,
+          "role": "asset"
+        },
+        {
+          "kind": "pak",
+          "path": "panorama/images/items/vitality/bullet_resilience_psd.vtex_c",
+          "crc": "00f3e9c02a",
+          "size": 55796,
+          "role": "asset"
+        },
+        {
+          "kind": "pak",
+          "path": "panorama/images/items/vitality/cheat_death_psd.vtex_c",
+          "crc": "005cb827d2",
+          "size": 55796,
+          "role": "asset"
+        },
+        {
+          "kind": "pak",
+          "path": "panorama/images/items/vitality/colossus_psd.vtex_c",
+          "crc": "005ffe1759",
+          "size": 215360,
+          "role": "asset"
+        },
+        {
+          "kind": "pak",
+          "path": "panorama/images/items/vitality/counterspell_psd.vtex_c",
+          "crc": "003b6d5482",
+          "size": 215392,
+          "role": "asset"
+        },
+        {
+          "kind": "pak",
+          "path": "panorama/images/items/vitality/debuff_reducer_psd.vtex_c",
+          "crc": "00a762fdd6",
+          "size": 215392,
+          "role": "asset"
+        },
+        {
+          "kind": "pak",
+          "path": "panorama/images/items/vitality/debuff_remover_psd.vtex_c",
+          "crc": "00b6e1083f",
+          "size": 55796,
+          "role": "asset"
+        },
+        {
+          "kind": "pak",
+          "path": "panorama/images/items/vitality/divine_barrier_psd.vtex_c",
+          "crc": "00daa7f672",
+          "size": 215360,
+          "role": "asset"
+        },
+        {
+          "kind": "pak",
+          "path": "panorama/images/items/vitality/diviners_kevlar_psd.vtex_c",
+          "crc": "009ce490dc",
+          "size": 55796,
+          "role": "asset"
+        },
+        {
+          "kind": "pak",
+          "path": "panorama/images/items/vitality/enchanters_emblem_psd.vtex_c",
+          "crc": "005efc43ab",
+          "size": 215392,
+          "role": "asset"
+        },
+        {
+          "kind": "pak",
+          "path": "panorama/images/items/vitality/enduring_speed_psd.vtex_c",
+          "crc": "006db5ae4d",
+          "size": 215360,
+          "role": "asset"
+        },
+        {
+          "kind": "pak",
+          "path": "panorama/images/items/vitality/extra_health_psd.vtex_c",
+          "crc": "00caf9eb20",
+          "size": 215392,
+          "role": "asset"
+        },
+        {
+          "kind": "pak",
+          "path": "panorama/images/items/vitality/extra_regen_psd.vtex_c",
+          "crc": "0019557f83",
+          "size": 215392,
+          "role": "asset"
+        },
+        {
+          "kind": "pak",
+          "path": "panorama/images/items/vitality/extra_stamina_psd.vtex_c",
+          "crc": "0083bd774e",
+          "size": 215392,
+          "role": "asset"
+        },
+        {
+          "kind": "pak",
+          "path": "panorama/images/items/vitality/fortitude_psd.vtex_c",
+          "crc": "002dbd7798",
+          "size": 215376,
+          "role": "asset"
+        },
+        {
+          "kind": "pak",
+          "path": "panorama/images/items/vitality/fury_trance_psd.vtex_c",
+          "crc": "00312d0b25",
+          "size": 215360,
+          "role": "asset"
+        },
+        {
+          "kind": "pak",
+          "path": "panorama/images/items/vitality/grit_psd.vtex_c",
+          "crc": "0091acc13d",
+          "size": 215344,
+          "role": "asset"
+        },
+        {
+          "kind": "pak",
+          "path": "panorama/images/items/vitality/guardian_ward_psd.vtex_c",
+          "crc": "001a60f569",
+          "size": 215360,
+          "role": "asset"
+        },
+        {
+          "kind": "pak",
+          "path": "panorama/images/items/vitality/healbane_psd.vtex_c",
+          "crc": "00d65040b8",
+          "size": 216160,
+          "role": "asset"
+        },
+        {
+          "kind": "pak",
+          "path": "panorama/images/items/vitality/healing_booster_psd.vtex_c",
+          "crc": "00d28c91f6",
+          "size": 215392,
+          "role": "asset"
+        },
+        {
+          "kind": "pak",
+          "path": "panorama/images/items/vitality/healing_nova_psd.vtex_c",
+          "crc": "00202e59f6",
+          "size": 55796,
+          "role": "asset"
+        },
+        {
+          "kind": "pak",
+          "path": "panorama/images/items/vitality/healing_rite_psd.vtex_c",
+          "crc": "00999caefa",
+          "size": 215360,
+          "role": "asset"
+        },
+        {
+          "kind": "pak",
+          "path": "panorama/images/items/vitality/healing_tempo_psd.vtex_c",
+          "crc": "00cf0d800a",
+          "size": 55796,
+          "role": "asset"
+        },
+        {
+          "kind": "pak",
+          "path": "panorama/images/items/vitality/indomitable_psd.vtex_c",
+          "crc": "00cebc4cdc",
+          "size": 55796,
+          "role": "asset"
+        },
+        {
+          "kind": "pak",
+          "path": "panorama/images/items/vitality/infuser_psd.vtex_c",
+          "crc": "0038216d4b",
+          "size": 55796,
+          "role": "asset"
+        },
+        {
+          "kind": "pak",
+          "path": "panorama/images/items/vitality/inhibitor_psd.vtex_c",
+          "crc": "0072504b55",
+          "size": 55796,
+          "role": "asset"
+        },
+        {
+          "kind": "pak",
+          "path": "panorama/images/items/vitality/juggernaut_psd.vtex_c",
+          "crc": "00c8a80e0f",
+          "size": 55796,
+          "role": "asset"
+        },
+        {
+          "kind": "pak",
+          "path": "panorama/images/items/vitality/leech_psd.vtex_c",
+          "crc": "00c1b54f1c",
+          "size": 215376,
+          "role": "asset"
+        },
+        {
+          "kind": "pak",
+          "path": "panorama/images/items/vitality/lifestrike_psd.vtex_c",
+          "crc": "006972d2c4",
+          "size": 215376,
+          "role": "asset"
+        },
+        {
+          "kind": "pak",
+          "path": "panorama/images/items/vitality/majestic_leap_psd.vtex_c",
+          "crc": "00e94168de",
+          "size": 215360,
+          "role": "asset"
+        },
+        {
+          "kind": "pak",
+          "path": "panorama/images/items/vitality/melee_lifesteal_psd.vtex_c",
+          "crc": "002c32df08",
+          "size": 215392,
+          "role": "asset"
+        },
+        {
+          "kind": "pak",
+          "path": "panorama/images/items/vitality/metal_skin_psd.vtex_c",
+          "crc": "009c181cc6",
+          "size": 215392,
+          "role": "asset"
+        },
+        {
+          "kind": "pak",
+          "path": "panorama/images/items/vitality/phantom_strike_psd.vtex_c",
+          "crc": "007b0bafed",
+          "size": 215360,
+          "role": "asset"
+        },
+        {
+          "kind": "pak",
+          "path": "panorama/images/items/vitality/plated_armor_psd.vtex_c",
+          "crc": "0042a3c087",
+          "size": 55796,
+          "role": "asset"
+        },
+        {
+          "kind": "pak",
+          "path": "panorama/images/items/vitality/reactive_barrier_psd.vtex_c",
+          "crc": "007fb89ebd",
+          "size": 215392,
+          "role": "asset"
+        },
+        {
+          "kind": "pak",
+          "path": "panorama/images/items/vitality/rebuttal_psd.vtex_c",
+          "crc": "00ef12d92d",
+          "size": 215376,
+          "role": "asset"
+        },
+        {
+          "kind": "pak",
+          "path": "panorama/images/items/vitality/rescue_beam_psd.vtex_c",
+          "crc": "00a1d757f2",
+          "size": 55796,
+          "role": "asset"
+        },
+        {
+          "kind": "pak",
+          "path": "panorama/images/items/vitality/restorative_locket_psd.vtex_c",
+          "crc": "0058c4f55b",
+          "size": 215360,
+          "role": "asset"
+        },
+        {
+          "kind": "pak",
+          "path": "panorama/images/items/vitality/return_fire_psd.vtex_c",
+          "crc": "00fd49c120",
+          "size": 215360,
+          "role": "asset"
+        },
+        {
+          "kind": "pak",
+          "path": "panorama/images/items/vitality/siphon_bullets_psd.vtex_c",
+          "crc": "0090779917",
+          "size": 55796,
+          "role": "asset"
+        },
+        {
+          "kind": "pak",
+          "path": "panorama/images/items/vitality/spellbreaker_psd.vtex_c",
+          "crc": "00b7a3f2e7",
+          "size": 215392,
+          "role": "asset"
+        },
+        {
+          "kind": "pak",
+          "path": "panorama/images/items/vitality/spirit_lifesteal_psd.vtex_c",
+          "crc": "00cb428c61",
+          "size": 215360,
+          "role": "asset"
+        },
+        {
+          "kind": "pak",
+          "path": "panorama/images/items/vitality/spirit_resilience_psd.vtex_c",
+          "crc": "000c915bc5",
+          "size": 55796,
+          "role": "asset"
+        },
+        {
+          "kind": "pak",
+          "path": "panorama/images/items/vitality/spirit_shielding_psd.vtex_c",
+          "crc": "00d05607ba",
+          "size": 55796,
+          "role": "asset"
+        },
+        {
+          "kind": "pak",
+          "path": "panorama/images/items/vitality/sprint_boots_psd.vtex_c",
+          "crc": "00f5ac0960",
+          "size": 215360,
+          "role": "asset"
+        },
+        {
+          "kind": "pak",
+          "path": "panorama/images/items/vitality/stamina_mastery_psd.vtex_c",
+          "crc": "00b83ce3a6",
+          "size": 55796,
+          "role": "asset"
+        },
+        {
+          "kind": "pak",
+          "path": "panorama/images/items/vitality/trophy_collector_psd.vtex_c",
+          "crc": "006ef2c259",
+          "size": 215392,
+          "role": "asset"
+        },
+        {
+          "kind": "pak",
+          "path": "panorama/images/items/vitality/unstoppable_psd.vtex_c",
+          "crc": "00572f1759",
+          "size": 55796,
+          "role": "asset"
+        },
+        {
+          "kind": "pak",
+          "path": "panorama/images/items/vitality/vampiric_burst_psd.vtex_c",
+          "crc": "00ff1ab80f",
+          "size": 215360,
+          "role": "asset"
+        },
+        {
+          "kind": "pak",
+          "path": "panorama/images/items/vitality/veil_walker_psd.vtex_c",
+          "crc": "000b054f66",
+          "size": 215392,
+          "role": "asset"
+        },
+        {
+          "kind": "pak",
+          "path": "panorama/images/items/vitality/warp_stone_psd.vtex_c",
+          "crc": "00dc628645",
+          "size": 55796,
+          "role": "asset"
+        },
+        {
+          "kind": "pak",
+          "path": "panorama/images/items/vitality/weapon_shielding_psd.vtex_c",
+          "crc": "009ba88fbf",
+          "size": 215392,
+          "role": "asset"
+        },
+        {
+          "kind": "pak",
+          "path": "panorama/images/items/vitality/witchmail_psd.vtex_c",
+          "crc": "005fb7a1a4",
+          "size": 55796,
+          "role": "asset"
+        },
+        {
+          "kind": "pak",
+          "path": "panorama/images/items/weapon/active_reload_psd.vtex_c",
+          "crc": "002c9991b3",
+          "size": 55796,
+          "role": "asset"
+        },
+        {
+          "kind": "pak",
+          "path": "panorama/images/items/weapon/alchemical_fire_psd.vtex_c",
+          "crc": "0006a2d914",
+          "size": 215360,
+          "role": "asset"
+        },
+        {
+          "kind": "pak",
+          "path": "panorama/images/items/weapon/alchemical_seal_psd.vtex_c",
+          "crc": "00b2232a33",
+          "size": 215392,
+          "role": "asset"
+        },
+        {
+          "kind": "pak",
+          "path": "panorama/images/items/weapon/armor_piercing_rounds_psd.vtex_c",
+          "crc": "0032c6a56c",
+          "size": 55812,
+          "role": "asset"
+        },
+        {
+          "kind": "pak",
+          "path": "panorama/images/items/weapon/backstabber_psd.vtex_c",
+          "crc": "00eb9c2bfb",
+          "size": 215392,
+          "role": "asset"
+        },
+        {
+          "kind": "pak",
+          "path": "panorama/images/items/weapon/basic_magazine_psd.vtex_c",
+          "crc": "00e5a4f192",
+          "size": 55796,
+          "role": "asset"
+        },
+        {
+          "kind": "pak",
+          "path": "panorama/images/items/weapon/berserker_psd.vtex_c",
+          "crc": "003691e23d",
+          "size": 55796,
+          "role": "asset"
+        },
+        {
+          "kind": "pak",
+          "path": "panorama/images/items/weapon/blood_tribute_psd.vtex_c",
+          "crc": "00e75a7c10",
+          "size": 215360,
+          "role": "asset"
+        },
+        {
+          "kind": "pak",
+          "path": "panorama/images/items/weapon/burst_fire_psd.vtex_c",
+          "crc": "00823ae9ec",
+          "size": 55796,
+          "role": "asset"
+        },
+        {
+          "kind": "pak",
+          "path": "panorama/images/items/weapon/capacitor_psd.vtex_c",
+          "crc": "00e3bbb252",
+          "size": 55796,
+          "role": "asset"
+        },
+        {
+          "kind": "pak",
+          "path": "panorama/images/items/weapon/close_quarters_psd.vtex_c",
+          "crc": "00c4cffcc4",
+          "size": 215392,
+          "role": "asset"
+        },
+        {
+          "kind": "pak",
+          "path": "panorama/images/items/weapon/crippling_headshot_psd.vtex_c",
+          "crc": "0047b47b3b",
+          "size": 55796,
+          "role": "asset"
+        },
+        {
+          "kind": "pak",
+          "path": "panorama/images/items/weapon/crushing_fists_psd.vtex_c",
+          "crc": "00c7f6b5a4",
+          "size": 215360,
+          "role": "asset"
+        },
+        {
+          "kind": "pak",
+          "path": "panorama/images/items/weapon/cultist_sacrifice_psd.vtex_c",
+          "crc": "0073b4ed74",
+          "size": 215360,
+          "role": "asset"
+        },
+        {
+          "kind": "pak",
+          "path": "panorama/images/items/weapon/escalating_resilience_psd.vtex_c",
+          "crc": "008bb85616",
+          "size": 55812,
+          "role": "asset"
+        },
+        {
+          "kind": "pak",
+          "path": "panorama/images/items/weapon/express_shot_psd.vtex_c",
+          "crc": "0008887a49",
+          "size": 215392,
+          "role": "asset"
+        },
+        {
+          "kind": "pak",
+          "path": "panorama/images/items/weapon/fleetfoot_psd.vtex_c",
+          "crc": "0028c0624e",
+          "size": 215360,
+          "role": "asset"
+        },
+        {
+          "kind": "pak",
+          "path": "panorama/images/items/weapon/frenzy_psd.vtex_c",
+          "crc": "00f3c59d70",
+          "size": 215376,
+          "role": "asset"
+        },
+        {
+          "kind": "pak",
+          "path": "panorama/images/items/weapon/glass_cannon_psd.vtex_c",
+          "crc": "00e19544cd",
+          "size": 215392,
+          "role": "asset"
+        },
+        {
+          "kind": "pak",
+          "path": "panorama/images/items/weapon/headhunter_psd.vtex_c",
+          "crc": "005d938355",
+          "size": 55796,
+          "role": "asset"
+        },
+        {
+          "kind": "pak",
+          "path": "panorama/images/items/weapon/headshot_booster_psd.vtex_c",
+          "crc": "006f8e6d78",
+          "size": 55796,
+          "role": "asset"
+        },
+        {
+          "kind": "pak",
+          "path": "panorama/images/items/weapon/heroic_aura_psd.vtex_c",
+          "crc": "006725af2a",
+          "size": 55796,
+          "role": "asset"
+        },
+        {
+          "kind": "pak",
+          "path": "panorama/images/items/weapon/high_velocity_rounds_psd.vtex_c",
+          "crc": "00b3610e61",
+          "size": 215392,
+          "role": "asset"
+        },
+        {
+          "kind": "pak",
+          "path": "panorama/images/items/weapon/hollow_point_psd.vtex_c",
+          "crc": "004d8dbf3e",
+          "size": 215360,
+          "role": "asset"
+        },
+        {
+          "kind": "pak",
+          "path": "panorama/images/items/weapon/hunters_aura_psd.vtex_c",
+          "crc": "00e1fc141d",
+          "size": 215392,
+          "role": "asset"
+        },
+        {
+          "kind": "pak",
+          "path": "panorama/images/items/weapon/intensifying_magazine_psd.vtex_c",
+          "crc": "00913ccb82",
+          "size": 55812,
+          "role": "asset"
+        },
+        {
+          "kind": "pak",
+          "path": "panorama/images/items/weapon/kinetic_dash_psd.vtex_c",
+          "crc": "00f0ffe02c",
+          "size": 215392,
+          "role": "asset"
+        },
+        {
+          "kind": "pak",
+          "path": "panorama/images/items/weapon/long_range_psd.vtex_c",
+          "crc": "005d959d20",
+          "size": 215392,
+          "role": "asset"
+        },
+        {
+          "kind": "pak",
+          "path": "panorama/images/items/weapon/lucky_shot_psd.vtex_c",
+          "crc": "0092e2c3c1",
+          "size": 55796,
+          "role": "asset"
+        },
+        {
+          "kind": "pak",
+          "path": "panorama/images/items/weapon/melee_charge_psd.vtex_c",
+          "crc": "009982bf0f",
+          "size": 215392,
+          "role": "asset"
+        },
+        {
+          "kind": "pak",
+          "path": "panorama/images/items/weapon/monster_rounds_psd.vtex_c",
+          "crc": "002081f46a",
+          "size": 215392,
+          "role": "asset"
+        },
+        {
+          "kind": "pak",
+          "path": "panorama/images/items/weapon/mystic_shot_psd.vtex_c",
+          "crc": "002d7e0813",
+          "size": 55796,
+          "role": "asset"
+        },
+        {
+          "kind": "pak",
+          "path": "panorama/images/items/weapon/opening_rounds_psd.vtex_c",
+          "crc": "00d127b023",
+          "size": 55796,
+          "role": "asset"
+        },
+        {
+          "kind": "pak",
+          "path": "panorama/images/items/weapon/point_blank_psd.vtex_c",
+          "crc": "004e0cf02e",
+          "size": 215392,
+          "role": "asset"
+        },
+        {
+          "kind": "pak",
+          "path": "panorama/images/items/weapon/rapid_rounds_psd.vtex_c",
+          "crc": "000223694d",
+          "size": 215392,
+          "role": "asset"
+        },
+        {
+          "kind": "pak",
+          "path": "panorama/images/items/weapon/recharging_rounds_psd.vtex_c",
+          "crc": "003df635b2",
+          "size": 215360,
+          "role": "asset"
+        },
+        {
+          "kind": "pak",
+          "path": "panorama/images/items/weapon/restorative_shot_psd.vtex_c",
+          "crc": "00a59489a4",
+          "size": 215392,
+          "role": "asset"
+        },
+        {
+          "kind": "pak",
+          "path": "panorama/images/items/weapon/ricochet_psd.vtex_c",
+          "crc": "00bfa5fa07",
+          "size": 55796,
+          "role": "asset"
+        },
+        {
+          "kind": "pak",
+          "path": "panorama/images/items/weapon/shadow_weave_psd.vtex_c",
+          "crc": "004ca04824",
+          "size": 215360,
+          "role": "asset"
+        },
+        {
+          "kind": "pak",
+          "path": "panorama/images/items/weapon/sharp_shooter_psd.vtex_c",
+          "crc": "00610e435c",
+          "size": 55796,
+          "role": "asset"
+        },
+        {
+          "kind": "pak",
+          "path": "panorama/images/items/weapon/silencer_psd.vtex_c",
+          "crc": "006b861192",
+          "size": 55796,
+          "role": "asset"
+        },
+        {
+          "kind": "pak",
+          "path": "panorama/images/items/weapon/slowing_bullets_psd.vtex_c",
+          "crc": "0028595366",
+          "size": 215392,
+          "role": "asset"
+        },
+        {
+          "kind": "pak",
+          "path": "panorama/images/items/weapon/spell_slinger_psd.vtex_c",
+          "crc": "00543fcde4",
+          "size": 55796,
+          "role": "asset"
+        },
+        {
+          "kind": "pak",
+          "path": "panorama/images/items/weapon/spellslinger_headshots_psd.vtex_c",
+          "crc": "00f1e6cd22",
+          "size": 55812,
+          "role": "asset"
+        },
+        {
+          "kind": "pak",
+          "path": "panorama/images/items/weapon/spirit_shredder_bullets_psd.vtex_c",
+          "crc": "00b227b0b6",
+          "size": 55812,
+          "role": "asset"
+        },
+        {
+          "kind": "pak",
+          "path": "panorama/images/items/weapon/spiritual_overflow_psd.vtex_c",
+          "crc": "004725cf74",
+          "size": 55796,
+          "role": "asset"
+        },
+        {
+          "kind": "pak",
+          "path": "panorama/images/items/weapon/split_shot_psd.vtex_c",
+          "crc": "00cde1e952",
+          "size": 215360,
+          "role": "asset"
+        },
+        {
+          "kind": "pak",
+          "path": "panorama/images/items/weapon/swift_striker_psd.vtex_c",
+          "crc": "0094dde18e",
+          "size": 215392,
+          "role": "asset"
+        },
+        {
+          "kind": "pak",
+          "path": "panorama/images/items/weapon/tesla_bullets_psd.vtex_c",
+          "crc": "005313e191",
+          "size": 55796,
+          "role": "asset"
+        },
+        {
+          "kind": "pak",
+          "path": "panorama/images/items/weapon/titanic_magazine_psd.vtex_c",
+          "crc": "00b93af5bf",
+          "size": 55796,
+          "role": "asset"
+        },
+        {
+          "kind": "pak",
+          "path": "panorama/images/items/weapon/toxic_bullets_psd.vtex_c",
+          "crc": "00f2aed663",
+          "size": 215360,
+          "role": "asset"
+        },
+        {
+          "kind": "pak",
+          "path": "panorama/images/items/weapon/weakening_headshot_psd.vtex_c",
+          "crc": "00410a3bb1",
+          "size": 215360,
+          "role": "asset"
+        },
+        {
+          "kind": "pak",
+          "path": "panorama/images/items/weapon/weighted_shots_psd.vtex_c",
+          "crc": "008a805f68",
+          "size": 215392,
+          "role": "asset"
+        },
+        {
+          "kind": "pak",
+          "path": "panorama/images/shop/card_backer_png.vtex_c",
+          "crc": "00b57a785c",
+          "size": 37384,
+          "role": "asset"
+        },
+        {
+          "kind": "pak",
+          "path": "panorama/images/shop/catalog/backer_star_test_png.vtex_c",
+          "crc": "000f96309d",
+          "size": 6842,
+          "role": "asset"
+        },
+        {
+          "kind": "pak",
+          "path": "panorama/images/shop/catalog/cards/card_backer_spirit_t1_psd.vtex_c",
+          "crc": "0003a27392",
+          "size": 230916,
+          "role": "asset"
+        },
+        {
+          "kind": "pak",
+          "path": "panorama/images/shop/catalog/cards/card_backer_spirit_t2_psd.vtex_c",
+          "crc": "0098de2aec",
+          "size": 59716,
+          "role": "asset"
+        },
+        {
+          "kind": "pak",
+          "path": "panorama/images/shop/catalog/cards/card_backer_spirit_t3_psd.vtex_c",
+          "crc": "00bcd2e9bd",
+          "size": 59716,
+          "role": "asset"
+        },
+        {
+          "kind": "pak",
+          "path": "panorama/images/shop/catalog/cards/card_backer_spirit_t4_psd.vtex_c",
+          "crc": "00713edbe5",
+          "size": 230916,
+          "role": "asset"
+        },
+        {
+          "kind": "pak",
+          "path": "panorama/images/shop/catalog/cards/card_backer_vitality_t1_psd.vtex_c",
+          "crc": "002117fe98",
+          "size": 230916,
+          "role": "asset"
+        },
+        {
+          "kind": "pak",
+          "path": "panorama/images/shop/catalog/cards/card_backer_vitality_t2_psd.vtex_c",
+          "crc": "009d4a4f32",
+          "size": 230916,
+          "role": "asset"
+        },
+        {
+          "kind": "pak",
+          "path": "panorama/images/shop/catalog/cards/card_backer_vitality_t3_psd.vtex_c",
+          "crc": "000a176d68",
+          "size": 230916,
+          "role": "asset"
+        },
+        {
+          "kind": "pak",
+          "path": "panorama/images/shop/catalog/cards/card_backer_vitality_t4_psd.vtex_c",
+          "crc": "002ec976f4",
+          "size": 59716,
+          "role": "asset"
+        },
+        {
+          "kind": "pak",
+          "path": "panorama/images/shop/catalog/cards/card_backer_weapon_t1_psd.vtex_c",
+          "crc": "007f736064",
+          "size": 59716,
+          "role": "asset"
+        },
+        {
+          "kind": "pak",
+          "path": "panorama/images/shop/catalog/cards/card_backer_weapon_t2_psd.vtex_c",
+          "crc": "007d7a0643",
+          "size": 230916,
+          "role": "asset"
+        },
+        {
+          "kind": "pak",
+          "path": "panorama/images/shop/catalog/cards/card_backer_weapon_t3_psd.vtex_c",
+          "crc": "0093785626",
+          "size": 59716,
+          "role": "asset"
+        },
+        {
+          "kind": "pak",
+          "path": "panorama/images/shop/catalog/cards/card_backer_weapon_t4_psd.vtex_c",
+          "crc": "0034e3ad83",
+          "size": 230916,
+          "role": "asset"
+        },
+        {
+          "kind": "pak",
+          "path": "panorama/images/shop/catalog/cards/icon_mask01_psd.vtex_c",
+          "crc": "00be6aaa99",
+          "size": 42100,
+          "role": "asset"
+        },
+        {
+          "kind": "pak",
+          "path": "panorama/images/shop/catalog/cards/icon_mask02_psd.vtex_c",
+          "crc": "006c783db5",
+          "size": 42100,
+          "role": "asset"
+        },
+        {
+          "kind": "pak",
+          "path": "panorama/images/shop/catalog/cards/icon_mask03_psd.vtex_c",
+          "crc": "00b8288bc9",
+          "size": 42100,
+          "role": "asset"
+        },
+        {
+          "kind": "pak",
+          "path": "panorama/images/shop/catalog/cards/shopitem_papertexture01_psd.vtex_c",
+          "crc": "001ea55e45",
+          "size": 58948,
+          "role": "asset"
+        },
+        {
+          "kind": "pak",
+          "path": "panorama/images/shop/catalog/cards/shopitem_papertexture02_psd.vtex_c",
+          "crc": "0047cf3106",
+          "size": 58948,
+          "role": "asset"
+        },
+        {
+          "kind": "pak",
+          "path": "panorama/images/shop/catalog/cards/shopitem_papertexture03_psd.vtex_c",
+          "crc": "002a3e7d60",
+          "size": 58948,
+          "role": "asset"
+        },
+        {
+          "kind": "pak",
+          "path": "panorama/images/shop/catalog/cards/shopitem_paperwear01_psd.vtex_c",
+          "crc": "00526cfdd9",
+          "size": 227060,
+          "role": "asset"
+        },
+        {
+          "kind": "pak",
+          "path": "panorama/images/shop/catalog/cards/shopitem_paperwear02_psd.vtex_c",
+          "crc": "008daf79f6",
+          "size": 227060,
+          "role": "asset"
+        },
+        {
+          "kind": "pak",
+          "path": "panorama/images/shop/catalog/cards/shopitem_paperwear03_psd.vtex_c",
+          "crc": "00088d14c6",
+          "size": 227060,
+          "role": "asset"
+        },
+        {
+          "kind": "pak",
+          "path": "panorama/images/shop/catalog/cards/shopitem_paperwear04_psd.vtex_c",
+          "crc": "007c812110",
+          "size": 227060,
+          "role": "asset"
+        },
+        {
+          "kind": "pak",
+          "path": "panorama/images/shop/catalog/catalog_shop_bg_spirit_psd.vtex_c",
+          "crc": "00482bc449",
+          "size": 11813516,
+          "role": "asset"
+        },
+        {
+          "kind": "pak",
+          "path": "panorama/images/shop/catalog/catalog_shop_bg_vitality_psd.vtex_c",
+          "crc": "000942c66c",
+          "size": 11813516,
+          "role": "asset"
+        },
+        {
+          "kind": "pak",
+          "path": "panorama/images/shop/catalog/catalog_shop_bg_weapon_psd.vtex_c",
+          "crc": "005b762870",
+          "size": 11813532,
+          "role": "asset"
+        },
+        {
+          "kind": "pak",
+          "path": "panorama/images/shop/catalog/catalog_shop_generic_bg2_psd.vtex_c",
+          "crc": "002b22861b",
+          "size": 11813500,
+          "role": "asset"
+        },
+        {
+          "kind": "pak",
+          "path": "panorama/images/shop/catalog/catalog_shop_popular_bg_psd.vtex_c",
+          "crc": "0097fd3054",
+          "size": 11813500,
+          "role": "asset"
+        },
+        {
+          "kind": "pak",
+          "path": "panorama/images/shop/catalog/catalog_shop_tab_edge_overlay_psd.vtex_c",
+          "crc": "00ce60c92d",
+          "size": 97508,
+          "role": "asset"
+        },
+        {
+          "kind": "pak",
+          "path": "panorama/images/shop/catalog/catalog_shop_tab_icon_all_psd.vtex_c",
+          "crc": "005b252692",
+          "size": 35224,
+          "role": "asset"
+        },
+        {
+          "kind": "pak",
+          "path": "panorama/images/shop/catalog/catalog_shop_tab_icon_builds_psd.vtex_c",
+          "crc": "00fcc46a4b",
+          "size": 35224,
+          "role": "asset"
+        },
+        {
+          "kind": "pak",
+          "path": "panorama/images/shop/catalog/catalog_shop_tab_icon_recommendations_psd.vtex_c",
+          "crc": "00d1064bb3",
+          "size": 35240,
+          "role": "asset"
+        },
+        {
+          "kind": "pak",
+          "path": "panorama/images/shop/catalog/catalog_shop_tab_icon_spirit_psd.vtex_c",
+          "crc": "0055fbc23d",
+          "size": 35224,
+          "role": "asset"
+        },
+        {
+          "kind": "pak",
+          "path": "panorama/images/shop/catalog/catalog_shop_tab_icon_vitality_psd.vtex_c",
+          "crc": "00d6b44aa1",
+          "size": 35224,
+          "role": "asset"
+        },
+        {
+          "kind": "pak",
+          "path": "panorama/images/shop/catalog/catalog_shop_tab_icon_weapon_psd.vtex_c",
+          "crc": "0059d49f9b",
+          "size": 35224,
+          "role": "asset"
+        },
+        {
+          "kind": "pak",
+          "path": "panorama/images/shop/catalog/catalog_shop_tab_shape_psd.vtex_c",
+          "crc": "009d1c6070",
+          "size": 97508,
+          "role": "asset"
+        },
+        {
+          "kind": "pak",
+          "path": "panorama/images/shop/catalog/catalog_shop_top_recommendations_header_psd.vtex_c",
+          "crc": "00f5da0f09",
+          "size": 250724,
+          "role": "asset"
+        },
+        {
+          "kind": "pak",
+          "path": "panorama/images/shop/catalog/catalog_tooltip_header_spirit_psd.vtex_c",
+          "crc": "004fe93d33",
+          "size": 626916,
+          "role": "asset"
+        },
+        {
+          "kind": "pak",
+          "path": "panorama/images/shop/catalog/catalog_tooltip_header_vitality_psd.vtex_c",
+          "crc": "00428fdc4d",
+          "size": 626916,
+          "role": "asset"
+        },
+        {
+          "kind": "pak",
+          "path": "panorama/images/shop/catalog/catalog_tooltip_header_weapon_psd.vtex_c",
+          "crc": "00b9905bff",
+          "size": 626916,
+          "role": "asset"
+        },
+        {
+          "kind": "pak",
+          "path": "panorama/images/shop/catalog/filters/filter_backer_dot_pattern_psd.vtex_c",
+          "crc": "005254ba64",
+          "size": 1922068,
+          "role": "asset"
+        },
+        {
+          "kind": "pak",
+          "path": "panorama/images/shop/catalog/filters/filter_nav_backer_psd.vtex_c",
+          "crc": "002701c51a",
+          "size": 883596,
+          "role": "asset"
+        },
+        {
+          "kind": "pak",
+          "path": "panorama/images/shop/catalog/filters/shop_filtered_tree_header_full_psd.vtex_c",
+          "crc": "00c80235c6",
+          "size": 1583236,
+          "role": "asset"
+        },
+        {
+          "kind": "pak",
+          "path": "panorama/images/shop/catalog/filters/sigil_defense_psd.vtex_c",
+          "crc": "007dd2fe86",
+          "size": 16800,
+          "role": "asset"
+        },
+        {
+          "kind": "pak",
+          "path": "panorama/images/shop/catalog/filters/sigil_disruption_psd.vtex_c",
+          "crc": "00521e693b",
+          "size": 14700,
+          "role": "asset"
+        },
+        {
+          "kind": "pak",
+          "path": "panorama/images/shop/catalog/filters/sigil_magic_psd.vtex_c",
+          "crc": "0046f1d3fd",
+          "size": 18600,
+          "role": "asset"
+        },
+        {
+          "kind": "pak",
+          "path": "panorama/images/shop/catalog/filters/sigil_misc_psd.vtex_c",
+          "crc": "00eff0b68c",
+          "size": 10388,
+          "role": "asset"
+        },
+        {
+          "kind": "pak",
+          "path": "panorama/images/shop/catalog/filters/sigil_mobility_psd.vtex_c",
+          "crc": "001bea9206",
+          "size": 12012,
+          "role": "asset"
+        },
+        {
+          "kind": "pak",
+          "path": "panorama/images/shop/catalog/filters/sigil_physical_psd.vtex_c",
+          "crc": "00590e6c5a",
+          "size": 12684,
+          "role": "asset"
+        },
+        {
+          "kind": "pak",
+          "path": "panorama/images/upgrades/mods_armor/unstoppable_psd.vtex_c",
+          "crc": "008515c475",
+          "size": 67620,
+          "role": "asset"
+        },
+        {
+          "kind": "pak",
+          "path": "panorama/layout/citadel_hud_hero_shop.vxml_c",
+          "crc": "00c791e1fe",
+          "size": 4645,
+          "role": "read"
+        },
+        {
+          "kind": "pak",
+          "path": "panorama/layout/citadel_ui_shop_filters.vxml_c",
+          "crc": "003a80907d",
+          "size": 6374,
+          "role": "read"
+        },
+        {
+          "kind": "pak",
+          "path": "panorama/styles/ability_property_icons.vcss_c",
+          "crc": "0066442d76",
+          "size": 43363,
+          "role": "read"
+        },
+        {
+          "kind": "pak",
+          "path": "panorama/styles/citadel_hud_hero_shop.vcss_c",
+          "crc": "00234b2ea7",
+          "size": 89963,
+          "role": "read"
+        },
+        {
+          "kind": "pak",
+          "path": "panorama/styles/citadel_shop_mod_view.vcss_c",
+          "crc": "0003e0b6b1",
+          "size": 88137,
+          "role": "read"
+        },
+        {
+          "kind": "pak",
+          "path": "panorama/styles/citadel_shop_mods_filtered.vcss_c",
+          "crc": "00e68a6480",
+          "size": 19852,
+          "role": "read"
+        },
+        {
+          "kind": "pak",
+          "path": "panorama/styles/citadel_shop_mods_recommended.vcss_c",
+          "crc": "0096d111a8",
+          "size": 14000,
+          "role": "read"
+        },
+        {
+          "kind": "pak",
+          "path": "panorama/styles/citadel_shop_mods_tier.vcss_c",
+          "crc": "009ffebbee",
+          "size": 7072,
+          "role": "read"
+        },
+        {
+          "kind": "pak",
+          "path": "panorama/styles/citadel_ui_shop_filters.vcss_c",
+          "crc": "00990d7a5b",
+          "size": 40464,
+          "role": "read"
+        }
+      ]
+    },
+    "presets": {
+      "clientVersion": 6913,
+      "inputs": [
+        {
+          "kind": "external",
+          "path": "Deadlock-mods-collection/abilities/scripts/abilities.vdata",
+          "sha256": "eaed4549265165bb18260c10a39afe3b254b8b313b6b70c98c2a58a6e150a638",
+          "role": "read"
+        },
+        {
+          "kind": "external",
+          "path": "Deadlock-mods-collection/abilities/scripts/abilities2.vdata",
+          "sha256": "eaed4549265165bb18260c10a39afe3b254b8b313b6b70c98c2a58a6e150a638",
+          "role": "read"
+        },
+        {
+          "kind": "external",
+          "path": "Deadlock-mods-collection/abilities/scripts/active_no_behavior.py",
+          "sha256": "1cf8174c6ddbe1e9125728d2597e1719e0391f3410dd7336f155cdbb94659960",
+          "role": "read"
+        },
+        {
+          "kind": "external",
+          "path": "Deadlock-mods-collection/abilities/scripts/active.py",
+          "sha256": "6388bcefaa504daed19193f52ddf1d5ec843f2c752f9acd3e143a519ffb9b4ea",
+          "role": "read"
+        },
+        {
+          "kind": "external",
+          "path": "Deadlock-mods-collection/abilities/scripts/passive.py",
+          "sha256": "965ca73d0d9cea10e921482635d5fe1f7e358a537bf757b7b432c632e8d66525",
+          "role": "read"
+        },
+        {
+          "kind": "pak",
+          "path": "scripts/abilities.vdata_c",
+          "crc": "002ef57f37",
+          "size": 564230,
+          "role": "read"
+        }
+      ]
+    },
+    "removal": {
+      "clientVersion": 6913,
+      "inputs": [
+        {
+          "kind": "loose",
+          "path": "panorama/fonts/jost-medium.ttf",
+          "sha256": "07aebfbb345c3e5faca53cdc2cdb09bfae3cd696358a79d153060625129ef580",
+          "role": "asset"
+        },
+        {
+          "kind": "loose",
+          "path": "panorama/fonts/jost-regular.ttf",
+          "sha256": "5a2728ff94598c006a0f262d367216598076dc269fe20f78044843ef08b3842f",
+          "role": "asset"
+        },
+        {
+          "kind": "loose",
+          "path": "panorama/fonts/reaver-bold.otf",
+          "sha256": "e828c79703cba623b946a56acf6495c564567878203c4809623e397a0e96aaac",
+          "role": "asset"
+        },
+        {
+          "kind": "loose",
+          "path": "panorama/fonts/retaildemo-bold.otf",
+          "sha256": "b2936e4c6e4fc921b1558b2faea98748209ec2911a526fdef0227e6ab0e786d5",
+          "role": "asset"
+        },
+        {
+          "kind": "loose",
+          "path": "panorama/fonts/retaildemo-regular.otf",
+          "sha256": "f644dd9c23b926af6b8763242c68e2c9e32af9e3b4b62db4eaf7d6690cc3472f",
+          "role": "asset"
+        },
+        {
+          "kind": "loose",
+          "path": "panorama/fonts/retaildemo-semibold.otf",
+          "sha256": "159d9d90e82afc9dd36196ad22ef542cdcd1481cee7f6c52b0541d5afafaf56f",
+          "role": "asset"
+        },
+        {
+          "kind": "pak",
+          "path": "materials/dev/citadel_snow.vmat_c",
+          "crc": "00860ab86c",
+          "size": 4492,
+          "role": "patched-from",
+          "units": [
+            "snow"
+          ]
+        },
+        {
+          "kind": "pak",
+          "path": "materials/dev/citadel_snowfall.vmat_c",
+          "crc": "00cc5c088e",
+          "size": 2524,
+          "role": "patched-from",
+          "units": [
+            "snow"
+          ]
+        },
+        {
+          "kind": "pak",
+          "path": "models/npc/boss_tier_01_brazier_guardian/clips/t1_death_01.vnmclip_c",
+          "crc": "000de31174",
+          "size": 24136,
+          "role": "patched-from",
+          "units": [
+            "guardians"
+          ]
+        },
+        {
+          "kind": "pak",
+          "path": "models/npc/boss_tier_01_brazier_guardian/clips/t1_death_02_fall_back.vnmclip_c",
+          "crc": "00aa703989",
+          "size": 27002,
+          "role": "patched-from",
+          "units": [
+            "guardians"
+          ]
+        },
+        {
+          "kind": "pak",
+          "path": "models/npc/boss_tier_01_brazier_guardian/clips/t1_death_02_fall_fwd.vnmclip_c",
+          "crc": "0053404b85",
+          "size": 19126,
+          "role": "patched-from",
+          "units": [
+            "guardians"
+          ]
+        },
+        {
+          "kind": "pak",
+          "path": "models/npc/boss_tier_02_sun_walker_v2/dmx/animation/death_end_loop.vnmclip_c",
+          "crc": "00f9c1ca81",
+          "size": 4991,
+          "role": "patched-from",
+          "units": [
+            "walkers"
+          ]
+        },
+        {
+          "kind": "pak",
+          "path": "models/npc/boss_tier_02_sun_walker_v2/dmx/animation/death.vnmclip_c",
+          "crc": "006d2c85b8",
+          "size": 117039,
+          "role": "patched-from",
+          "units": [
+            "walkers"
+          ]
+        },
+        {
+          "kind": "pak",
+          "path": "panorama/images/global/wash_rectangle_bg_psd.vtex_c",
+          "crc": "00960b66e8",
+          "size": 1365316,
+          "role": "asset"
+        },
+        {
+          "kind": "pak",
+          "path": "panorama/images/heroes/haze_sm_psd.vtex_c",
+          "crc": "00cf24ae8a",
+          "size": 67636,
+          "role": "asset"
+        },
+        {
+          "kind": "pak",
+          "path": "panorama/images/items/seasonal/2025_snowball_psd.vtex_c",
+          "crc": "000461115c",
+          "size": 215392,
+          "role": "asset"
+        },
+        {
+          "kind": "pak",
+          "path": "panorama/images/main_menu/nav_bg_01.vsvg_c",
+          "crc": "00b046f5e9",
+          "size": 982,
+          "role": "asset"
+        },
+        {
+          "kind": "pak",
+          "path": "panorama/images/main_menu/text_speckle_mask_main_psd.vtex_c",
+          "crc": "000e698ec8",
+          "size": 482100,
+          "role": "asset"
+        },
+        {
+          "kind": "pak",
+          "path": "panorama/images/minimap/super_neutral_marker_psd.vtex_c",
+          "crc": "0060c95309",
+          "size": 264260,
+          "role": "asset"
+        },
+        {
+          "kind": "pak",
+          "path": "panorama/images/npcs/neutrals/neutral_lantern_normal_psd.vtex_c",
+          "crc": "0006e58d5f",
+          "size": 327000,
+          "role": "asset"
+        },
+        {
+          "kind": "pak",
+          "path": "panorama/images/npcs/patron_psd.vtex_c",
+          "crc": "00cb54f0a1",
+          "size": 326952,
+          "role": "asset"
+        },
+        {
+          "kind": "pak",
+          "path": "panorama/images/npcs/shield_generator_psd.vtex_c",
+          "crc": "00301b5407",
+          "size": 326984,
+          "role": "asset"
+        },
+        {
+          "kind": "pak",
+          "path": "panorama/images/npcs/tier_1_boss_psd.vtex_c",
+          "crc": "00bf4c066e",
+          "size": 326984,
+          "role": "asset"
+        },
+        {
+          "kind": "pak",
+          "path": "panorama/images/npcs/tier_2_boss_psd.vtex_c",
+          "crc": "0017668592",
+          "size": 326984,
+          "role": "asset"
+        },
+        {
+          "kind": "pak",
+          "path": "panorama/images/npcs/trooper_psd.vtex_c",
+          "crc": "00410eba9c",
+          "size": 326984,
+          "role": "asset"
+        },
+        {
+          "kind": "pak",
+          "path": "panorama/images/textures/paper_tile_1k_02_dark_psd.vtex_c",
+          "crc": "00ecd1ac4f",
+          "size": 1050676,
+          "role": "asset"
+        },
+        {
+          "kind": "pak",
+          "path": "particles/abilities/baba/baba_anim_reload.vpcf_c",
+          "crc": "00740c3fd4",
+          "size": 5313,
+          "role": "overridden",
+          "units": [
+            "heroes"
+          ]
+        },
+        {
+          "kind": "pak",
+          "path": "particles/abilities/doorman/doorman_anim_reload_blue.vpcf_c",
+          "crc": "009583d375",
+          "size": 3327,
+          "role": "overridden",
+          "units": [
+            "heroes"
+          ]
+        },
+        {
+          "kind": "pak",
+          "path": "particles/abilities/drifter/drifter_anim_reload.vpcf_c",
+          "crc": "005dccacfc",
+          "size": 2773,
+          "role": "overridden",
+          "units": [
+            "heroes"
+          ]
+        },
+        {
+          "kind": "pak",
+          "path": "particles/abilities/dynamo/dynamo_anim_reload_chamber_glow.vpcf_c",
+          "crc": "0002731947",
+          "size": 4969,
+          "role": "overridden",
+          "units": [
+            "heroes"
+          ]
+        },
+        {
+          "kind": "pak",
+          "path": "particles/abilities/dynamo/dynamo_anim_reload_charge.vpcf_c",
+          "crc": "0053c0d0dd",
+          "size": 2927,
+          "role": "overridden",
+          "units": [
+            "heroes"
+          ]
+        },
+        {
+          "kind": "pak",
+          "path": "particles/abilities/dynamo/dynamo_anim_reload_steam.vpcf_c",
+          "crc": "005d638761",
+          "size": 2641,
+          "role": "overridden",
+          "units": [
+            "heroes"
+          ]
+        },
+        {
+          "kind": "pak",
+          "path": "particles/abilities/familiar/familiar_anim_reload.vpcf_c",
+          "crc": "00b1cf6203",
+          "size": 3594,
+          "role": "overridden",
+          "units": [
+            "heroes"
+          ]
+        },
+        {
+          "kind": "pak",
+          "path": "particles/abilities/frank/frank_anim_reload.vpcf_c",
+          "crc": "0090afc48d",
+          "size": 2862,
+          "role": "overridden",
+          "units": [
+            "heroes"
+          ]
+        },
+        {
+          "kind": "pak",
+          "path": "particles/abilities/inferno/inferno_anim_reload.vpcf_c",
+          "crc": "00c14dd016",
+          "size": 1759,
+          "role": "overridden",
+          "units": [
+            "heroes"
+          ]
+        },
+        {
+          "kind": "pak",
+          "path": "particles/abilities/mirage/mirage_anim_reload.vpcf_c",
+          "crc": "0030606b51",
+          "size": 2833,
+          "role": "overridden",
+          "units": [
+            "heroes"
+          ]
+        },
+        {
+          "kind": "pak",
+          "path": "particles/abilities/nano/nano_anim_reload_glow.vpcf_c",
+          "crc": "0035873823",
+          "size": 2834,
+          "role": "overridden",
+          "units": [
+            "heroes"
+          ]
+        },
+        {
+          "kind": "pak",
+          "path": "particles/abilities/nano/nano_anim_reload_steam.vpcf_c",
+          "crc": "00aa13aadf",
+          "size": 3194,
+          "role": "overridden",
+          "units": [
+            "heroes"
+          ]
+        },
+        {
+          "kind": "pak",
+          "path": "particles/abilities/priest/priest_anim_reload.vpcf_c",
+          "crc": "00a158276f",
+          "size": 1659,
+          "role": "overridden",
+          "units": [
+            "heroes"
+          ]
+        },
+        {
+          "kind": "pak",
+          "path": "particles/abilities/ratking/ratking_anim_reload_sparks.vpcf_c",
+          "crc": "0080c0caed",
+          "size": 4587,
+          "role": "overridden",
+          "units": [
+            "heroes"
+          ]
+        },
+        {
+          "kind": "pak",
+          "path": "particles/abilities/ratking/ratking_anim_reload_start.vpcf_c",
+          "crc": "00231f6c45",
+          "size": 5239,
+          "role": "overridden",
+          "units": [
+            "heroes"
+          ]
+        },
+        {
+          "kind": "pak",
+          "path": "particles/abilities/ratking/ratking_anim_reload.vpcf_c",
+          "crc": "004f1b0cf9",
+          "size": 5002,
+          "role": "overridden",
+          "units": [
+            "heroes"
+          ]
+        },
+        {
+          "kind": "pak",
+          "path": "particles/abilities/vampirebat/vampirebat_anim_reload.vpcf_c",
+          "crc": "0037a1a27a",
+          "size": 3569,
+          "role": "overridden",
+          "units": [
+            "heroes"
+          ]
+        },
+        {
+          "kind": "pak",
+          "path": "particles/environment/winter/winter_shop_open_ambient_snow_machine.vpcf_c",
+          "crc": "007ac1efa1",
+          "size": 1292,
+          "role": "overridden",
+          "units": [
+            "snow"
+          ]
+        },
+        {
+          "kind": "pak",
+          "path": "particles/generic/null.vpcf_c",
+          "crc": "00952ee808",
+          "size": 963,
+          "role": "ships-whole"
+        },
+        {
+          "kind": "pak",
+          "path": "particles/npc/patron_amber/patron_amber_core_wood_debris.vpcf_c",
+          "crc": "006ed69a29",
+          "size": 4224,
+          "role": "overridden",
+          "units": [
+            "patrons"
+          ]
+        },
+        {
+          "kind": "pak",
+          "path": "particles/npc/shrine/shrine_sapphire_ambient_smoke.vpcf_c",
+          "crc": "0054f4e810",
+          "size": 4978,
+          "role": "overridden",
+          "units": [
+            "shrines"
+          ]
+        },
+        {
+          "kind": "pak",
+          "path": "particles/npc/tier1boss/tier1boss_melee_staff_backswing.vpcf_c",
+          "crc": "00a8eaae12",
+          "size": 1788,
+          "role": "overridden",
+          "units": [
+            "guardians"
+          ]
+        },
+        {
+          "kind": "pak",
+          "path": "particles/npc/tier1boss/tier1boss_melee_staff.vpcf_c",
+          "crc": "00741ce420",
+          "size": 1765,
+          "role": "overridden",
+          "units": [
+            "guardians"
+          ]
+        },
+        {
+          "kind": "pak",
+          "path": "particles/npc/tier1boss/tier1boss_melee_stomp_hit.vpcf_c",
+          "crc": "00cabbc8ee",
+          "size": 1878,
+          "role": "overridden",
+          "units": [
+            "guardians"
+          ]
+        },
+        {
+          "kind": "pak",
+          "path": "particles/npc/tier1boss/tier1boss_melee.vpcf_c",
+          "crc": "0039a15a8f",
+          "size": 1559,
+          "role": "overridden",
+          "units": [
+            "guardians"
+          ]
+        },
+        {
+          "kind": "pak",
+          "path": "particles/npc/tier2boss/tier2_boss_head_ambient.vpcf_c",
+          "crc": "0055fbef8d",
+          "size": 3063,
+          "role": "overridden",
+          "units": [
+            "walkers"
+          ]
+        },
+        {
+          "kind": "pak",
+          "path": "particles/npc/tier2boss/tier2_boss_head_enemy_ambient.vpcf_c",
+          "crc": "00c509d895",
+          "size": 3145,
+          "role": "overridden",
+          "units": [
+            "walkers"
+          ]
+        },
+        {
+          "kind": "pak",
+          "path": "particles/trooper/tier1_boss_head_ambient_friendly.vpcf_c",
+          "crc": "00cb53ecfd",
+          "size": 4174,
+          "role": "overridden",
+          "units": [
+            "guardians"
+          ]
+        },
+        {
+          "kind": "pak",
+          "path": "particles/trooper/tier1_boss_head_ambient_start.vpcf_c",
+          "crc": "0032bc230f",
+          "size": 1587,
+          "role": "overridden",
+          "units": [
+            "guardians"
+          ]
+        },
+        {
+          "kind": "pak",
+          "path": "particles/trooper/tier1_boss_head_ambient.vpcf_c",
+          "crc": "00771132c8",
+          "size": 4159,
+          "role": "overridden",
+          "units": [
+            "guardians"
+          ]
+        },
+        {
+          "kind": "pak",
+          "path": "particles/weapon_fx/airheart/airheart_reload_port.vpcf_c",
+          "crc": "000eea628e",
+          "size": 4960,
+          "role": "overridden",
+          "units": [
+            "heroes"
+          ]
+        },
+        {
+          "kind": "pak",
+          "path": "particles/weapon_fx/airheart/airheart_reload.vpcf_c",
+          "crc": "00bc3a5ebd",
+          "size": 5005,
+          "role": "overridden",
+          "units": [
+            "heroes"
+          ]
+        },
+        {
+          "kind": "pak",
+          "path": "particles/weapon_fx/bookworm/bookworm_reload.vpcf_c",
+          "crc": "000391c56a",
+          "size": 1969,
+          "role": "overridden",
+          "units": [
+            "heroes"
+          ]
+        },
+        {
+          "kind": "pak",
+          "path": "particles/weapon_fx/fencer/fencer_reload_sword_dissolve_embers.vpcf_c",
+          "crc": "003a306507",
+          "size": 4537,
+          "role": "overridden",
+          "units": [
+            "heroes"
+          ]
+        },
+        {
+          "kind": "pak",
+          "path": "particles/weapon_fx/fencer/fencer_reload_sword_dissolve.vpcf_c",
+          "crc": "00cb669020",
+          "size": 3533,
+          "role": "overridden",
+          "units": [
+            "heroes"
+          ]
+        },
+        {
+          "kind": "pak",
+          "path": "particles/weapon_fx/fencer/fencer_reload_sword_materialize.vpcf_c",
+          "crc": "0019807fc5",
+          "size": 3552,
+          "role": "overridden",
+          "units": [
+            "heroes"
+          ]
+        },
+        {
+          "kind": "pak",
+          "path": "particles/weapon_fx/fencer/fencer_reload.vpcf_c",
+          "crc": "00a3c2cfe7",
+          "size": 1696,
+          "role": "overridden",
+          "units": [
+            "heroes"
+          ]
+        },
+        {
+          "kind": "pak",
+          "path": "particles/weapon_fx/forge/forge_reload_handle_charge.vpcf_c",
+          "crc": "00f55dfa6a",
+          "size": 3535,
+          "role": "overridden",
+          "units": [
+            "heroes"
+          ]
+        },
+        {
+          "kind": "pak",
+          "path": "particles/weapon_fx/forge/forge_reload_sparks.vpcf_c",
+          "crc": "00505e0804",
+          "size": 3741,
+          "role": "overridden",
+          "units": [
+            "heroes"
+          ]
+        },
+        {
+          "kind": "pak",
+          "path": "particles/weapon_fx/necro/necro_weapon_reload_burst_erode.vpcf_c",
+          "crc": "00960661ac",
+          "size": 4443,
+          "role": "overridden",
+          "units": [
+            "heroes"
+          ]
+        },
+        {
+          "kind": "pak",
+          "path": "particles/weapon_fx/necro/necro_weapon_reload_burst_sparks.vpcf_c",
+          "crc": "00cf40b512",
+          "size": 4405,
+          "role": "overridden",
+          "units": [
+            "heroes"
+          ]
+        },
+        {
+          "kind": "pak",
+          "path": "particles/weapon_fx/nurse/nurse_reload_healing.vpcf_c",
+          "crc": "00007c35ed",
+          "size": 4247,
+          "role": "overridden",
+          "units": [
+            "heroes"
+          ]
+        },
+        {
+          "kind": "pak",
+          "path": "particles/weapon_fx/nurse/nurse_reload.vpcf_c",
+          "crc": "003c0c2774",
+          "size": 4222,
+          "role": "overridden",
+          "units": [
+            "heroes"
+          ]
+        },
+        {
+          "kind": "pak",
+          "path": "scripts/npc_units.vdata_c",
+          "crc": "0044eda81f",
+          "size": 44921,
+          "role": "patched-from",
+          "units": [
+            "guardians",
+            "jungle",
+            "midBoss",
+            "patrons",
+            "shrines",
+            "troopers",
+            "walkers"
+          ]
+        },
+        {
+          "kind": "pak",
+          "path": "scripts/snow_carvers.vdata_c",
+          "crc": "003ef85f8c",
+          "size": 5541,
+          "role": "overridden",
+          "units": [
+            "snow"
+          ]
+        }
+      ]
+    }
+  }
+}

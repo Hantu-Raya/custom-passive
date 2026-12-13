@@ -37,3 +37,23 @@ test('a pins change is "explained" only when every new record is a hero-bound we
   assert.equal(pinsDiff(pinned, { ...pinned, 'heroes.zipline': { z: 4, c: 4 } }, bound, bindable)['heroes.zipline'].explained, false);
   assert.equal(pinsDiff(pinned, { ...pinned, 'heroes.gun': { a: 9, b: 9, c: 9 } }, null, bindable)['heroes.gun'].explained, false);
 });
+
+test('a unit effect found by name pattern: camps shaped like the pinned ones may come and go; nothing else is explained', () => {
+  const pinned = { 'units.jungle.death': { neutral_a: 1, neutral_b: 1, neutral_sinners_sacrifice: 0 }, 'units.troopers.tracers': { trooper_normal: 2 } };
+  const patternKeys = new Set(['units.jungle.death']);
+  const diff = (current) => pinsDiff(pinned, { ...pinned, ...current }, null, new Set(), { patternKeys });
+  assert.equal(diff({ 'units.jungle.death': { neutral_a: 1, neutral_b: 1, neutral_sinners_sacrifice: 0, neutral_c: 1 } })['units.jungle.death'].explained, true);
+  assert.equal(diff({ 'units.jungle.death': { neutral_a: 1, neutral_sinners_sacrifice: 0 } })['units.jungle.death'].explained, true, 'a camp left the game');
+  assert.equal(diff({ 'units.jungle.death': { neutral_a: 1, neutral_b: 1, neutral_sinners_sacrifice: 0, neutral_c: 3 } })['units.jungle.death'].explained, false, 'a new shape');
+  assert.equal(diff({ 'units.jungle.death': { neutral_a: 2, neutral_b: 1, neutral_sinners_sacrifice: 0 } })['units.jungle.death'].explained, false, 'a count changed');
+  assert.equal(diff({ 'units.troopers.tracers': { trooper_normal: 2, trooper_new: 2 } })['units.troopers.tracers'].explained, false, 'fixed records never');
+});
+
+test('the pins file covers every unit effect with at least one record that has it', async () => {
+  const { readFile } = await import('node:fs/promises');
+  const pins = JSON.parse(await readFile(new URL('../scripts/removalPins.json', import.meta.url), 'utf8'));
+  const unitKeys = Object.keys(pins).filter((key) => key.startsWith('units.'));
+  assert.ok(unitKeys.length >= 20, unitKeys.length);
+  for (const key of unitKeys) assert.ok(Object.values(pins[key]).some((count) => count > 0), key);
+});
+

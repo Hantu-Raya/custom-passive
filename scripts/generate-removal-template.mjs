@@ -74,6 +74,8 @@ const LANE_GUARDIANS = Object.freeze(['npc_boss_tier1', 'alt_npc_boss_tier1']);
 const BASE_GUARDIANS = Object.freeze(['npc_barrack_boss', 'npc_barrack_boss_amber', 'npc_barrack_boss_sapphire']);
 const WALKERS = Object.freeze(['npc_boss_tier2', 'alt_npc_boss_tier2', 'npc_boss_tier2_weak', 'alt_npc_boss_tier2_weak']);
 
+const unitPinKey = (unit, effect) => `units.${unit}.${effect}`;
+
 // Matchers take a node path: [record, ...keys].
 const weaponKey = (key) => (p) => p.length === 4 && p[1] === 'm_mapWeaponInfos' && p[3] === key;
 const ownKeys = (...keys) => (p) => p.length === 2 && keys.includes(p[1]);
@@ -81,52 +83,54 @@ const nestedKey = (...keys) => (p) => p.length === keys.length + 1 && keys.every
 // Where a shot lands: the weapon's impact effect and the spark per surface. Flesh (blood on a hit hero) stays.
 const hitSpark = (p) => p[1] === 'm_mapWeaponInfos'
   && ((p.length === 4 && p[3] === 'm_strWeaponImpactEffect') || (p.length === 6 && p[3] === 'm_mapImpactEffects' && p[4] !== 'flesh' && p[5] === 'm_strParticle'));
-const tracers = (perRecord) => ({ id: 'tracers', match: weaponKey('m_szBulletTravelTracerParticle'), perRecord });
-const muzzleFlash = (perRecord) => ({ id: 'muzzleFlash', match: weaponKey('m_szMuzzleFlashEffectName'), perRecord });
-const HIT_SPARK = Object.freeze({ id: 'hitSpark', match: hitSpark, perRecord: 5 });
-const BEAM = Object.freeze({ id: 'beam', match: ownKeys('m_BeamWeaponParticle'), perRecord: 1 });
+const TRACERS = Object.freeze({ id: 'tracers', match: weaponKey('m_szBulletTravelTracerParticle') });
+const MUZZLE_FLASH = Object.freeze({ id: 'muzzleFlash', match: weaponKey('m_szMuzzleFlashEffectName') });
+const HIT_SPARK = Object.freeze({ id: 'hitSpark', match: hitSpark });
+const BEAM = Object.freeze({ id: 'beam', match: ownKeys('m_BeamWeaponParticle') });
 
-// One group per unit (one Removal card each). Each effect says where its particle strings sit and which records
-// must have them, `perRecord` times each. A game update that adds or drops a record fails here instead of
-// shipping a partial edit. Compiled records carry every key themselves, so blanking never falls back to a parent.
-// `records` lists a unit's records; `recordPattern` takes every matching record (jungle camps come and go).
-// `blankIn` names records where the effect is already blank in stock.
+// One group per unit (one Removal card each). Each effect says where its particle strings sit. Which records have
+// them, and how many each, is pinned in scripts/removalPins.json under `units.<unit>.<effect>` (record -> count, 0
+// for a record where the effect is already blank in stock). A game update that adds or drops a record, or changes
+// a count, stops for review instead of shipping a partial edit. Compiled records carry every key themselves, so
+// blanking never falls back to a parent.
+// `records` lists a unit's records; `recordPattern` takes every matching record (jungle camps come and go, so a
+// camp shaped like the pinned ones is an "explained" pins change an agent may accept).
 const UNITS = Object.freeze([
   {
     id: 'troopers',
     records: ALL_TROOPERS,
     effects: [
-      tracers(2),
-      muzzleFlash(2),
-      // Only the melee trooper swings; trooper_base and weapon_base define no swing to inherit.
-      { id: 'meleeSwing', match: ownKeys('m_MeleeSwingParticle'), records: ['trooper_melee'], perRecord: 1 }
+      TRACERS,
+      MUZZLE_FLASH,
+      // Only the melee trooper swings; the ranged troopers' swing is blank in stock.
+      { id: 'meleeSwing', match: ownKeys('m_MeleeSwingParticle') }
     ]
   },
   {
     id: 'guardians',
     records: [...LANE_GUARDIANS, ...BASE_GUARDIANS],
     effects: [
-      tracers(1),
-      muzzleFlash(1),
+      TRACERS,
+      MUZZLE_FLASH,
       HIT_SPARK,
       // The Guardian beam (m_BeamWeaponParticle) stays: the user wants to keep seeing who a Guardian is aiming at.
       // Base Guardians' melee hit. Their wind-up (m_MeleeActivateParticle) stays: it warns of the strike, like the
       // lane Guardians' wind-ups (see PARTICLE_OVERRIDES).
-      { id: 'meleeSwing', match: ownKeys('m_MeleeSwingParticle'), records: BASE_GUARDIANS, perRecord: 1 }
+      { id: 'meleeSwing', match: ownKeys('m_MeleeSwingParticle') }
     ]
   },
   {
     id: 'walkers',
     records: WALKERS,
     effects: [
-      { id: 'meleeSwing', match: ownKeys('m_MeleeActivateParticle', 'm_MeleeSwingParticle'), perRecord: 2 },
-      { id: 'stagger', match: nestedKey('m_StaggerWatcherModifier', 'm_StaggeredModifier', 'm_strParticleEffect'), perRecord: 1 }
+      { id: 'meleeSwing', match: ownKeys('m_MeleeActivateParticle', 'm_MeleeSwingParticle') },
+      { id: 'stagger', match: nestedKey('m_StaggerWatcherModifier', 'm_StaggeredModifier', 'm_strParticleEffect') }
     ]
   },
   {
     id: 'shrines',
     records: ['destroyable_building'],
-    effects: [{ id: 'destruction', match: ownKeys('m_AmberDeathParticle', 'm_SapphDeathParticle'), perRecord: 2 }]
+    effects: [{ id: 'destruction', match: ownKeys('m_AmberDeathParticle', 'm_SapphDeathParticle') }]
   },
   {
     id: 'patrons',
@@ -138,40 +142,37 @@ const UNITS = Object.freeze([
         'm_AmberBeginDyingParticle', 'm_AmberEffigyExplosionParticle', 'm_AmberTransformUpExplosionParticle', 'm_AmberDeathLargeExplosionParticle',
         'm_SapphBeginDyingParticle', 'm_SapphEffigyExplosionParticle', 'm_SapphTransformUpExplosionParticle', 'm_SapphDeathLargeExplosionParticle',
         'm_PatronTransformDownEyeParticle'
-      ),
-      perRecord: 9
+      )
     }, {
       // The glow around the Patron in its second phase, both teams.
       id: 'phaseTwoGlow',
-      match: ownKeys('m_AmberPhase2AmbientParticle', 'm_SapphPhase2AmbientParticle'),
-      perRecord: 2
+      match: ownKeys('m_AmberPhase2AmbientParticle', 'm_SapphPhase2AmbientParticle')
     }, {
       // The flame (Amber) and obelisk (Sapphire) effects on the effigies.
       id: 'effigies',
-      match: (p) => p.length === 3 && p[1] === 'm_EffigyModifier' && ['m_AmberEffigyEffect', 'm_SapphEffigyEffect'].includes(p[2]),
-      perRecord: 2
+      match: (p) => p.length === 3 && p[1] === 'm_EffigyModifier' && ['m_AmberEffigyEffect', 'm_SapphEffigyEffect'].includes(p[2])
     }]
   },
   {
     id: 'jungle',
     recordPattern: /^neutral_/,
     effects: [
-      tracers(1),
-      muzzleFlash(1),
+      TRACERS,
+      MUZZLE_FLASH,
       HIT_SPARK,
-      // Sinner's Sacrifice already dies without a burst.
-      { id: 'death', match: ownKeys('m_DeathParticle'), perRecord: 1, blankIn: ['neutral_sinners_sacrifice'] }
+      // Sinner's Sacrifice already dies without a burst (pinned at 0).
+      { id: 'death', match: ownKeys('m_DeathParticle') }
     ]
   },
   {
     id: 'midBoss',
     records: ['npc_super_neutral'],
     effects: [
-      tracers(1),
-      muzzleFlash(1),
+      TRACERS,
+      MUZZLE_FLASH,
       HIT_SPARK,
       BEAM,
-      { id: 'death', match: ownKeys('m_DyingSmallExplosion', 'm_DyingFinalExplosion'), perRecord: 2 }
+      { id: 'death', match: ownKeys('m_DyingSmallExplosion', 'm_DyingFinalExplosion') }
     ]
   }
 ]);
@@ -604,13 +605,16 @@ function heroBoundRecords() {
   }
 }
 
-// Compares this run's records with scripts/removalPins.json. A match continues; --accept-pins rewrites the file;
-// otherwise the difference goes to PINS_DIFF_PATH and the run stops with EXIT_PINS.
-async function checkPins(abilityFields) {
-  const current = pinsOf(abilityFields);
+// Compares this run's records with scripts/removalPins.json: the abilities edits' field counts, and each unit
+// effect's slot counts (`units.*`). A match continues; --accept-pins rewrites the file; otherwise the difference
+// goes to PINS_DIFF_PATH and the run stops with EXIT_PINS.
+async function checkPins(abilityFields, unitPins) {
+  const current = { ...pinsOf(abilityFields), ...unitPins };
   const pinned = JSON.parse(await readFile(PINS_PATH, 'utf8').catch(() => '{}'));
+  // Effects of a unit found by recordPattern: a record shaped like the pinned ones may come or go.
+  const patternKeys = new Set(UNITS.filter((unit) => unit.recordPattern).flatMap((unit) => unit.effects.map((effect) => unitPinKey(unit.id, effect.id))));
   const bindableKeys = new Set(Object.entries(ABILITY_EDITS).flatMap(([unit, edits]) => Object.entries(edits).filter(([, edit]) => edit.bindable).map(([id]) => `${unit}.${id}`)));
-  const diff = pinsDiff(pinned, current, heroBoundRecords(), bindableKeys);
+  const diff = pinsDiff(pinned, current, heroBoundRecords(), bindableKeys, { patternKeys });
   if (Object.keys(diff).length === 0) return;
   if (ACCEPT_PINS) {
     await writeFile(PINS_PATH, `${JSON.stringify(current, null, 2)}\n`);
@@ -621,11 +625,12 @@ async function checkPins(abilityFields) {
   await writeFile(PINS_DIFF_PATH, `${JSON.stringify(diff, null, 2)}\n`);
   for (const [key, { added, removed, changed, explained }] of Object.entries(diff)) {
     const lines = [
-      ...Object.entries(added).map(([record, count]) => `+ ${record}: ${count} fields`),
-      ...Object.entries(removed).map(([record, count]) => `- ${record}: ${count} fields`),
-      ...Object.entries(changed).map(([record, [was, now]]) => `~ ${record}: ${was} -> ${now} fields`)
+      ...Object.entries(added).map(([record, count]) => `+ ${record}: ${count}`),
+      ...Object.entries(removed).map(([record, count]) => `- ${record}: ${count}`),
+      ...Object.entries(changed).map(([record, [was, now]]) => `~ ${record}: ${was} -> ${now}`)
     ];
-    console.error(`${key} (${explained ? 'explained: every new record is a hero\'s bound weapon' : 'needs the owner'}):\n  ${lines.join('\n  ')}`);
+    const why = key.startsWith('units.') ? 'a record matching the unit\'s pattern, shaped like the pinned ones' : 'every new record is a hero\'s bound weapon';
+    console.error(`${key} (${explained ? `explained: ${why}` : 'needs the owner'}):\n  ${lines.join('\n  ')}`);
   }
   console.error(`Pins differ from ${PINS_PATH}. Review, then rerun with --accept-pins. Details: ${PINS_DIFF_PATH}`);
   process.exit(EXIT_PINS);
@@ -638,13 +643,15 @@ function recordNames(template) {
   return [...names];
 }
 
-// Returns { unitId: { effectId: [slot] } } and fails on anything a reviewer should see first.
+// Returns { slots: { unitId: { effectId: [slot] } }, pins: { 'units.<unit>.<effect>': { record: count } } } and fails
+// on anything that is not a particle string. Which records have each effect, and how many, is checked against the
+// pins (checkPins): a record with only blank (stock-empty) values is pinned at 0.
 function collectSlots(template) {
   const names = recordNames(template);
   const units = UNITS.map((unit) => ({ ...unit, records: unit.records || names.filter((name) => unit.recordPattern.test(name)) }));
   const unitByRecord = new Map(units.flatMap((unit) => unit.records.map((record) => [record, unit])));
   const slots = Object.fromEntries(units.map((unit) => [unit.id, Object.fromEntries(unit.effects.map((effect) => [effect.id, []]))]));
-  const blank = new Set();
+  const counts = Object.fromEntries(units.flatMap((unit) => unit.effects.map((effect) => [unitPinKey(unit.id, effect.id), {}])));
   walkBinaryKv3Strings(template, (node) => {
     const unit = unitByRecord.get(node.path[0]);
     if (!unit) return;
@@ -652,12 +659,12 @@ function collectSlots(template) {
       if (!effect.match(node.path)) continue;
       const where = `${unit.id}.${effect.id} ${node.path.join('/')}`;
       if (node.type !== KV3_TYPE.STRING) fail(`${where} is type ${node.type}, expected string`);
+      const count = counts[unitPinKey(unit.id, effect.id)];
+      count[node.path[0]] = count[node.path[0]] || 0;
       // Already blank in stock (e.g. m_MeleeSwingParticle on the ranged troopers): nothing to remove.
-      if (ALREADY_BLANK.has(node.value)) {
-        blank.add(`${unit.id}.${effect.id}/${node.path[0]}`);
-        continue;
-      }
+      if (ALREADY_BLANK.has(node.value)) continue;
       if (!node.value.endsWith('.vpcf')) fail(`${where} is ${JSON.stringify(node.value)}, expected a particle`);
+      count[node.path[0]] += 1;
       slots[unit.id][effect.id].push({
         record: node.path[0],
         weapon: node.path[1] === 'm_mapWeaponInfos' ? node.path[2] : null,
@@ -668,27 +675,11 @@ function collectSlots(template) {
       });
     }
   });
-
   for (const unit of units) {
     if (unit.records.length === 0) fail(`Stock npc_units.vdata_c has no ${unit.id} records`);
-    for (const effect of unit.effects) {
-      const found = slots[unit.id][effect.id];
-      const expected = (effect.records || unit.records).filter((record) => !(effect.blankIn || []).includes(record));
-      const records = [...new Set(found.map((slot) => slot.record))];
-      const missing = expected.filter((record) => !records.includes(record));
-      if (missing.length > 0) fail(`Stock npc_units.vdata_c has no ${unit.id}.${effect.id} for: ${missing.join(', ')}`);
-      const unexpected = records.filter((record) => !expected.includes(record));
-      if (unexpected.length > 0) fail(`Records with ${unit.id}.${effect.id} need review before shipping: ${unexpected.join(', ')}`);
-      for (const record of effect.blankIn || []) {
-        if (!blank.has(`${unit.id}.${effect.id}/${record}`)) fail(`${unit.id}.${effect.id}: ${record} is no longer blank in stock; review it`);
-      }
-      for (const record of expected) {
-        const count = found.filter((slot) => slot.record === record).length;
-        if (count !== effect.perRecord) fail(`${unit.id}.${effect.id}: ${record} has ${count} slots, expected ${effect.perRecord}`);
-      }
-    }
   }
-  return slots;
+  const sortedRecords = (map) => Object.fromEntries(Object.entries(map).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)));
+  return { slots, pins: Object.fromEntries(Object.entries(counts).map(([key, map]) => [key, sortedRecords(map)])) };
 }
 
 // { meta, units }: what the three generated files are written from (see scripts/lib/npcRemovalSource.mjs).
@@ -713,10 +704,10 @@ function generatedData({ template, stockSha256, slots, emptyParticle, abilityFie
 
 async function main() {
   const { template, stockSha256 } = REUSE_TEMPLATE ? await reuseTemplate() : await extractTemplate();
-  const slots = collectSlots(template);
+  const { slots, pins: unitPins } = collectSlots(template);
   const emptyParticle = await collectParticleOverrides();
   const abilityFields = await collectAbilityFields();
-  await checkPins(abilityFields);
+  await checkPins(abilityFields, unitPins);
   const clipOverrides = await collectClipOverrides();
   const fileOverrides = await collectFileOverrides();
   if (!REUSE_TEMPLATE) {

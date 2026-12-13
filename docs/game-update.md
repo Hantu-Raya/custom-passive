@@ -44,14 +44,23 @@ It prints at most 25 lines. Each step's full log is in `.tmp/update/<step>.log`.
 
 Exit 10 means the report has a `review` list. Today there is one kind.
 
-**`pins`.** The hero card blanks fields in a reviewed list of records (`scripts/removalPins.json`: each hero gun, melee and zipline record and its field count). The game added, removed or changed one. `.tmp/update/pins-diff.json` lists each record with `+` (added), `-` (removed) or `~` (field count changed).
+**`pins`.** The Removal generator checks what it finds in the game against a reviewed list, `scripts/removalPins.json`. The list has two kinds of entry:
 
-- `explained: true` means every change is a new record that `heroes.vdata` binds to a hero, such as a new hero's gun or melee. Anyone, an agent included, may accept it with `npm run update:game -- --accept-pins`.
-- `explained: false` needs the owner. A new weapon record that no hero owns is usually an ability firing through a weapon record, and blanking it would hide an ability. Keep it out by adding it to `HERO_GUN_SKIP` in `scripts/generate-removal-template.mjs`, or accept it with `--accept-pins`.
+- `heroes.gun`, `heroes.melee`, `heroes.zipline`, `walkers.gun`, `patrons.gun`: the abilities records the hero, Walker and Patron cards blank, each with its field count.
+- `units.<unit>.<effect>`, for example `units.troopers.tracers`: the `npc_units` records that have the effect, each with how many effect strings it has. A record pinned at `0` has the effect but it is already blank in the game.
 
-After accepting or declining, run `npm run update:game` again. It should now exit 0.
+The game added, removed or changed one of them. `.tmp/update/pins-diff.json` lists each record with `+` (added), `-` (removed) or `~` (count changed).
 
-Other generator failures, such as a unit record that appeared or disappeared in `npc_units.vdata_c` or a particle override that left pak01, exit 1 with the generator's message in `.tmp/update/removal.log`. They need the owner.
+- `explained: true` covers two cases, and anyone, an agent included, may accept it with `npm run update:game -- --accept-pins`:
+  - every change is a new record that `heroes.vdata` binds to a hero, such as a new hero's gun or melee;
+  - a jungle camp came or went, and every new camp has the same counts as camps already in the list.
+- `explained: false` needs the owner.
+  - A new weapon record that no hero owns is usually an ability firing through a weapon record, and blanking it would hide an ability. Keep it out by adding it to `HERO_GUN_SKIP` in `scripts/generate-removal-template.mjs`, or accept it with `--accept-pins`.
+  - A unit record that appeared or disappeared, or a count that changed, means the unit itself changed: a new trooper type, a Guardian with a new effect, an effect moved to another field. Check in game what the card removes now before accepting.
+
+After accepting, run `npm run update:game` again. It should now exit 0.
+
+Other generator failures, such as an effect string that is no longer a particle or a particle override that left pak01, exit 1 with the generator's message in `.tmp/update/removal.log`. They need the owner.
 
 ## In-game checks
 

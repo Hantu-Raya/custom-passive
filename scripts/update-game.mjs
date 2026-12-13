@@ -158,6 +158,7 @@ function summaryLines(report) {
   const failed = report.steps.filter((step) => !step.ok && !(step.code === EXIT_PINS && report.review.length > 0));
   for (const step of failed) lines.push(`Failed: ${step.name} (exit ${step.code}); log ${step.log}`);
   if (report.changedFiles > 0) lines.push(`Changed files: ${report.changedFiles}`);
+  if (report.result === 'regenerated' && report.exit === EXIT.CLEAN) lines.push('Next: npm run update:game -- --open-pr');
   return lines.slice(0, 20);
 }
 
@@ -229,9 +230,16 @@ export async function updateGame(options = {}) {
   if (plan.length === 0) {
     // `--open-pr` after a run that regenerated: the files are already in place, so open the PR from that run's
     // report and summary instead of running everything again.
-    const previous = openPr ? lastRegeneration(startBuild) : null;
-    if (previous) {
+    // Without --open-pr, keep that run's report (the PR body) and point at the next step.
+    const previous = lastRegeneration(startBuild);
+    if (previous && openPr) {
       say(`PR: ${openPullRequest(previous, { dryRun })}`);
+      return previous;
+    }
+    if (previous) {
+      say(`Nothing new since the last run, which regenerated ${previous.changedFiles} file(s) for build ${startBuild}; its summary is still ${SUMMARY_PATH}.`);
+      say('Next: npm run update:game -- --open-pr');
+      process.exitCode = EXIT.CLEAN;
       return previous;
     }
     return finish({ ...report, result: 'up to date' }, { json });

@@ -58,7 +58,7 @@ The game added, removed or changed one of them. `.tmp/update/pins-diff.json` lis
   - A new weapon record that no hero owns is usually an ability firing through a weapon record, and blanking it would hide an ability. Keep it out by adding it to `HERO_GUN_SKIP` in `scripts/generate-removal-template.mjs`, or accept it with `--accept-pins`.
   - A unit record that appeared or disappeared, or a count that changed, means the unit itself changed: a new trooper type, a Guardian with a new effect, an effect moved to another field. Check in game what the card removes now before accepting.
 
-After accepting, run `npm run update:game` again. It should now exit 0.
+`--accept-pins` regenerates and checks everything again, so its own exit code is the result: exit 0 means continue with `--open-pr`. Running `npm run update:game` again afterwards is harmless: it reports nothing new and keeps the summary for the PR.
 
 Other generator failures, such as an effect string that is no longer a particle or a particle override that left pak01, exit 1 with the generator's message in `.tmp/update/removal.log`. They need the owner.
 
@@ -79,7 +79,7 @@ The summary lists `In-game checks owed`: the cards whose game files changed (for
 
 1. Run `npm run doctor`, then `npm run update:game`.
 2. Exit 0 with changes: run `npm run update:game -- --open-pr`, post the PR link where you were asked, and stop.
-3. Exit 10: run `--accept-pins` only if every `pins` item says `explained: true`. Otherwise post `.tmp/update-summary.md` and stop.
+3. Exit 10: if every `Review` line says `explained: true`, run `npm run update:game -- --accept-pins` and follow its exit code. If any says `explained: false`, post `.tmp/update-summary.md` and stop.
 4. Exit 20: post the failing line and stop.
 5. Exit 1: post the failing step's name and the last 20 lines of its log, and stop.
 

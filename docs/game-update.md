@@ -85,6 +85,8 @@ The summary lists `In-game checks owed`: the cards whose game files changed (for
 
 You are done when the PR is open, CI is green, and the PR body lists any in-game checks still owed.
 
+Agents may be assigned `game-drift` issues. A cold-start trial (an agent given only the issue, on this machine) on 2026-12-14 finished the plain update in 5 tool calls, stopped at a review item that needs the owner without accepting it, and accepted explained pins and opened the PR, each twice.
+
 ## Flags
 
 | Flag | Effect |

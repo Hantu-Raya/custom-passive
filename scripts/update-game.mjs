@@ -29,7 +29,8 @@ export const ALLOWED_CHANGES = Object.freeze([
   /^public\/templates\//,
   /^public\/assets\//,
   /^test\/fixtures\/templates\//,
-  /^scripts\/removalPins\.json$/
+  /^scripts\/removalPins\.json$/,
+  /^scripts\/particleReview\.json$/
 ]);
 export const isAllowedChange = (filePath) => ALLOWED_CHANGES.some((pattern) => pattern.test(filePath));
 
@@ -174,13 +175,39 @@ function finish(report, { json }) {
 }
 
 // The last run's report if it regenerated files for this install and they are still the only changes.
-function lastRegeneration(install) {
+// A run that stopped only for particle review counts once a fresh check finds nothing left (the owner accepted or
+// declined each item with scripts/particle-review.mjs).
+async function lastRegeneration(install, say) {
   if (!existsSync(REPORT_PATH) || !existsSync(SUMMARY_PATH)) return null;
   const report = JSON.parse(readFileSync(REPORT_PATH, 'utf8'));
   const changed = changedPaths();
-  const ok = report.result === 'regenerated' && report.exit === EXIT.CLEAN && report.build?.install === install
-    && changed.length > 0 && changed.every(isAllowedChange);
-  return ok ? report : null;
+  if (report.build?.install !== install || changed.length === 0 || !changed.every(isAllowedChange)) return null;
+  if (report.result === 'regenerated' && report.exit === EXIT.CLEAN) return report;
+  const particleOnly = report.result === 'needs review' && report.review?.length > 0 && report.review.every((item) => PARTICLE_KINDS.has(item.kind));
+  if (!particleOnly) return null;
+  const left = await particleReview(say);
+  if (left.length > 0) return null;
+  return finish({ ...report, review: [], result: 'regenerated', exit: EXIT.CLEAN, changedFiles: changed.length }, { json: false });
+}
+
+// Particle overrides: who references each one, and new particles a card watches for (scripts/particle-review.mjs).
+const PARTICLE_KINDS = new Set(['referrers', 'candidate']);
+async function particleReview(say) {
+  const { auditReferrers, findCandidates } = await import('./particle-review.mjs');
+  say('Auditing particle overrides...');
+  const { items } = await auditReferrers();
+  return [...items, ...findCandidates()].map((item) => (item.kind === 'referrers'
+    ? {
+      kind: 'referrers', key: item.path, explained: false,
+      summary: `${item.path} (${item.card}): referenced by ${item.added.length} new file(s)${item.added.length ? ` (${item.added.slice(0, 2).join(', ')})` : ''}, ${item.removed.length} gone`,
+      accept: 'node scripts/particle-review.mjs referrers --accept', decline: 'remove the particle from PARTICLE_OVERRIDES in scripts/generate-removal-template.mjs'
+    }
+    : {
+      kind: 'candidate', key: item.path, explained: false,
+      summary: `new particle ${item.path} matches what ${item.card} watches for`,
+      accept: `node scripts/particle-review.mjs accept ${item.path} --card ${item.card} --reason "..."`,
+      decline: `node scripts/particle-review.mjs decline ${item.path} --reason "..."`
+    }));
 }
 
 // Branch, commit, push, PR (body: the summary). `dryRun` stops after the local commit.
@@ -192,7 +219,10 @@ function openPullRequest(report, { dryRun = false } = {}) {
   git(['commit', '-q', '-m', `Game update ${report.build.install}: regenerate ${report.ran.join(', ')}`]);
   if (dryRun) return `dry run: committed ${paths.length} file(s) on ${branch}; not pushed. PR body: ${SUMMARY_PATH}`;
   git(['push', '-q', '-u', 'origin', branch]);
-  const pr = spawnSync('gh', ['pr', 'create', '--base', 'main', '--head', branch, '--title', `Game update ${report.build.install}`, '--body-file', SUMMARY_PATH], { encoding: 'utf8' });
+  // The summary without its "Next:" line, which tells the operator to open this very PR.
+  const body = path.join(path.dirname(SUMMARY_PATH), 'update-pr-body.md');
+  writeFileSync(body, readFileSync(SUMMARY_PATH, 'utf8').split('\n').filter((line) => !line.startsWith('Next: ')).join('\n'));
+  const pr = spawnSync('gh', ['pr', 'create', '--base', 'main', '--head', branch, '--title', `Game update ${report.build.install}`, '--body-file', body], { encoding: 'utf8' });
   if (pr.status !== 0) throw new Error(`gh pr create: ${pr.stderr}`);
   return pr.stdout.trim();
 }
@@ -231,7 +261,7 @@ export async function updateGame(options = {}) {
     // `--open-pr` after a run that regenerated: the files are already in place, so open the PR from that run's
     // report and summary instead of running everything again.
     // Without --open-pr, keep that run's report (the PR body) and point at the next step.
-    const previous = lastRegeneration(startBuild);
+    const previous = await lastRegeneration(startBuild, say);
     if (previous && openPr) {
       say(`PR: ${openPullRequest(previous, { dryRun })}`);
       return previous;
@@ -305,6 +335,11 @@ export async function updateGame(options = {}) {
   report.ingameChecks = [...new Set(report.stale.filter((entry) => entry.section === 'removal' && ['patched-from', 'overridden', 'ships-whole'].includes(entry.role))
     .flatMap((entry) => entry.units.length > 0 ? entry.units.map((unit) => CARD_BY_UNIT[unit] || unit) : ['removal']))].sort();
   if (report.stale.some((entry) => entry.section !== 'removal')) report.ingameChecks.push('shop-build');
+  // 8. When Removal was regenerated, the particle overrides are audited too (about a minute).
+  if (report.ran.includes('removal')) {
+    const items = await particleReview(say);
+    if (items.length > 0) return finish({ ...report, review: items, result: 'needs review', exit: EXIT.REVIEW }, { json });
+  }
   const result = finish({ ...report, result: changed.length > 0 ? 'regenerated' : 'up to date' }, { json });
   if (openPr && changed.length > 0) say(`PR: ${openPullRequest(report, { dryRun })}`);
   return result;

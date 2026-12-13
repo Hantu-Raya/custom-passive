@@ -5,8 +5,10 @@ import { SHOP_LAYOUT } from '../src/data/shopLayout.generated.js';
 import { PRESET_TEMPLATE_IDS, REQUIRED_GAMEBANANA_TEMPLATE, getPresetTemplate } from '../src/lib/presetTemplates.js';
 import { TIER_BOARD_CATEGORIES, TIER_BOARD_COLUMNS, TIER_BOARD_TIERS } from '../src/lib/tierBoard.js';
 import { requiredTemplateArchive } from './helpers/templateArchive.js';
+import { mockGameStatus } from './helpers/gameStatus.js';
 
 test.beforeEach(async ({ page }) => {
+  await mockGameStatus(page);
   await page.route('https://api.deadlock-api.com/**', (route) => route.abort());
 });
 

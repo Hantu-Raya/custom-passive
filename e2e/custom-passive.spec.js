@@ -9,8 +9,11 @@ import { readPassiveFlagTemplate } from '../src/lib/source2PassiveFlags.js';
 import { uncompressSource2Resource } from '../src/lib/source2BinaryKv3.js';
 import { readVpk } from '../src/lib/vpkReader.js';
 import { requiredTemplateArchive } from './helpers/templateArchive.js';
+import { GAME_BUILDS, gameStatus, mockGameStatus } from './helpers/gameStatus.js';
+import { GAME_STATUS_URL } from '../src/lib/gameStatus.js';
 
 test.beforeEach(async ({ page }) => {
+  await mockGameStatus(page);
   await page.route('https://api.deadlock-api.com/**', (route) => route.abort());
 });
 
@@ -782,6 +785,25 @@ test('does not expose debug guide controls or overlays', async ({ page }) => {
   await expect(page.getByTestId('debug-guides')).toHaveCount(0);
   await expect(page.locator('[data-testid^="debug-tier-"]')).toHaveCount(0);
   await expect(page.getByTestId('item-card-upgrade_close_range')).toBeVisible();
+});
+
+test('the verification panel says when the game has changed since the filter was built', async ({ page }) => {
+  await page.unrouteAll();
+  await mockGameStatus(page, { status: gameStatus({ state: 'stale', gt: { build: 99999 }, shop: { state: 'stale', upstream: true } }) });
+  await seedTemplateVerification(page, Date.now() + TEMPLATE_VERIFICATION_TTL_MS);
+  await page.goto('./');
+  const panel = page.getByTestId('verification-panel');
+  await expect(panel.getByTestId('game-version-state')).toContainText(`Built for ${GAME_BUILDS.presets}`);
+  await expect(panel.getByTestId('game-version-note')).toHaveText(`This filter was built for game version ${GAME_BUILDS.presets}; the game has changed since (now 99999). A new batch will follow.`);
+});
+
+test('the verification panel has no game row while the game matches', async ({ page }) => {
+  await seedTemplateVerification(page, Date.now() + TEMPLATE_VERIFICATION_TTL_MS);
+  const checked = page.waitForResponse(GAME_STATUS_URL);
+  await page.goto('./');
+  await checked;
+  await expect(page.getByTestId('verification-template')).toContainText('Verified');
+  await expect(page.getByTestId('game-version')).toHaveCount(0);
 });
 
 test('verification panel shows the web version and refresh checks the deployed build', async ({ page }) => {

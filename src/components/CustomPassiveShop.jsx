@@ -6,6 +6,7 @@ import { filterItems, filterSlug, flattenFilters } from '../lib/shopFilterSelect
 import { downloadBytes } from '../lib/download.js';
 import { saveLastBuild } from '../lib/buildHandoff.js';
 import { REMOVAL_EDITS, REMOVAL_ID_ALIASES } from '../lib/removalEdits.js';
+import { useGameAvailability } from '../lib/gameStatus.js';
 import { pickRemovalsForYes } from '../lib/removalSelection.js';
 import { SHOP_SELECTION_KEY, loadShopPresetId, storeShopPresetId } from '../lib/shopStorage.js';
 import PageSwitch from './PageSwitch.jsx';
@@ -725,10 +726,19 @@ function ActiveFilters({ activeFilterIds, onRemove, onClear }) {
 
 
 
+const REMOVAL_CARD_IDS = REMOVAL_EDITS.map((edit) => edit.id);
+
+// The Shop is only told, never blocked: its filter is the GameBanana batch, which GameBanana itself announces.
+function shopStaleText(shop) {
+  const now = shop.liveBuild ? ` (now ${shop.liveBuild})` : '';
+  return `This filter was built for game version ${shop.builtFor ?? '?'}; the game has changed since${now}.${shop.upstream ? ' A new batch will follow.' : ''}`;
+}
+
 function VerificationPanel({ templateExpiresAt, now, webCheck, onRefresh }) {
   const templateTimeLeft = templateExpiresAt ? templateExpiresAt - now : 0;
   const templateVerified = templateTimeLeft > 0;
   const webState = WEB_CHECK_STATES[webCheck.status];
+  const game = useGameAvailability(REMOVAL_CARD_IDS);
 
   return (
     <section class="verification-panel" data-testid="verification-panel" aria-label="Verification">
@@ -754,7 +764,18 @@ function VerificationPanel({ templateExpiresAt, now, webCheck, onRefresh }) {
             </span>
           </dd>
         </div>
+        {game?.shop.stale && (
+          <div class="verification-row">
+            <dt>Game</dt>
+            <dd data-testid="game-version">
+              <span class="verification-state is-warn" data-testid="game-version-state" title={shopStaleText(game.shop)}>
+                {`Built for ${game.shop.builtFor ?? '?'}`}<em>Game changed</em>
+              </span>
+            </dd>
+          </div>
+        )}
       </dl>
+      {game?.shop.stale && <p class="verification-note" data-testid="game-version-note">{shopStaleText(game.shop)}</p>}
       <WebRefreshButton class="verification-refresh" testId="web-version-refresh" webCheck={webCheck} onRefresh={onRefresh} />
     </section>
   );

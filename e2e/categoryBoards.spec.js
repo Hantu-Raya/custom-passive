@@ -4,8 +4,10 @@ import { PRESET_TEMPLATE_IDS, REQUIRED_GAMEBANANA_TEMPLATE, getPresetTemplate } 
 import { CATEGORY_TIER_COLUMNS } from '../src/lib/tierBoard.js';
 import { expectRectNear, loadReferenceAnchors, rectOf } from './helpers/shopGeometry.js';
 import { requiredTemplateArchive } from './helpers/templateArchive.js';
+import { mockGameStatus } from './helpers/gameStatus.js';
 
 test.beforeEach(async ({ page }) => {
+  await mockGameStatus(page);
   await page.route('https://api.deadlock-api.com/**', (route) => route.abort());
 });
 

@@ -108,6 +108,13 @@ To switch a card off at once, for example when it crashes the game after a patch
 1. Open an issue titled `disable: <card id>`, for example `disable: walker-effects`. Use `disable: *` for every card. The first line of the body is the reason visitors see.
 2. Add the label `kill-switch`. Only people with triage rights can add it.
 
-The watcher runs as soon as the label is added. The card is listed in `disabledCards` in the status file. Close the issue to switch the card back on.
+The watcher runs as soon as the label is added and lists the card in `disabledCards`. The Removal page reads the status on each visit (GitHub caches it for up to 5 minutes), shows the card as off with your reason, and leaves it out of every build. Close the issue to switch the card back on.
+
+### What visitors see
+
+- A card whose game files changed is shown as off: "This removal was built for an older game version. It will be back after an update." It comes back when the update PR is merged and the watcher runs again.
+- If the status is more than 3 hours old and GameTracking shows a newer game build than the site was built for, every card is off until the status is fresh again.
+- If neither the status nor GameTracking can be reached, Removal says it could not check, and builds are allowed.
+- The Shop is never blocked. Its verification panel gains a "Game" row and a note when the game has changed since its filter was built.
 
 Card ids: `trooper-effects`, `guardian-effects`, `walker-effects`, `shrine-effects`, `patron-effects`, `jungle-effects`, `mid-boss-effects`, `hero-effects`, `snow`.

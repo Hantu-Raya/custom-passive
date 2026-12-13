@@ -161,6 +161,12 @@ button, input { font: inherit; color: inherit; }
 .rmEdit.is-on .rmEditTitle { color: var(--offWhite); }
 .rmEditSummary { font-size: 16px; color: var(--w80); }
 .rmEditScope { font-size: 14px; color: var(--w60); }
+.rmEditOff { font-size: 14px; color: #FF8A5C; }
+.rmEdit.is-off { cursor: not-allowed; }
+.rmEdit.is-off:hover::before { background: transparent; }
+.rmEdit.is-off .rmEditArt img { opacity: .35; }
+.rmEdit.is-off .rmEditTitle, .rmEdit.is-off .rmEditSummary { color: var(--w60); }
+.rmNotice { margin: 0 0 12px; font-size: 14px; color: var(--w67); }
 
 .rmDetails { margin-top: 14px; font-size: 15px; color: var(--w80); }
 .rmDetails summary { cursor: pointer; font: 600 13px var(--oracle); letter-spacing: 2px; text-transform: uppercase; color: var(--w67); }

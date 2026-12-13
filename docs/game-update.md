@@ -42,7 +42,7 @@ It prints at most 25 lines. Each step's full log is in `.tmp/update/<step>.log`.
 
 ## Review items
 
-Exit 10 means the report has a `review` list. Today there is one kind.
+Exit 10 means the report has a `review` list. There are three kinds: `pins`, and the two particle kinds, `referrers` and `candidate` (see "Particle review" below). Only `pins` can be `explained: true`.
 
 **`pins`.** The Removal generator checks what it finds in the game against a reviewed list, `scripts/removalPins.json`. The list has two kinds of entry:
 
@@ -61,6 +61,23 @@ The game added, removed or changed one of them. `.tmp/update/pins-diff.json` lis
 `--accept-pins` regenerates and checks everything again, so its own exit code is the result: exit 0 means continue with `--open-pr`. Running `npm run update:game` again afterwards is harmless: it reports nothing new and keeps the summary for the PR.
 
 Other generator failures, such as an effect string that is no longer a particle or a particle override that left pak01, exit 1 with the generator's message in `.tmp/update/removal.log`. They need the owner.
+
+## Particle review
+
+Some cards replace particles with the game's empty particle (`PARTICLE_OVERRIDES` in `scripts/generate-removal-template.mjs`: the Guardian's head fire, every hero's reload glow, and others). That is only safe while nothing else plays those particles. `scripts/particleReview.json` records, for each of the 42 overridden particles, every file in the game that references it. It also holds a name pattern per card to watch for new particles, and the particles already looked at and declined.
+
+When Removal is regenerated, `npm run update:game` audits these (about a minute, with Source2Viewer) and stops with exit 10 on either kind:
+
+- **`referrers`**: a file that references an overridden particle appeared or went away. A new model or clip referencing it means the empty particle would also hide the effect there. Look at what the new file is, then either keep the override (`node scripts/particle-review.mjs referrers --accept`) or remove the particle from `PARTICLE_OVERRIDES`.
+- **`candidate`**: a new particle matches what a card watches for, for example a new hero's `*_reload*` particle (this would have caught Baba at 6757 and Airheart at 6779). Check who references it (`Source2Viewer-CLI --vpk_search`) and look at it in game. Then either:
+  - **accept it**: `node scripts/particle-review.mjs accept <path> --card <id> --reason "..."`, then add it to `PARTICLE_OVERRIDES`, run `npm run generate:removal` and `node scripts/particle-review.mjs referrers --accept`, and commit that in its own PR;
+  - **decline it**: `node scripts/particle-review.mjs decline <path> --reason "..."`. A declined particle is not raised again.
+
+Both kinds need the owner. An agent posts the summary and stops. After every item is decided, `npm run update:game -- --open-pr` checks again and opens the PR when nothing is left.
+
+`npm test` fails when an override has no entry, an entry is no longer an override, or an entry is marked as a gameplay signal.
+
+You can run the audits by hand at any time: `node scripts/particle-review.mjs referrers` and `node scripts/particle-review.mjs candidates` (`--json` for the list). Each exits 10 when something needs review.
 
 ## In-game checks
 

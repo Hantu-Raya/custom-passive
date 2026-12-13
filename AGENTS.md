@@ -163,6 +163,8 @@ Every full generator run records what it read in `src/data/gameManifest.generate
 
 ## Game update
 
+Before changing the game-update tooling, own-game mode, the Removal generator or the e2e helpers, read `docs/lessons.md`: the mistakes already made there and how to avoid them.
+
 After any Deadlock patch: `npm run doctor`, then `npm run update:game`. Follow `docs/game-update.md`, which is the whole procedure for people and agents. In short:
 - The command waits for Steam, compares the install with `src/data/gameManifest.generated.json`, reruns only the generators whose inputs moved (data, then presets, then Removal), checks a second run changes nothing, runs test/build/e2e, and fails if any non-generated file changed.
 - Exit 0: done (`--open-pr` opens the PR). Exit 10: review items in `.tmp/update-summary.md`; an agent may run `--accept-pins` only when every pins item says `explained: true`. Exit 20: machine not ready, fix the printed line. Exit 1: a step failed, read its log in `.tmp/update/`.

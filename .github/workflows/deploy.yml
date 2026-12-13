@@ -39,6 +39,11 @@ jobs:
       - name: Run unit tests
         run: npm test
 
+      - name: Removal data is up to date
+        run: |
+          npm run generate:removal -- --reuse-template
+          git diff --exit-code -- src/data public/templates
+
       - name: Build static site
         run: npm run build
 

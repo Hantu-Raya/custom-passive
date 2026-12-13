@@ -4,6 +4,7 @@ import { DEADLOCK_ITEMS, TIER_COSTS } from '../src/data/deadlockItems.generated.
 import { SHOP_LAYOUT } from '../src/data/shopLayout.generated.js';
 import { PRESET_TEMPLATE_IDS, REQUIRED_GAMEBANANA_TEMPLATE, getPresetTemplate } from '../src/lib/presetTemplates.js';
 import { TIER_BOARD_CATEGORIES, TIER_BOARD_COLUMNS, TIER_BOARD_TIERS } from '../src/lib/tierBoard.js';
+import { requiredTemplateArchive } from './helpers/templateArchive.js';
 
 test.beforeEach(async ({ page }) => {
   await page.route('https://api.deadlock-api.com/**', (route) => route.abort());
@@ -14,8 +15,7 @@ const COUNTS = {
   spirit: [8, 12, 13, 16],
   vitality: [8, 15, 14, 17]
 };
-const REQUIRED_TEMPLATE_UPLOAD = process.env.CUSTOM_PASSIVE_TEMPLATE_ARCHIVE
-  || `G:/SteamLibrary/steamapps/common/Deadlock/game/citadel/addons/${REQUIRED_GAMEBANANA_TEMPLATE.fileName}`;
+const REQUIRED_TEMPLATE_UPLOAD = requiredTemplateArchive();
 
 async function openShop(page, viewport = { width: 1600, height: 900 }) {
   await page.setViewportSize(viewport);

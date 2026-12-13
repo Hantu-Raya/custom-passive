@@ -14,13 +14,15 @@ import { stripResourceEditInfo } from './lib/stripResourceEditInfo.mjs';
 import { deriveShopFilters, parseShopFilterRecord } from './lib/shopFilters.mjs';
 import { frozenSource, parseShopFilterTree } from './lib/shopFilterTree.mjs';
 import { subsetFont } from './lib/subsetFont.mjs';
+import { findEnvironment } from './lib/environment.mjs';
 
 // The Deadlock-mods-collection checkout (DEADLOCK_MODS_REPO overrides it).
-const MODS_REPO = (process.env.DEADLOCK_MODS_REPO || 'F:/Users/FoxOS_User/Desktop/Deadlock-mods-collection').replace(/\\/g, '/').replace(/\/$/, '');
+const ENVIRONMENT = findEnvironment();
+const MODS_REPO = ENVIRONMENT.modsRepo;
 const ABILITIES_SOURCE = `${MODS_REPO}/abilities/scripts/abilities.vdata`;
 const SR2_COMPILER = `${MODS_REPO}/sr2compiler/New folder.exe`;
 // The game's citadel folder (DEADLOCK_CITADEL overrides it, e.g. a Steam library on another drive).
-const CITADEL = (process.env.DEADLOCK_CITADEL || 'G:/SteamLibrary/steamapps/common/Deadlock/game/citadel').replace(/\\/g, '/').replace(/\/$/, '');
+const CITADEL = ENVIRONMENT.citadel;
 const PAK01 = `${CITADEL}/pak01_dir.vpk`;
 const SOURCE2_VIEWER_CLI = `${MODS_REPO}/.tmp/source2viewer-cli/Source2Viewer-CLI.exe`;
 const VPKEDIT_CLI = `${MODS_REPO}/vpk cli/vpkeditcli.exe`;
@@ -355,6 +357,17 @@ async function pruneUnreferencedAssets(assetRoot, keepPaths) {
   for (const file of files) {
     const relativePath = path.relative(assetRoot, file).replace(/\\/g, '/');
     if (!keepPaths.has(relativePath)) await rm(file, { force: true });
+  }
+  await removeEmptyDirectories(assetRoot);
+}
+
+// Folders left empty by the prune; git doesn't track them, so they would only clutter the tree. Keeps `root`.
+async function removeEmptyDirectories(root) {
+  for (const entry of await readdir(root, { withFileTypes: true })) {
+    if (!entry.isDirectory()) continue;
+    const child = path.join(root, entry.name);
+    await removeEmptyDirectories(child);
+    if ((await readdir(child)).length === 0) await rm(child, { recursive: true, force: true });
   }
 }
 

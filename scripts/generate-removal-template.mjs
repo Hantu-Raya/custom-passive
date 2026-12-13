@@ -15,9 +15,11 @@ import { zeroScaleClip } from './lib/zeroScaleClip.mjs';
 import { patchKv3Doubles } from './lib/patchKv3Doubles.mjs';
 import { subsetFont } from './lib/subsetFont.mjs';
 import { zstdDecompressSync } from 'node:zlib';
+import { findEnvironment } from './lib/environment.mjs';
 
-const MODS_REPO = (process.env.DEADLOCK_MODS_REPO || 'F:/Users/FoxOS_User/Desktop/Deadlock-mods-collection').replace(/\\/g, '/').replace(/\/$/, '');
-const CITADEL = (process.env.DEADLOCK_CITADEL || 'G:/SteamLibrary/steamapps/common/Deadlock/game/citadel').replace(/\\/g, '/').replace(/\/$/, '');
+const ENVIRONMENT = findEnvironment();
+const MODS_REPO = ENVIRONMENT.modsRepo;
+const CITADEL = ENVIRONMENT.citadel;
 const PAK01 = `${CITADEL}/pak01_dir.vpk`;
 const VPKEDIT_CLI = `${MODS_REPO}/vpk cli/vpkeditcli.exe`;
 const SOURCE2_VIEWER_CLI = `${MODS_REPO}/.tmp/source2viewer-cli/Source2Viewer-CLI.exe`;

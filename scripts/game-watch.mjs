@@ -14,8 +14,8 @@ import { readFileSync, existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { GAMEBANANA_MOD_SOURCE } from '../src/data/gamebananaSources.generated.js';
-import { CARDS, remoteSnapshot } from './game-drift.mjs';
-import { driftIssue, driftStatus } from './lib/gameDrift.mjs';
+import { CARDS, remoteSnapshot, triageSnapshot } from './game-drift.mjs';
+import { driftIssue, driftStatus, withTriage } from './lib/gameDrift.mjs';
 import { readGameManifest } from './lib/gameManifest.mjs';
 import { DRIFT_LABEL, KILL_LABEL, disabledFromIssues, gamebananaPlan, issuePlan, steamSignal } from './lib/gameWatch.mjs';
 
@@ -81,8 +81,8 @@ export async function watch(options) {
   try {
     const snapshot = await remoteSnapshot();
     if (snapshot.directory.size === 0) throw new Error('pak01_dir.txt is empty');
-    status = driftStatus({ manifest, directory: snapshot.directory, cards: CARDS, gt: snapshot, checkedAt: now });
-    log(`GameTracking ${snapshot.commit.slice(0, 7)} (build ${snapshot.build}): ${status.state}, ${status.changes.length} changed file(s)`);
+    status = withTriage(driftStatus({ manifest, directory: snapshot.directory, cards: CARDS, gt: snapshot, checkedAt: now }), await triageSnapshot(manifest, snapshot));
+    log(`GameTracking ${snapshot.commit.slice(0, 7)} (build ${snapshot.build}): ${status.state}, ${status.changes.length} changed file(s)${status.triage ? `, triage ${status.triage.class}` : ''}`);
   } catch (error) {
     status = {
       ...(previous || { format: 1, gt: {}, builtFor: {}, staleCards: [], shop: { state: 'current', upstream: false }, changes: [] }),

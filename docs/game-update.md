@@ -94,6 +94,7 @@ The summary lists `In-game checks owed`: the cards whose game files changed (for
 
 ## If you are an agent
 
+0. If the `game-drift` issue says `## Triage: stop`, do not run anything: post its `stop` lines and stop.
 1. Run `npm run doctor`, then `npm run update:game`.
 2. Exit 0 with changes: run `npm run update:game -- --open-pr`, post the PR link where you were asked, and stop.
 3. Exit 10: if every `Review` line says `explained: true`, run `npm run update:game -- --accept-pins` and follow its exit code. If any says `explained: false`, post `.tmp/update-summary.md` and stop.
@@ -127,8 +128,23 @@ If GameTracking can't be reached, the command can't see the live build. It conti
 - When a new GameBanana batch appears, it starts a deploy, which picks up the batch.
 - It also records Steam's change number from steamcmd.net. If Steam changed the app six hours ago and GameTracking has not committed since, the status and the issue say "GameTracking may be behind".
 - If GameTracking can't be read, the status says `unknown` and keeps the last known stale cards.
+- It triages each drift before anyone runs anything: see [Triage](#triage).
 
 If `checkedAt` is more than three hours old, the schedule has stopped. Open the Actions tab, enable "Game watch" if it is disabled, and run it. You can always run `npm run update:game` yourself; it compares the installed game with the manifest and does not need the watcher.
+
+### Triage
+
+`game:drift` and the watcher run the Removal rules (`src/lib/removalRules.js`) on GameTracking's decompiled `npc_units`, `abilities`, `heroes` and `modifiers` vdata and compare the result with what the site was built from (`scripts/removalPins.json` and the committed unit slots). Each changed file gets a class, shown in the issue's table, and the issue gets the worst of them. Classes exist only where the action differs:
+
+| Class | When | What to do |
+|---|---|---|
+| `regen` | The rules give the same records, fields and counts; or the file is an image, a font, a Shop input or a particle a card overrides | Run `update:game` as the issue says. Expect a clean run. |
+| `review` | The pins differ (the issue lists them, with `explained`), a unit slot moved, a clip, material or the empty particle changed, a file came or went, or the rules refuse the text | Run `update:game`; expect exit 10 or in-game checks. |
+| `stop` | A vdata now names a particle a card overrides, and that vdata is not one of the particle's reviewed referrers | Do not regenerate. The owner runs `node scripts/particle-review.mjs referrers` at the new build and either records the referrer with `--accept` or takes the override out of the card. |
+
+New particles matching a card's watch pattern are listed as `note: candidate` lines; they are not a class. `update:game` still decides: the triage is a forecast from GameTracking, and the install is the truth.
+
+`npm run game:drift -- --gt --replay <build>..HEAD` prints the class of every past drift and its reasons. Builds before 6785 come out `review` because today's rules name records that did not exist yet (`ability_deadpack_zip_line`); that is the rules refusing old text, not a fault.
 
 ### Switching a card off
 

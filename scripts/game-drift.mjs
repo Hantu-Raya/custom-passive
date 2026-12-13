@@ -9,12 +9,15 @@
 // path contains it), --json (print the status or the replay as JSON). Exit 0 when the check ran (current or
 // stale; see "state"), 1 when it could not.
 import { execFileSync } from 'node:child_process';
-import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
+import { NPC_REMOVAL_UNITS } from '../src/data/npcRemovalUnits.generated.js';
 import { REMOVAL_EDITS } from '../src/lib/removalEdits.js';
-import { driftIssue, driftStatus, replayDrift } from './lib/gameDrift.mjs';
+import { compareDirectory, driftIssue, driftStatus, manifestPins, replayDrift, withTriage } from './lib/gameDrift.mjs';
+import { TRIAGE_TEXTS, classifyDrift, predictRemoval, triageLines, unitFieldsOf } from './lib/gameDriftClassify.mjs';
 import { readGameManifest } from './lib/gameManifest.mjs';
+import { REVIEW_PATH, candidates } from './lib/particleReview.mjs';
 import { parsePak01DirText } from './lib/vpkDirectory.mjs';
 
 const GT_REPO = 'SteamTracking/GameTracking-Deadlock';
@@ -60,7 +63,8 @@ function localSnapshot(clone, rev) {
     commit,
     time,
     build: buildFromSteamInf(git(clone, ['show', `${commit}:${STEAM_INF}`])),
-    directory: parsePak01DirText(git(clone, ['show', `${commit}:${PAK01_DIR}`]))
+    directory: parsePak01DirText(git(clone, ['show', `${commit}:${PAK01_DIR}`])),
+    readText: async (file) => git(clone, ['show', `${commit}:${file}`])
   };
 }
 
@@ -76,7 +80,47 @@ export async function remoteSnapshot() {
   const head = JSON.parse(await fetchText(`https://api.github.com/repos/${GT_REPO}/commits/master`, { Accept: 'application/vnd.github+json', ...auth }));
   const raw = (file) => fetchText(`https://raw.githubusercontent.com/${GT_REPO}/${head.sha}/${file}`);
   const [steamInf, pak01] = await Promise.all([raw(STEAM_INF), raw(PAK01_DIR)]);
-  return { commit: head.sha, time: head.commit.committer.date, build: buildFromSteamInf(steamInf), directory: parsePak01DirText(pak01) };
+  return { commit: head.sha, time: head.commit.committer.date, build: buildFromSteamInf(steamInf), directory: parsePak01DirText(pak01), readText: raw };
+}
+
+// What the site was built from, in the shape predictRemoval gives: the pins and the unit slots it committed.
+function committedRemoval() {
+  return { pins: JSON.parse(readFileSync('scripts/removalPins.json', 'utf8')), unitFields: unitFieldsOf(NPC_REMOVAL_UNITS) };
+}
+
+function particleReview() {
+  return JSON.parse(readFileSync(REVIEW_PATH, 'utf8'));
+}
+
+// The reviewed referrers of every overridden particle: { path: [file] }.
+function overriddenOf(review) {
+  return Object.fromEntries(Object.entries(review.overrides).map(([path, entry]) => [path, entry.referencedBy || []]));
+}
+
+const particlePaths = (directory) => [...directory.keys()].filter((path) => path.startsWith('particles/') && path.endsWith('.vpcf_c'));
+
+// The rules on the snapshot's GameTracking text, or { error } when it can't be read or a rule refuses it.
+async function predictSnapshot(snapshot) {
+  try {
+    const texts = Object.fromEntries(await Promise.all(Object.entries(TRIAGE_TEXTS).map(async ([name, { gt }]) => [name, await snapshot.readText(gt)])));
+    return predictRemoval(texts);
+  } catch (error) {
+    return { error: error.message };
+  }
+}
+
+// The triage of a snapshot against the committed data; null when nothing changed.
+export async function triageSnapshot(manifest, snapshot) {
+  const changes = compareDirectory(manifestPins(manifest), snapshot.directory);
+  if (changes.length === 0) return null;
+  const review = particleReview();
+  return classifyDrift({
+    changes,
+    before: committedRemoval(),
+    after: await predictSnapshot(snapshot),
+    overridden: overriddenOf(review),
+    candidates: candidates(review, particlePaths(snapshot.directory))
+  });
 }
 
 // "A..B" as commits; a bare number is the GameTracking commit whose subject starts with that build.
@@ -95,13 +139,41 @@ function replaySteps(clone, range) {
   return commits.map((commit) => localSnapshot(clone, commit));
 }
 
+// Triage for every replayed event. Each event is compared with the rules' output at the previous event (the start
+// of the range first), as if the owner regenerated at once. Candidates are particles added since the commit before
+// the event that match a watch pattern, whatever was decided about them since.
+async function replayTriage(events, steps) {
+  const review = particleReview();
+  const overridden = overriddenOf(review);
+  const undecided = { ...review, overrides: {}, declined: {} };
+  // Today's rules may not fit old builds (fields were renamed); such a step is review, and the comparison starts
+  // again at the first step the rules accept.
+  let before = await predictSnapshot(steps[0]);
+  const index = new Map(steps.map((step, i) => [step.commit, i]));
+  for (const event of events) {
+    const i = index.get(event.commit);
+    const step = steps[i];
+    const was = steps[i - 1].directory;
+    const after = await predictSnapshot(step);
+    const added = particlePaths(step.directory).filter((path) => !was.has(path));
+    event.triage = classifyDrift({ changes: event.changes, before, after, overridden, candidates: candidates(undecided, added) });
+    before = after;
+  }
+}
+
+// The triage as JSON: Sets dropped, the pin difference kept as pinsDiff gives it.
+function triageJson(triage) {
+  return triage && { class: triage.class, changes: triage.changes, pins: triage.pins, stop: triage.stop, candidates: triage.candidates };
+}
+
 function printReplay(events, steps, filter) {
   const shown = filter ? events.filter((event) => event.changes.some((change) => change.path.includes(filter))) : events;
   const mark = { modified: '~', added: '+', removed: '-' };
   for (const event of shown) {
     const changes = event.changes.filter((change) => !filter || change.path.includes(filter));
     const list = changes.slice(0, 4).map((change) => `${mark[change.change]}${change.path}`).join(', ');
-    console.log(`${event.build} ${event.time.slice(0, 10)} ${event.commit.slice(0, 7)}  ${changes.length} file(s): ${list}${changes.length > 4 ? ', ...' : ''}`);
+    console.log(`${event.build} ${(event.triage?.class || '-').padEnd(6)} ${event.time.slice(0, 10)} ${event.commit.slice(0, 7)}  ${changes.length} file(s): ${list}${changes.length > 4 ? ', ...' : ''}`);
+    if (event.triage) for (const text of triageLines(event.triage)) console.log(`    ${text}`);
   }
   console.log(`${shown.length} of ${steps.length - 1} GameTracking commits changed ${filter ? `a path containing "${filter}"` : 'a file the site uses'} (pinned at ${steps[0].build}).`);
 }
@@ -112,19 +184,25 @@ export async function main(argv = process.argv.slice(2)) {
   if (options.replay) {
     const steps = replaySteps(clonePath(options.gt), options.replay);
     const events = replayDrift(manifest, steps);
-    if (options.json) console.log(JSON.stringify(events.map(({ build, commit, time, changes }) => ({ build, commit, time, changes: changes.map(({ path: file, change, was, now }) => ({ path: file, change, was, now })) })), null, 2));
+    await replayTriage(events, steps);
+    if (options.json) console.log(JSON.stringify(events.map(({ build, commit, time, changes, triage }) => ({ build, commit, time, changes: changes.map(({ path: file, change, was, now }) => ({ path: file, change, was, now })), triage: triageJson(triage) })), null, 2));
     else printReplay(events, steps, options.path);
     return 0;
   }
   const snapshot = options.gt ? localSnapshot(clonePath(options.gt), options.rev) : await remoteSnapshot();
   if (snapshot.directory.size === 0) throw new Error('GameTracking pak01_dir.txt is empty or unreadable');
-  const status = driftStatus({ manifest, directory: snapshot.directory, cards: CARDS, gt: snapshot });
+  const status = withTriage(driftStatus({ manifest, directory: snapshot.directory, cards: CARDS, gt: snapshot }), await triageSnapshot(manifest, snapshot));
   mkdirSync(options.out, { recursive: true });
   writeFileSync(path.join(options.out, 'game-status.json'), `${JSON.stringify(status, null, 2)}\n`);
   writeFileSync(path.join(options.out, 'game-drift.md'), driftIssue(status, CARDS));
   if (options.json) console.log(JSON.stringify(status, null, 2));
   else {
     console.log(`GameTracking ${snapshot.commit.slice(0, 7)} (build ${snapshot.build}): ${status.state}, ${status.changes.length} changed file(s)`);
+    if (status.triage) {
+      console.log(`Triage: ${status.triage.class}`);
+      for (const change of status.changes.filter((item) => item.class !== 'regen')) console.log(`  ${change.class} ${change.path}: ${change.why}`);
+      for (const text of status.triage.lines) console.log(`  ${text}`);
+    }
     if (status.staleCards.length) console.log(`Stale cards: ${status.staleCards.join(', ')}`);
     if (status.shop.state === 'stale') console.log(`Shop: stale${status.shop.upstream ? ' (presets need a new GameBanana batch)' : ''}`);
     console.log(`Wrote ${path.join(options.out, 'game-status.json')} and game-drift.md`);

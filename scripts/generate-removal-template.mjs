@@ -19,7 +19,7 @@ import { zstdDecompressSync } from 'node:zlib';
 import { findEnvironment, readClientVersion } from './lib/environment.mjs';
 import { collectInputs, readGameManifest, writeGameManifestSection } from './lib/gameManifest.mjs';
 import { pinsDiff } from './lib/removalPins.mjs';
-import { MATERIAL_EDITS, SNOW_CARVERS, SNOW_CARVER_SCHEMA, SNOW_VMAT, SNOWFALL_VMAT, UNITS, collectUnitSlots, hitSpark, ownKeys, unitPinKey, weaponKey } from '../src/lib/removalRules.js';
+import { ABILITY_EDITS, BINDABLE_PIN_KEYS, MATERIAL_EDITS, PATTERN_PIN_KEYS, SNOW_CARVERS, SNOW_CARVER_SCHEMA, SNOW_VMAT, SNOWFALL_VMAT, UNITS, abilityFieldsFrom, abilityPins, boundRecordsFrom, collectUnitSlots } from '../src/lib/removalRules.js';
 
 const ENVIRONMENT = findEnvironment();
 const MODS_REPO = ENVIRONMENT.modsRepo;
@@ -193,53 +193,7 @@ const FILE_OVERRIDES = Object.freeze({
 // found by record and field, so every preset works. The fields come from the Shop's preset templates.
 const PRESET_ABILITIES_TEMPLATES = Object.freeze(['passive-only', 'passive-and-active', 'passive-and-active-no-behavior']
   .map((preset) => `public/templates/gamebanana/${preset}/scripts/abilities.vdata_c.template`));
-// A gun's bullet trail (also the own-view and charged-shot trails some heroes have), muzzle flash and where a shot
-// lands (hitSpark). Blood on a hit hero stays.
-const gunEffects = (p) => weaponKey('m_szBulletTravelTracerParticle')(p) || weaponKey('m_szSelfBulletTravelTracerParticle')(p)
-  || weaponKey('m_szChargedBulletTravelTracerParticle')(p) || weaponKey('m_szMuzzleFlashEffectName')(p) || hitSpark(p);
-// Hero melee: the swing and hit of the light, heavy and air heavy attacks. The heavy wind-up (m_HoldBeginEffect,
-// m_MeleeAttackParticle, m_MeleeActivateParticle) warns of the strike and stays, and so do the parry effects.
-const MELEE_ATTACKS = Object.freeze(['EAttackType_Light', 'EAttackType_Heavy', 'EAttackType_HeavyAir']);
-const meleeEffects = (p) => p.length === 4 && p[1] === 'm_mapAttacks' && MELEE_ATTACKS.includes(p[2])
-  && (p[3] === 'm_MeleeSwingParticle' || p[3] === 'm_MeleeImpactParticle');
-// Weapon-type records that are not a hero's gun: the Walker's and Patron's guns (their own cards), the base turret,
-// and abilities that fire through a weapon record.
-const HERO_GUN_SKIP = Object.freeze(new Set([
-  'citadel_weapon_bosstier2_set',
-  'citadel_weapon_bosstier3_set',
-  'citadel_weapon_base_defense_turret',
-  'ability_artist_pullbrush',
-  'ability_chessmaster_knightbuff_trigger',
-  'ability_chessmaster_movechesspiece',
-  'weapon_alternative_rmb+lmb_activate',
-  'weapon_alternative_rmb_activate'
-]));
-// Each edit picks its records by name (`records`) or by m_eAbilityType (`abilityType`, minus `skip`; only records
-// with a matching field), then blanks every matching field. The records and their field counts are pinned in
-// scripts/removalPins.json: a new hero or a changed weapon stops generation until someone reviews it
-// (`--accept-pins` accepts this run's list). `bindable` edits may count an added record as "explained" when
-// heroes.vdata binds it to a hero (see pinsDiff).
-const ABILITY_EDITS = Object.freeze({
-  walkers: {
-    // The Walker's gun: bullet trail, muzzle flash and the spark per surface.
-    gun: { records: ['citadel_weapon_bosstier2_set'], match: gunEffects }
-  },
-  patrons: {
-    // The Patron's gun, the same nine fields.
-    gun: { records: ['citadel_weapon_bosstier3_set'], match: gunEffects }
-  },
-  heroes: {
-    // Every hero gun, alt-fire guns included (and the weapon_base records they were built from).
-    gun: { abilityType: 'EAbilityType_Weapon', skip: HERO_GUN_SKIP, match: gunEffects, bindable: true },
-    melee: { abilityType: 'EAbilityType_Melee', match: meleeEffects, bindable: true },
-    // The line between a hero and the zipline, and the speed lines while riding. The path preview (where you will
-    // attach) and the knockdown-protection buff stay.
-    zipline: {
-      records: ['citadel_ability_zip_line', 'ability_deadpack_zip_line'],
-      match: ownKeys('m_ZipLineTetherParticle', 'm_ZipLineTetherAttachParticle', 'm_ZipLineTetherStartParticle', 'm_ZipLineSpeedParticle')
-    }
-  }
-});
+// gunEffects, meleeEffects, HERO_GUN_SKIP and ABILITY_EDITS live in src/lib/removalRules.js (shared with the drift triage).
 
 function fail(message) {
   console.error(message);
@@ -434,41 +388,21 @@ async function collectAbilityFields() {
   const found = {};
   for (const templatePath of PRESET_ABILITIES_TEMPLATES) {
     const template = uncompressSource2Resource(new Uint8Array(await readFile(templatePath)), { decompressLz4: decompressLz4Block, decompressZstd: zstdDecompressSync });
-    const abilityType = new Map();
-    walkBinaryKv3Strings(template, (node) => {
-      if (node.path.length === 2 && node.path[1] === 'm_eAbilityType') abilityType.set(node.path[0], node.value);
-    });
-    for (const [unit, edits] of Object.entries(ABILITY_EDITS)) {
-      for (const [id, edit] of Object.entries(edits)) {
-        const key = `${unit}.${id}`;
-        const takes = edit.records
-          ? (record) => edit.records.includes(record)
-          : (record) => abilityType.get(record) === edit.abilityType && !edit.skip?.has(record);
-        const byRecord = new Map();
-        walkBinaryKv3Strings(template, (node) => {
-          if (!takes(node.path[0]) || !edit.match(node.path)) return;
-          if (node.type !== KV3_TYPE.STRING) fail(`${templatePath}: ${node.path.join('/')} is type ${node.type}, expected string`);
-          // Already blank in stock: nothing to remove.
-          if (node.value === '') return;
-          if (!node.value.endsWith('.vpcf')) fail(`${templatePath}: ${node.path.join('/')} is ${JSON.stringify(node.value)}, expected a particle`);
-          if (!byRecord.has(node.path[0])) byRecord.set(node.path[0], []);
-          byRecord.get(node.path[0]).push(node.path.slice(1).join('/'));
-        });
-        const missing = (edit.records || []).filter((record) => !byRecord.has(record));
-        if (missing.length > 0) fail(`${templatePath}: ${key} found nothing in ${missing.join(', ')}`);
-        const edits = [...byRecord].map(([record, fields]) => ({ record, fields }));
-        if (found[key] && JSON.stringify(found[key]) !== JSON.stringify(edits)) fail(`${templatePath}: ${key} fields differ between presets`);
-        found[key] = edits;
-      }
+    let fields;
+    try {
+      fields = abilityFieldsFrom((visit) => walkBinaryKv3Strings(template, (node) => visit({ ...node, type: node.type === KV3_TYPE.STRING ? 'string' : node.type })));
+    } catch (error) {
+      fail(`${templatePath}: ${error.message}`);
+    }
+    for (const [key, edits] of Object.entries(fields)) {
+      if (found[key] && JSON.stringify(found[key]) !== JSON.stringify(edits)) fail(`${templatePath}: ${key} fields differ between presets`);
+      found[key] = edits;
     }
   }
   return found;
 }
 
-// { record: fieldCount } per edit key, the shape of scripts/removalPins.json.
-function pinsOf(abilityFields) {
-  return Object.fromEntries(Object.entries(abilityFields).map(([key, edits]) => [key, Object.fromEntries(edits.map((edit) => [edit.record, edit.fields.length]).sort(([a], [b]) => a.localeCompare(b)))]));
-}
+const pinsOf = abilityPins;
 
 // Records heroes.vdata binds to a hero (any m_mapBoundAbilities slot of a hero_* record), read from the install.
 // null when it can't be read (--reuse-template, or no game), which makes no difference "explained".
@@ -478,11 +412,7 @@ function heroBoundRecords() {
     const scratch = path.resolve('.tmp/removal/heroes.vdata_c');
     execFileSync(VPKEDIT_CLI, ['--no-progress', '--extract', 'scripts/heroes.vdata_c', '--output', scratch, PAK01], { stdio: 'pipe' });
     const heroes = uncompressSource2Resource(new Uint8Array(readFileSync(scratch)), { decompressLz4: decompressLz4Block, decompressZstd: zstdDecompressSync });
-    const bound = new Set();
-    walkBinaryKv3Strings(heroes, (node) => {
-      if (/^hero_/.test(node.path[0]) && node.path[1] === 'm_mapBoundAbilities' && typeof node.value === 'string' && node.value) bound.add(node.value);
-    });
-    return bound;
+    return boundRecordsFrom((visit) => walkBinaryKv3Strings(heroes, visit));
   } catch {
     return null;
   }
@@ -494,10 +424,7 @@ function heroBoundRecords() {
 async function checkPins(abilityFields, unitPins) {
   const current = { ...pinsOf(abilityFields), ...unitPins };
   const pinned = JSON.parse(await readFile(PINS_PATH, 'utf8').catch(() => '{}'));
-  // Effects of a unit found by recordPattern: a record shaped like the pinned ones may come or go.
-  const patternKeys = new Set(UNITS.filter((unit) => unit.recordPattern).flatMap((unit) => unit.effects.map((effect) => unitPinKey(unit.id, effect.id))));
-  const bindableKeys = new Set(Object.entries(ABILITY_EDITS).flatMap(([unit, edits]) => Object.entries(edits).filter(([, edit]) => edit.bindable).map(([id]) => `${unit}.${id}`)));
-  const diff = pinsDiff(pinned, current, heroBoundRecords(), bindableKeys, { patternKeys });
+  const diff = pinsDiff(pinned, current, heroBoundRecords(), BINDABLE_PIN_KEYS, { patternKeys: PATTERN_PIN_KEYS });
   if (Object.keys(diff).length === 0) return;
   if (ACCEPT_PINS) {
     await writeFile(PINS_PATH, `${JSON.stringify(current, null, 2)}\n`);

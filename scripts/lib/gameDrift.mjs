@@ -122,7 +122,7 @@ export function driftIssue(status, cards) {
     'Then follow the exit code:',
     '',
     '- **Exit 0:** run `npm run update:game -- --open-pr` and post the PR link here.',
-    '- **Exit 10:** read `.tmp/update-summary.md`. If the only review item is `pins` with `explained: true`, run `npm run update:game -- --accept-pins`, then `npm run update:game` again. For any other review item, paste the summary here and stop; the owner decides.',
+    '- **Exit 10:** read `.tmp/update-summary.md`. If every `Review` line says `explained: true`, run `npm run update:game -- --accept-pins` (it regenerates and checks everything again) and follow its exit code. If any line says `explained: false`, paste the summary here and stop; the owner decides.',
     '- **Exit 20:** the machine is not ready. Paste the failing `doctor` line here and stop. Do not work around it.',
     '- **Exit 1:** paste the name of the failing step and the last 20 lines of its log (`.tmp/update/<step>.log`) here and stop.',
     '',

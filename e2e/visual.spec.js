@@ -46,6 +46,28 @@ async function openWeaponShop(page) {
   await parkMouse(page);
 }
 
+// Every <img> inside `locator` loaded and decoded. Item icons load with decoding="async", so a screenshot taken
+// right after a card appears could catch it without its icon.
+async function imagesReady(locator) {
+  await expect.poll(() => locator.evaluate(async (root) => {
+    const images = [...root.querySelectorAll('img')];
+    await Promise.all(images.map((image) => image.decode().catch(() => {})));
+    return images.every((image) => image.complete && image.naturalWidth > 0);
+  })).toBe(true);
+}
+
+// The element's box no longer moves: the catalog can still be settling (a scrollbar appearing shifts the grid by
+// a fraction of a pixel) right after the cards render. Not for a hovered card, which keeps moving.
+async function layoutSettled(locator) {
+  let last = '';
+  await expect.poll(async () => {
+    const box = JSON.stringify(await locator.boundingBox());
+    const same = box === last;
+    last = box;
+    return same;
+  }, { intervals: [100, 100, 200, 200, 400] }).toBe(true);
+}
+
 async function parkMouse(page) {
   await page.mouse.move(1, 1);
   await expect(page.locator('.shop-shell.is-item-hovered')).toHaveCount(0);
@@ -86,12 +108,16 @@ test('unselected and selected cards stay unchanged', async ({ page }) => {
   await parkMouse(page);
   await expect(card).toHaveAttribute('aria-pressed', 'false');
   await expect(card).toHaveClass(/is-off/);
+  await layoutSettled(card);
+  await imagesReady(card);
   await expect(card).toHaveScreenshot('card-unselected.png');
 
   await card.click();
   await parkMouse(page);
   await expect(card).toHaveAttribute('aria-pressed', 'true');
   await expect(card).toHaveClass(/is-selected/);
+  await layoutSettled(card);
+  await imagesReady(card);
   await expect(card).toHaveScreenshot('card-selected.png');
 });
 
@@ -100,11 +126,15 @@ test('hovered card and related upgrade stay unchanged', async ({ page }) => {
   const hoveredCard = page.getByTestId('item-card-upgrade_headshot_booster');
   const relatedCard = page.getByTestId('item-card-upgrade_headhunter');
   await expect(hoveredCard).toBeVisible();
+  // Settle before hovering: a hovered card keeps moving.
+  await layoutSettled(hoveredCard);
   const box = await hoveredCard.boundingBox();
   expect(box).not.toBeNull();
   await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
   await expect(page.locator('.shop-shell.is-item-hovered')).toHaveCount(1);
   await expect(relatedCard).toHaveClass(/is-hover-related/);
+  await imagesReady(hoveredCard);
+  await imagesReady(relatedCard);
   await expect(hoveredCard).toHaveScreenshot('card-hovered.png');
   await expect(relatedCard).toHaveScreenshot('card-related-hover.png');
 });

@@ -38,7 +38,7 @@ It prints at most 25 lines. Each step's full log is in `.tmp/update/<step>.log`.
 | 20 | The machine is not ready | Do what the printed line says, then run again. Don't work around it |
 | 1 | A step failed | Read the log named in the summary. Don't commit |
 
-`--open-pr` reruns nothing. It creates the branch `game-update/<build>`, commits the changed generated files, pushes, and opens a PR whose body is the summary.
+`--open-pr` reruns nothing after a run that regenerated: it creates the branch `game-update/<build>`, commits the changed generated files, pushes, and opens a PR whose body is that run's summary. If nothing was run yet, it does the whole update first. With `--dry-run` it stops after the local commit.
 
 ## Review items
 
@@ -58,7 +58,7 @@ The game added, removed or changed one of them. `.tmp/update/pins-diff.json` lis
   - A new weapon record that no hero owns is usually an ability firing through a weapon record, and blanking it would hide an ability. Keep it out by adding it to `HERO_GUN_SKIP` in `scripts/generate-removal-template.mjs`, or accept it with `--accept-pins`.
   - A unit record that appeared or disappeared, or a count that changed, means the unit itself changed: a new trooper type, a Guardian with a new effect, an effect moved to another field. Check in game what the card removes now before accepting.
 
-After accepting, run `npm run update:game` again. It should now exit 0.
+`--accept-pins` regenerates and checks everything again, so its own exit code is the result: exit 0 means continue with `--open-pr`. Running `npm run update:game` again afterwards is harmless: it reports nothing new and keeps the summary for the PR.
 
 Other generator failures, such as an effect string that is no longer a particle or a particle override that left pak01, exit 1 with the generator's message in `.tmp/update/removal.log`. They need the owner.
 
@@ -79,17 +79,20 @@ The summary lists `In-game checks owed`: the cards whose game files changed (for
 
 1. Run `npm run doctor`, then `npm run update:game`.
 2. Exit 0 with changes: run `npm run update:game -- --open-pr`, post the PR link where you were asked, and stop.
-3. Exit 10: run `--accept-pins` only if every `pins` item says `explained: true`. Otherwise post `.tmp/update-summary.md` and stop.
+3. Exit 10: if every `Review` line says `explained: true`, run `npm run update:game -- --accept-pins` and follow its exit code. If any says `explained: false`, post `.tmp/update-summary.md` and stop.
 4. Exit 20: post the failing line and stop.
 5. Exit 1: post the failing step's name and the last 20 lines of its log, and stop.
 
 You are done when the PR is open, CI is green, and the PR body lists any in-game checks still owed.
+
+Agents may be assigned `game-drift` issues. A cold-start trial (an agent given only the issue, on this machine) on 2026-12-14 finished the plain update in 5 tool calls, stopped at a review item that needs the owner without accepting it, and accepted explained pins and opened the PR, each twice.
 
 ## Flags
 
 | Flag | Effect |
 |---|---|
 | `--open-pr` | Branch, commit and open the PR when files changed |
+| `--dry-run` | With `--open-pr`: commit on the branch, but don't push or open the PR |
 | `--accept-pins` | Accept the pin changes this run finds (reruns every generator) |
 | `--force` | Regenerate everything even if nothing changed |
 | `--skip-e2e` | Skip the browser tests (the PR's CI still runs unit tests and the build) |

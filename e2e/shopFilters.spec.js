@@ -2,6 +2,7 @@ import { expect, test } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 import { PRESET_TEMPLATE_IDS, REQUIRED_GAMEBANANA_TEMPLATE, getPresetTemplate } from '../src/lib/presetTemplates.js';
 import { requiredTemplateArchive } from './helpers/templateArchive.js';
+import { mockGameStatus } from './helpers/gameStatus.js';
 
 const oracle = JSON.parse(await readFile(new URL('../test/fixtures/shop-filter-oracle.json', import.meta.url), 'utf8'));
 const REQUIRED_TEMPLATE_UPLOAD = requiredTemplateArchive();
@@ -29,6 +30,7 @@ async function capture(page, testInfo, name) {
 }
 
 test.beforeEach(async ({ page }) => {
+  await mockGameStatus(page);
   await page.route('https://api.deadlock-api.com/**', (route) => route.abort());
   await page.setViewportSize({ width: 1600, height: 900 });
   await page.goto('/custom-passive/');

@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from 'preact/hooks';
 import { describeAge, loadLastBuild } from '../lib/buildHandoff.js';
 import { sha256Hex } from '../lib/bytes.js';
 import { downloadBytes } from '../lib/download.js';
+import { gameAvailabilityOnce, useGameAvailability } from '../lib/gameStatus.js';
 import { abilitiesEditsFor, buildRemovalFiles, describeFilePaths, mergeIntoCustomPassiveVpk, patchAbilitiesInFiles, REMOVAL_EDITS, REMOVAL_ID_ALIASES } from '../lib/removalEdits.js';
 import { loadRemovalSelection, saveRemovalSelection } from '../lib/removalSelection.js';
 import { readVpk } from '../lib/vpkReader.js';
@@ -18,6 +19,7 @@ import { WEB_VERSION, fetchDeployedWebVersion, formatBatch, isNewerWebVersion } 
 import { createTemplateGateFlow } from '../lib/templateGateFlow.js';
 
 const KNOWN_IDS = new Set(REMOVAL_EDITS.map((edit) => edit.id));
+const CARD_IDS = [...KNOWN_IDS];
 // "Removals only" (no passive filter): its own VPK number so it never replaces a filter's pak03-pak05.
 const REMOVALS_ONLY = Object.freeze({ archiveName: `removal_trooper_effects_${WEB_VERSION.batch}.7z`, memberName: 'pak06_dir.vpk' });
 
@@ -95,10 +97,11 @@ function useTemplateGate() {
   return { ...gate, onTemplateFile: flow.onTemplateFile, onRefresh: flow.onRefresh };
 }
 
-function buildBlocker(source, selected, busy) {
+function buildBlocker(source, selected, busy, blocked = {}) {
   if (busy) return 'Building...';
   if (!source) return 'Add your build first.';
   if (selected.size === 0) return 'Pick at least one removal.';
+  if ([...selected].every((id) => blocked[id])) return 'The removals you picked are off for now.';
   return null;
 }
 
@@ -188,6 +191,8 @@ export default function RemovalPage() {
   const [busy, setBusy] = useState(false);
   const [autoMode, setAutoMode] = useState('filter');
   const gate = useTemplateGate();
+  const availability = useGameAvailability(CARD_IDS);
+  const blocked = availability?.blocked || {};
 
   // Once the handoff lookup found no Shop build and the template is verified, start from the automatic build.
   useEffect(() => {
@@ -214,6 +219,7 @@ export default function RemovalPage() {
   }, []);
 
   function toggle(id) {
+    if (blocked[id]) return;
     setSelected((current) => {
       const next = new Set(current);
       if (next.has(id)) next.delete(id);
@@ -237,19 +243,23 @@ export default function RemovalPage() {
   }
 
   async function onBuild() {
-    if (buildBlocker(source, selected, busy)) return;
+    if (buildBlocker(source, selected, busy, blocked)) return;
     setBusy(true);
     try {
+      // The build waits for the game check, so a card blocked by it is never built, even if the page was quick.
+      const { blocked: off } = await gameAvailabilityOnce(CARD_IDS);
+      const picked = [...selected].filter((id) => !off[id]);
+      if (picked.length === 0) throw new Error('The removals you picked are off for now.');
       setStatus({ tone: 'quiet', text: 'Applying removals...' });
       const [{ compressSource2Resource }, { writeVpk }, { writeSevenZipArchive }] = await Promise.all([
         import('../lib/source2ResourceCompression.js'),
         import('../lib/vpkWriter.js'),
         import('../lib/archiveWriter.js')
       ]);
-      const built = await buildRemovalFiles([...selected]);
+      const built = await buildRemovalFiles(picked);
       // Override particles are stock compiled files already; only npc_units.vdata_c needs compressing.
       const files = await Promise.all(built.map(async (file) => ({ path: file.path, bytes: file.compiled ? file.bytes : await compressSource2Resource(file.bytes) })));
-      const abilityEdits = abilitiesEditsFor([...selected]);
+      const abilityEdits = abilitiesEditsFor(picked);
       if (source.origin === 'auto') {
         await buildAutomatic({ files, abilityEdits, writeVpk, writeSevenZipArchive });
         return;
@@ -298,13 +308,14 @@ export default function RemovalPage() {
       ? `${describeFilePaths(files.map((file) => file.path))} only, no passive filter`
       : `the ${source.presetLabel} filter (${source.picks.ids.length} items)${files.length > 0 ? ` and ${describeFilePaths(files.map((file) => file.path))}` : ''}`;
     // Without the filter there is no abilities.vdata_c to edit, and shipping a stock one would replace the user's filter.
-    const pickedWithAbilities = REMOVAL_EDITS.filter((edit) => selected.has(edit.id) && edit.abilities.length > 0);
+    const pickedWithAbilities = REMOVAL_EDITS.filter((edit) => selected.has(edit.id) && !blocked[edit.id] && edit.abilities.length > 0);
     const skipped = removalsOnly && abilityEdits.length > 0 ? ` ${abilitiesOwners(pickedWithAbilities)} effects need the passive filter, so this download leaves them out.` : '';
     setStatus({ tone: 'done', text: `Built ${archiveName}: ${memberName} with ${contents} (${archive.byteLength.toLocaleString()} bytes). Extract ${memberName} into addons.${skipped}` });
   }
 
-  const blocker = buildBlocker(source, selected, busy);
-  const pickedEdits = REMOVAL_EDITS.filter((edit) => selected.has(edit.id));
+  const blocker = buildBlocker(source, selected, busy, blocked);
+  const pickedCount = [...selected].filter((id) => !blocked[id]).length;
+  const pickedEdits = REMOVAL_EDITS.filter((edit) => selected.has(edit.id) && !blocked[edit.id]);
 
   return (
     <div class="rmShell">
@@ -320,7 +331,7 @@ export default function RemovalPage() {
         </section>
 
         <div class="rmAction">
-          <span class="rmPicked"><b>{selected.size}</b> removal{selected.size === 1 ? '' : 's'} picked</span>
+          <span class="rmPicked"><b>{pickedCount}</b> removal{pickedCount === 1 ? '' : 's'} picked</span>
           <button data-testid="removal-build" class="rmBuild" type="button" disabled={Boolean(blocker)} onClick={onBuild}>Build &amp; download</button>
           <span class="rmWhy">{blocker && !busy ? blocker : ''}</span>
         </div>
@@ -334,18 +345,21 @@ export default function RemovalPage() {
       <main class="rmMain">
         <div class="rmMainHead">
           <h2 class="rmSectionTitle" id="rm-edits-title">Removals</h2>
-          <span class="rmScope">{selected.size} of {REMOVAL_EDITS.length} picked</span>
+          <span class="rmScope">{pickedCount} of {REMOVAL_EDITS.length} picked</span>
         </div>
+        {availability?.notice && <p class="rmNotice" data-testid="game-status-notice" role="status">{availability.notice}</p>}
         <div class="rmGrid">
           {REMOVAL_EDITS.map((edit) => {
-            const isOn = selected.has(edit.id);
+            const off = blocked[edit.id];
+            const isOn = selected.has(edit.id) && !off;
             return (
               <button
                 type="button"
                 key={edit.id}
-                class={`rmEdit${isOn ? ' is-on' : ''}`}
+                class={`rmEdit${isOn ? ' is-on' : ''}${off ? ' is-off' : ''}`}
                 data-testid={`removal-edit-${edit.id}`}
                 aria-pressed={isOn}
+                aria-disabled={off ? 'true' : undefined}
                 onClick={() => toggle(edit.id)}
               >
                 <span class="rmEditArt" aria-hidden="true">
@@ -354,10 +368,11 @@ export default function RemovalPage() {
                 <span class="rmEditText">
                   <span class="rmEditHead">
                     <span class="rmEditTitle">{edit.title}</span>
-                    <span class="rmEditMark">{isOn ? 'Picked' : 'Pick'}</span>
+                    <span class="rmEditMark">{off ? 'Off' : isOn ? 'Picked' : 'Pick'}</span>
                   </span>
                   <span class="rmEditSummary">{edit.summary}</span>
                   <span class="rmEditScope">{edit.scope}</span>
+                  {off && <span class="rmEditOff" data-testid={`removal-off-${edit.id}`}>{off}</span>}
                 </span>
               </button>
             );

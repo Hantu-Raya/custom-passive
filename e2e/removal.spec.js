@@ -14,6 +14,8 @@ import { walkBinaryKv3Strings } from '../src/lib/source2Kv3Walker.js';
 import { readVpk } from '../src/lib/vpkReader.js';
 import { writeVpk } from '../src/lib/vpkWriter.js';
 import { WEB_VERSION } from '../src/lib/webVersion.js';
+import { STALE_REASON, UNCHECKED_NOTICE, UNVERIFIED_REASON } from '../src/lib/gameStatus.js';
+import { gameStatus, mockGameStatus } from './helpers/gameStatus.js';
 
 const ABILITIES_TEMPLATE = new URL('../test/fixtures/templates/custom_passive/scripts/abilities.vdata_c.template', import.meta.url);
 const MEMBER = 'pak04_dir.vpk';
@@ -21,6 +23,10 @@ const MEMBER = 'pak04_dir.vpk';
 // Removal's removals-only download.
 const SHOP_ARCHIVE = getPresetTemplate(PRESET_TEMPLATE_IDS.PASSIVE_ONLY).archiveOutputFileName;
 const REMOVALS_ONLY_ARCHIVE = `removal_trooper_effects_${WEB_VERSION.batch}.7z`;
+
+test.beforeEach(async ({ page }) => {
+  await mockGameStatus(page);
+});
 
 async function seedVerification(target) {
   // Verification is cached for 12 hours after the template upload; start from that state.
@@ -437,4 +443,45 @@ test('removal rejects an archive without a Custom Passive VPK', async ({ page })
   await page.getByTestId('removal-file').setInputFiles({ name: 'other.7z', mimeType: 'application/x-7z-compressed', buffer: Buffer.from(archive) });
   await expect(page.getByTestId('removal-status')).toHaveText('other.7z has no VPK with scripts/abilities.vdata_c');
   await expect(page.getByTestId('removal-build')).toBeDisabled();
+});
+
+const UNIT_CARDS = ['trooper-effects', 'guardian-effects', 'walker-effects', 'shrine-effects', 'patron-effects', 'jungle-effects', 'mid-boss-effects'];
+
+test('a stale npc_units in the game status switches the seven unit cards off and leaves the others pickable', async ({ page }) => {
+  await page.unrouteAll();
+  await mockGameStatus(page, { status: gameStatus({ state: 'stale', staleCards: UNIT_CARDS, disabledCards: [{ id: 'snow', reason: 'Snow crashes the Hideout on this patch.', issue: 1 }] }) });
+  await openRemoval(page);
+  for (const id of UNIT_CARDS) {
+    await expect(page.getByTestId(`removal-off-${id}`)).toHaveText(STALE_REASON);
+    await expect(page.getByTestId(`removal-edit-${id}`)).toHaveAttribute('aria-disabled', 'true');
+  }
+  await page.getByTestId('removal-edit-trooper-effects').click({ force: true });
+  await expect(page.getByTestId('removal-edit-trooper-effects')).toHaveAttribute('aria-pressed', 'false');
+  await expect(page.getByTestId('removal-off-snow')).toHaveText('Snow crashes the Hideout on this patch.');
+  await expect(page.getByTestId('removal-off-hero-effects')).toHaveCount(0);
+  await page.getByTestId('removal-edit-hero-effects').click();
+  await expect(page.getByTestId('removal-edit-hero-effects')).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByTestId('game-status-notice')).toHaveCount(0);
+});
+
+test('with no status and a newer game on GameTracking, every card is off as unverified', async ({ page }) => {
+  await page.unrouteAll();
+  await mockGameStatus(page, { status: null, steamInfBuild: 99999 });
+  await openRemoval(page);
+  await expect(page.locator('.rmEditOff')).toHaveCount(9);
+  await expect(page.getByTestId('removal-off-hero-effects')).toHaveText(UNVERIFIED_REASON);
+});
+
+test('with neither the status nor GameTracking reachable, Removal says so and still builds', async ({ page }) => {
+  await page.unrouteAll();
+  await mockGameStatus(page, { status: null, steamInfBuild: null });
+  const { archive } = await userBuildArchive();
+  await openRemoval(page);
+  await expect(page.getByTestId('game-status-notice')).toHaveText(UNCHECKED_NOTICE);
+  await expect(page.locator('.rmEditOff')).toHaveCount(0);
+  await page.getByTestId('removal-file').setInputFiles({ name: SHOP_ARCHIVE, mimeType: 'application/x-7z-compressed', buffer: Buffer.from(archive) });
+  await page.getByTestId('removal-edit-trooper-effects').click();
+  const downloadPromise = page.waitForEvent('download');
+  await page.getByTestId('removal-build').click();
+  expect((await downloadPromise).suggestedFilename()).toBe(SHOP_ARCHIVE);
 });

@@ -451,6 +451,7 @@ code { font-family: var(--font-mono); color: var(--shard); font-size: 0.9em; }
 .verification-state.is-update::before { background: var(--deadlock-brass); }
 .verification-state.is-warn { color: #ff8a5c; }
 .verification-state.is-warn::before { background: var(--warning-red); }
+.verification-note { grid-column: 1 / -1; margin: 0; color: #ff8a5c; font-size: 12px; line-height: 1.4; }
 .verification-refresh {
   display: inline-flex;
   align-items: center;

@@ -9,6 +9,7 @@ import { readPassiveFlagTemplate } from '../src/lib/source2PassiveFlags.js';
 import { uncompressSource2Resource } from '../src/lib/source2BinaryKv3.js';
 import { readVpk } from '../src/lib/vpkReader.js';
 import { requiredTemplateArchive } from './helpers/templateArchive.js';
+import { mockGameStatus } from './helpers/gameStatus.js';
 
 const FIXTURE_BASE = new URL('./fixtures/deadlock-api/', import.meta.url);
 const HEROES = JSON.parse(await readFile(new URL('heroes.json', FIXTURE_BASE), 'utf8'));
@@ -23,6 +24,7 @@ const SILVER_IDS = getPopularItems(validatePopularRows(STATS.silver, DEADLOCK_IT
 
 // Every API request is recorded data or an explicit failure, never the live service.
 test.beforeEach(async ({ page }) => {
+  await mockGameStatus(page);
   await page.route('https://api.deadlock-api.com/**', async (route) => {
     const url = new URL(route.request().url());
     if (url.pathname === '/v1/assets/heroes') {

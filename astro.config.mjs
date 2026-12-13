@@ -1,4 +1,5 @@
 import { execFileSync } from 'node:child_process';
+import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { defineConfig } from 'astro/config';
 import preact from '@astrojs/preact';
@@ -15,6 +16,10 @@ function currentCommit() {
 const builtAt = new Date().toISOString();
 const commit = currentCommit();
 const webBuild = { buildId: `${commit}-${builtAt}`, commit, builtAt };
+
+// The game build each generated part of the page came from, for the game-status check (src/lib/gameStatus.js).
+const gameManifest = JSON.parse(readFileSync(fileURLToPath(new URL('./src/data/gameManifest.generated.json', import.meta.url)), 'utf8'));
+const gameBuilds = Object.fromEntries(Object.entries(gameManifest.sections || {}).map(([section, value]) => [section, value.clientVersion]));
 
 // 7z-wasm and zstd-wasm each hold a default `new URL('x.wasm', import.meta.url)`, which Vite emits as a hashed copy
 // in _astro (1.9 MB). Both are always started with an explicit path (locateFile / init), so the copies are never
@@ -39,7 +44,8 @@ export default defineConfig({
   vite: {
     plugins: [dropUnusedWasmCopies()],
     define: {
-      __WEB_BUILD__: JSON.stringify(webBuild)
+      __WEB_BUILD__: JSON.stringify(webBuild),
+      __GAME_BUILDS__: JSON.stringify(gameBuilds)
     },
     resolve: {
       alias: {

@@ -4,6 +4,7 @@
 // generated data) and keeps the recorded stock hash and the extracted art.
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
+import { readFileSync } from 'node:fs';
 import { mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -17,6 +18,7 @@ import { subsetFont } from './lib/subsetFont.mjs';
 import { zstdDecompressSync } from 'node:zlib';
 import { findEnvironment, readClientVersion } from './lib/environment.mjs';
 import { collectInputs, readGameManifest, writeGameManifestSection } from './lib/gameManifest.mjs';
+import { pinsDiff } from './lib/removalPins.mjs';
 
 const ENVIRONMENT = findEnvironment();
 const MODS_REPO = ENVIRONMENT.modsRepo;
@@ -55,6 +57,13 @@ const GENERATED_UNITS_PATH = 'src/data/npcRemovalUnits.generated.js';
 // reads either.
 const LEGACY_GENERATED_PATH = 'src/data/trooperRemoval.generated.js';
 const REUSE_TEMPLATE = process.argv.includes('--reuse-template');
+// The reviewed record -> field-count list per abilities edit. `--accept-pins` rewrites it from this run.
+const PINS_PATH = 'scripts/removalPins.json';
+const ACCEPT_PINS = process.argv.includes('--accept-pins');
+// Written when the pins don't match, for `npm run update:game` (and people) to read; the run then exits with
+// EXIT_PINS so a caller can tell "needs review" from a failure.
+const PINS_DIFF_PATH = '.tmp/update/pins-diff.json';
+const EXIT_PINS = 3;
 // Values that already draw nothing: there is nothing to remove.
 const ALREADY_BLANK = new Set(['', 'particles/generic/null.vpcf']);
 
@@ -322,28 +331,28 @@ const HERO_GUN_SKIP = Object.freeze(new Set([
   'weapon_alternative_rmb_activate'
 ]));
 // Each edit picks its records by name (`records`) or by m_eAbilityType (`abilityType`, minus `skip`; only records
-// with a matching field count), then blanks every matching field. `recordCount` and `count` (fields over all
-// records) are pinned: a new hero or a changed weapon fails generation until someone reviews it.
+// with a matching field), then blanks every matching field. The records and their field counts are pinned in
+// scripts/removalPins.json: a new hero or a changed weapon stops generation until someone reviews it
+// (`--accept-pins` accepts this run's list). `bindable` edits may count an added record as "explained" when
+// heroes.vdata binds it to a hero (see pinsDiff).
 const ABILITY_EDITS = Object.freeze({
   walkers: {
     // The Walker's gun: bullet trail, muzzle flash and the spark per surface.
-    gun: { records: ['citadel_weapon_bosstier2_set'], match: gunEffects, recordCount: 1, count: 9 }
+    gun: { records: ['citadel_weapon_bosstier2_set'], match: gunEffects }
   },
   patrons: {
     // The Patron's gun, the same nine fields.
-    gun: { records: ['citadel_weapon_bosstier3_set'], match: gunEffects, recordCount: 1, count: 9 }
+    gun: { records: ['citadel_weapon_bosstier3_set'], match: gunEffects }
   },
   heroes: {
     // Every hero gun, alt-fire guns included (and the weapon_base records they were built from).
-    gun: { abilityType: 'EAbilityType_Weapon', skip: HERO_GUN_SKIP, match: gunEffects, recordCount: 88, count: 785 },
-    melee: { abilityType: 'EAbilityType_Melee', match: meleeEffects, recordCount: 66, count: 266 },
+    gun: { abilityType: 'EAbilityType_Weapon', skip: HERO_GUN_SKIP, match: gunEffects, bindable: true },
+    melee: { abilityType: 'EAbilityType_Melee', match: meleeEffects, bindable: true },
     // The line between a hero and the zipline, and the speed lines while riding. The path preview (where you will
     // attach) and the knockdown-protection buff stay.
     zipline: {
       records: ['citadel_ability_zip_line', 'ability_deadpack_zip_line'],
-      match: ownKeys('m_ZipLineTetherParticle', 'm_ZipLineTetherAttachParticle', 'm_ZipLineTetherStartParticle', 'm_ZipLineSpeedParticle'),
-      recordCount: 2,
-      count: 8
+      match: ownKeys('m_ZipLineTetherParticle', 'm_ZipLineTetherAttachParticle', 'm_ZipLineTetherStartParticle', 'm_ZipLineSpeedParticle')
     }
   }
 });
@@ -564,16 +573,62 @@ async function collectAbilityFields() {
         const missing = (edit.records || []).filter((record) => !byRecord.has(record));
         if (missing.length > 0) fail(`${templatePath}: ${key} found nothing in ${missing.join(', ')}`);
         const edits = [...byRecord].map(([record, fields]) => ({ record, fields }));
-        const count = edits.reduce((sum, entry) => sum + entry.fields.length, 0);
-        if (edits.length !== edit.recordCount || count !== edit.count) {
-          fail(`${templatePath}: ${key} has ${count} fields in ${edits.length} records, expected ${edit.count} in ${edit.recordCount}; review the records before shipping`);
-        }
         if (found[key] && JSON.stringify(found[key]) !== JSON.stringify(edits)) fail(`${templatePath}: ${key} fields differ between presets`);
         found[key] = edits;
       }
     }
   }
   return found;
+}
+
+// { record: fieldCount } per edit key, the shape of scripts/removalPins.json.
+function pinsOf(abilityFields) {
+  return Object.fromEntries(Object.entries(abilityFields).map(([key, edits]) => [key, Object.fromEntries(edits.map((edit) => [edit.record, edit.fields.length]).sort(([a], [b]) => a.localeCompare(b)))]));
+}
+
+// Records heroes.vdata binds to a hero (any m_mapBoundAbilities slot of a hero_* record), read from the install.
+// null when it can't be read (--reuse-template, or no game), which makes no difference "explained".
+function heroBoundRecords() {
+  if (REUSE_TEMPLATE) return null;
+  try {
+    const scratch = path.resolve('.tmp/removal/heroes.vdata_c');
+    execFileSync(VPKEDIT_CLI, ['--no-progress', '--extract', 'scripts/heroes.vdata_c', '--output', scratch, PAK01], { stdio: 'pipe' });
+    const heroes = uncompressSource2Resource(new Uint8Array(readFileSync(scratch)), { decompressLz4: decompressLz4Block, decompressZstd: zstdDecompressSync });
+    const bound = new Set();
+    walkBinaryKv3Strings(heroes, (node) => {
+      if (/^hero_/.test(node.path[0]) && node.path[1] === 'm_mapBoundAbilities' && typeof node.value === 'string' && node.value) bound.add(node.value);
+    });
+    return bound;
+  } catch {
+    return null;
+  }
+}
+
+// Compares this run's records with scripts/removalPins.json. A match continues; --accept-pins rewrites the file;
+// otherwise the difference goes to PINS_DIFF_PATH and the run stops with EXIT_PINS.
+async function checkPins(abilityFields) {
+  const current = pinsOf(abilityFields);
+  const pinned = JSON.parse(await readFile(PINS_PATH, 'utf8').catch(() => '{}'));
+  const bindableKeys = new Set(Object.entries(ABILITY_EDITS).flatMap(([unit, edits]) => Object.entries(edits).filter(([, edit]) => edit.bindable).map(([id]) => `${unit}.${id}`)));
+  const diff = pinsDiff(pinned, current, heroBoundRecords(), bindableKeys);
+  if (Object.keys(diff).length === 0) return;
+  if (ACCEPT_PINS) {
+    await writeFile(PINS_PATH, `${JSON.stringify(current, null, 2)}\n`);
+    console.log(`Accepted new pins in ${PINS_PATH}: ${Object.keys(diff).join(', ')}`);
+    return;
+  }
+  await mkdir(path.dirname(PINS_DIFF_PATH), { recursive: true });
+  await writeFile(PINS_DIFF_PATH, `${JSON.stringify(diff, null, 2)}\n`);
+  for (const [key, { added, removed, changed, explained }] of Object.entries(diff)) {
+    const lines = [
+      ...Object.entries(added).map(([record, count]) => `+ ${record}: ${count} fields`),
+      ...Object.entries(removed).map(([record, count]) => `- ${record}: ${count} fields`),
+      ...Object.entries(changed).map(([record, [was, now]]) => `~ ${record}: ${was} -> ${now} fields`)
+    ];
+    console.error(`${key} (${explained ? 'explained: every new record is a hero\'s bound weapon' : 'needs the owner'}):\n  ${lines.join('\n  ')}`);
+  }
+  console.error(`Pins differ from ${PINS_PATH}. Review, then rerun with --accept-pins. Details: ${PINS_DIFF_PATH}`);
+  process.exit(EXIT_PINS);
 }
 
 // Every record name in the file, for units given by recordPattern.
@@ -661,6 +716,7 @@ async function main() {
   const slots = collectSlots(template);
   const emptyParticle = await collectParticleOverrides();
   const abilityFields = await collectAbilityFields();
+  await checkPins(abilityFields);
   const clipOverrides = await collectClipOverrides();
   const fileOverrides = await collectFileOverrides();
   if (!REUSE_TEMPLATE) {

@@ -6,3 +6,4 @@
 src/data/*.generated.js text eol=lf
 src/data/*.generated.json text eol=lf
 public/assets/**/*.svg text eol=lf
+scripts/removalPins.json text eol=lf

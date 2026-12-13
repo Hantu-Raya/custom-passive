@@ -274,13 +274,23 @@ const CLIP_TEMPLATE_ROOT = 'templates/removal/clips';
 //   alone and committed as the template (not Valve data); the run checks the stock file still has that schema.
 // - `cover`: materials/dev/citadel_snow.vmat_c with g_flMaxHeight = -1e9 (the snow pixel shader discards every pixel
 //   after its depth read) and g_flMaxSnowDepth = 0. Built from stock on every full run.
+// - `snowfall`: materials/dev/citadel_snowfall.vmat_c, the falling flakes (the user still saw some with only the
+//   cover patched). The citadel_snowfall vertex shader drops a column when its distance from the camera is past
+//   g_flFarClip, and a flake when it is past g_flFarClip or nearer than g_flNearClip (stock 256), and sizes each
+//   flake by g_flFlakeRadius. g_flFarClip = 1 culls every column and flake; g_flFlakeRadius = 0 leaves nothing to
+//   draw if one got through. client.dll also reads g_flFarClip on the CPU for the column grid.
 const FILE_TEMPLATE_ROOT = 'templates/removal/files';
 const SNOW_CARVERS = 'scripts/snow_carvers.vdata_c';
 const SNOW_CARVER_SCHEMA = 'CitadelSnowCarverDef_t';
 const SNOW_VMAT = 'materials/dev/citadel_snow.vmat_c';
-const SNOW_VMAT_EDITS = Object.freeze({ g_flMaxHeight: -1.0e9, g_flMaxSnowDepth: 0.0 });
+const SNOWFALL_VMAT = 'materials/dev/citadel_snowfall.vmat_c';
+// Float material parameters set per patched material; nothing else in the file may change.
+const MATERIAL_EDITS = Object.freeze({
+  [SNOW_VMAT]: Object.freeze({ g_flMaxHeight: -1.0e9, g_flMaxSnowDepth: 0.0 }),
+  [SNOWFALL_VMAT]: Object.freeze({ g_flFarClip: 1.0, g_flFlakeRadius: 0.0 })
+});
 const FILE_OVERRIDES = Object.freeze({
-  snow: { carvers: [SNOW_CARVERS], cover: [SNOW_VMAT] }
+  snow: { carvers: [SNOW_CARVERS], cover: [SNOW_VMAT], snowfall: [SNOWFALL_VMAT] }
 });
 
 // Effects set in scripts/abilities.vdata_c, the file the Shop builds. Removal blanks them in the user's own build,
@@ -488,24 +498,31 @@ async function collectFileOverrides() {
           // The text after the `<!-- kv3 ... -->` header line, between the outer braces.
           const body = (text.match(/\n\{([\s\S]*)\}\s*$/)?.[1] || '').trim();
           if (body !== `generic_data_type = "${SNOW_CARVER_SCHEMA}"`) fail(`public/${templatePath} is not an empty ${SNOW_CARVER_SCHEMA} file: ${body.slice(0, 200)}`);
-        } else if (filePath === SNOW_VMAT) {
+        } else if (MATERIAL_EDITS[filePath]) {
+          const edits = MATERIAL_EDITS[filePath];
           const stock = new Uint8Array(await readFile(scratch));
+          const stockText = dataText(scratch);
           const stockValue = (name) => {
-            const match = dataText(scratch).match(new RegExp(`m_name = "${name}"\\s*m_flValue = (-?[0-9.e+-]+)`));
+            const match = stockText.match(new RegExp(`m_name = "${name}"\\s*m_flValue = (-?[0-9.e+-]+)`));
             return match ? Number(match[1]) : fail(`Stock ${filePath} has no ${name}`);
           };
           try {
-            bytes = patchKv3Doubles(stock, Object.entries(SNOW_VMAT_EDITS).map(([name, to]) => ({ name, from: stockValue(name), to })));
+            bytes = patchKv3Doubles(stock, Object.entries(edits).map(([name, to]) => ({ name, from: stockValue(name), to })));
           } catch (error) {
             fail(`${filePath}: ${error.message}`);
           }
           await mkdir(path.dirname(`public/${templatePath}`), { recursive: true });
           await writeFile(`public/${templatePath}`, bytes);
           const patched = dataText(`public/${templatePath}`);
-          for (const [name, to] of Object.entries(SNOW_VMAT_EDITS)) {
+          for (const [name, to] of Object.entries(edits)) {
             const match = patched.match(new RegExp(`m_name = "${name}"\\s*m_flValue = (-?[0-9.e+-]+)`));
             if (!match || Number(match[1]) !== to) fail(`${filePath}: ${name} reads back as ${match?.[1]}, expected ${to}`);
           }
+          // Read back, the material differs from stock in exactly one value line per edit.
+          const body = (text) => text.slice(text.indexOf('--- Data for block')).split('\n');
+          const [before, after] = [body(stockText), body(patched)];
+          const changed = before.filter((line, index) => line !== after[index]).length;
+          if (before.length !== after.length || changed !== Object.keys(edits).length) fail(`${filePath}: ${changed} lines changed, expected ${Object.keys(edits).length}`);
         } else {
           fail(`No builder for ${filePath}`);
         }

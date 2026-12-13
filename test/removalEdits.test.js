@@ -263,7 +263,7 @@ test('buildRemovalFiles loads each target once and rejects an empty or unknown s
   const loads = [];
   const files = await buildRemovalFiles(ALL_IDS, async (target) => { loads.push(target.vpkPath); return bytes; });
   assert.deepEqual(loads, [NPC_REMOVAL.vpkPath, NPC_REMOVAL.emptyParticle, ...CLIPS.map((clip) => clip.path), ...FILE_PATHS]);
-  assert.equal(files.length, 1 + 12 + 30 + 5 + 2);
+  assert.equal(files.length, 1 + 12 + 30 + 5 + 3);
   await assert.rejects(buildRemovalFiles([], async () => new Uint8Array()), /Pick at least one removal/);
   await assert.rejects(buildRemovalFiles(['nope'], async () => new Uint8Array()), /Unknown removal: nope/);
 });
@@ -485,12 +485,12 @@ test('the hero card blanks hero gun, melee and zipline effects in a Shop build o
   }
 });
 
-test('the snow card replaces the snow material and the snow carvers, and silences the shop snow machine', async () => {
+test('the snow card replaces the snow and snowfall materials and the snow carvers, and silences the shop snow machine', async () => {
   const snow = REMOVAL_EDITS.find((edit) => edit.id === 'snow');
   assert.equal(snow.target, null);
   assert.deepEqual(snow.abilities, []);
   assert.deepEqual([...snow.overrides], ['particles/environment/winter/winter_shop_open_ambient_snow_machine.vpcf_c']);
-  assert.deepEqual(snow.files.map((file) => file.path).sort(), ['materials/dev/citadel_snow.vmat_c', 'scripts/snow_carvers.vdata_c']);
+  assert.deepEqual(snow.files.map((file) => file.path).sort(), ['materials/dev/citadel_snow.vmat_c', 'materials/dev/citadel_snowfall.vmat_c', 'scripts/snow_carvers.vdata_c']);
   const files = new Map((await buildRemovalFiles(['snow'], loadByTarget)).map((file) => [file.path, file]));
   assert.deepEqual([...files.keys()].sort(), [...snow.overrides, ...snow.files.map((file) => file.path)].sort());
   for (const file of files.values()) assert.equal(file.compiled, true);
@@ -498,16 +498,22 @@ test('the snow card replaces the snow material and the snow carvers, and silence
     assert.equal(createHash('sha256').update(files.get(file.path).bytes).digest('hex'), file.templateSha256, file.path);
   }
   // The material: DATA rewritten uncompressed, with g_flMaxHeight = -1e9 and g_flMaxSnowDepth = 0 (stock 4932.13 and 6).
-  const vmat = files.get('materials/dev/citadel_snow.vmat_c').bytes;
-  const doubles = (value) => {
-    const view = new DataView(vmat.buffer, vmat.byteOffset, vmat.byteLength);
+  const doubles = (bytes, value) => {
+    const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
     let count = 0;
-    for (let index = 0; index + 8 <= vmat.byteLength; index += 1) if (view.getFloat64(index, true) === value) count += 1;
+    for (let index = 0; index + 8 <= bytes.byteLength; index += 1) if (view.getFloat64(index, true) === value) count += 1;
     return count;
   };
-  assert.equal(doubles(-1e9), 1);
-  assert.equal(doubles(6), 0);
+  const vmat = files.get('materials/dev/citadel_snow.vmat_c').bytes;
+  assert.equal(doubles(vmat, -1e9), 1);
+  assert.equal(doubles(vmat, 6), 0);
   assert.equal(new DataView(vmat.buffer, vmat.byteOffset).getUint32(0, true), vmat.byteLength);
+  // The falling flakes: g_flFarClip 1024 -> 1 culls every column and flake, g_flFlakeRadius 1.5 -> 0 sizes them to nothing.
+  const snowfall = files.get('materials/dev/citadel_snowfall.vmat_c').bytes;
+  assert.equal(doubles(snowfall, 1024), 0);
+  assert.equal(doubles(snowfall, 1.5), 0);
+  assert.equal(doubles(snowfall, 256), 2, 'g_flNearClip and g_flFlakeSpacing keep their stock 256');
+  assert.equal(new DataView(snowfall.buffer, snowfall.byteOffset).getUint32(0, true), snowfall.byteLength);
   // The carvers: an empty list of the stock schema, nothing else.
   const carvers = files.get('scripts/snow_carvers.vdata_c').bytes;
   assert.ok(carvers.byteLength < 2048, `${carvers.byteLength} bytes`);

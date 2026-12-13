@@ -76,6 +76,7 @@ function unitSlots(unit) {
 function npcUnitsEdit({ unit, ...card }) {
   return Object.freeze({
     ...card,
+    unit,
     changes: Object.freeze(card.changes.map((change) => Object.freeze(change))),
     target: NPC_UNITS_TARGET,
     get slots() { return unitSlots(unit); },
@@ -93,6 +94,7 @@ function npcUnitsEdit({ unit, ...card }) {
 function standaloneEdit({ unit, ...card }) {
   return Object.freeze({
     ...card,
+    unit,
     changes: Object.freeze(card.changes.map((change) => Object.freeze(change))),
     target: null,
     slots: Object.freeze([]),

@@ -30,7 +30,9 @@ export function npcRemovalMetaSource(meta) {
     // Whole files the download replaces with a template: [unit][effect] = [{ path, templatePath, templateSha256 }].
     `  fileOverrides: ${JSON.stringify(meta.fileOverrides)},`,
     // scripts/abilities.vdata_c strings blanked in the user's build: [unit][effect] = [{ record, fields }].
-    `  abilities: ${JSON.stringify(meta.abilities)}`,
+    `  abilities: ${JSON.stringify(meta.abilities)},`,
+    // Seasonal cards (SEASONAL in src/lib/removalRules.js): { unit: { id, state: 'active' | 'dormant', missing } }.
+    `  seasonal: ${JSON.stringify(meta.seasonal || {})}`,
     '});',
     ''
   ].join('\n');

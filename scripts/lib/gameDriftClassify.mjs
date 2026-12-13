@@ -10,7 +10,7 @@
 // later, seasonal states. Classes are kept only where the action differs.
 import { pinsDiff } from './removalPins.mjs';
 import { parseKv3Text, walkKv3Text } from './kv3Text.mjs';
-import { BINDABLE_PIN_KEYS, PATTERN_PIN_KEYS, abilityFieldsFrom, abilityPins, boundRecordsFrom, collectUnitSlotsFrom } from '../../src/lib/removalRules.js';
+import { BINDABLE_PIN_KEYS, PATTERN_PIN_KEYS, SEASONAL, abilityFieldsFrom, abilityPins, boundRecordsFrom, collectUnitSlotsFrom, convarDefault } from '../../src/lib/removalRules.js';
 
 export const CLASSES = Object.freeze(['regen', 'review', 'stop']);
 const RANK = Object.fromEntries(CLASSES.map((name, index) => [name, index]));
@@ -141,4 +141,30 @@ export function triageLines(triage, { files = true } = {}) {
     ...triage.stop.map((item) => `stop ${item.path} is named by ${item.vdata}`),
     ...triage.candidates.map((item) => `note: candidate ${item.path} (${item.card})`)
   ];
+}
+
+// Where GameTracking keeps the convar dump the seasonal notes read.
+export const CONVARS_TEXT = 'DumpSource2/convars.txt';
+
+// The `seasonal` notes: lines about each seasonal card (SEASONAL) whose switch or files moved. Not a class: a season
+// ending leaves an active card that does nothing, which is harmless, and one coming back shows up as drift anyway.
+//   seasons   { unit: { id, state } } the site was built with (NPC_REMOVAL_META.seasonal)
+//   convars   GameTracking's convars.txt, null when it could not be read, undefined to check the files only
+//   changes   the drift's changes ({ path, change })
+export function seasonalNotes({ seasons = {}, convars, changes = [], seasonal = SEASONAL }) {
+  const lines = [];
+  for (const [unit, entry] of Object.entries(seasonal)) {
+    const state = seasons[unit]?.state || 'active';
+    const label = seasons[unit] ? `${unit} (${entry.id}, ${state})` : `${unit} (${entry.id})`;
+    const value = typeof convars === 'string' ? convarDefault(convars, entry.convar) : undefined;
+    if (convars === null) lines.push(`seasonal ${label}: could not read ${CONVARS_TEXT}`);
+    else if (value === undefined) {
+      // No convar text given: files only.
+    } else if (value === null) lines.push(`seasonal ${label}: ${entry.convar} is gone from ${CONVARS_TEXT}; the season may be over for good`);
+    else if (state === 'active' && value !== entry.on) lines.push(`seasonal ${label}: ${entry.convar} now defaults to ${value}; the season may be over, and the card does nothing until it is back`);
+    else if (state === 'dormant' && value === entry.on) lines.push(`seasonal ${label}: ${entry.convar} defaults to ${value} again; the season may be back`);
+    const verb = { modified: 'changed', added: 'is back', removed: 'is gone' };
+    for (const item of changes.filter((change) => entry.files.includes(change.path))) lines.push(`seasonal ${label}: ${item.path} ${verb[item.change]}`);
+  }
+  return lines;
 }

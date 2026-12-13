@@ -25,6 +25,7 @@ const TEMPLATE_URL = new URL(`../public/${NPC_REMOVAL.templatePath}`, import.met
 const ABILITIES_URL = new URL('fixtures/templates/custom_passive/scripts/abilities.vdata_c.template', import.meta.url);
 const TROOPERS = ['trooper_base', 'trooper_zipline_container', 'trooper_normal', 'trooper_medic', 'trooper_melee'];
 const ALL_IDS = REMOVAL_EDITS.map((edit) => edit.id);
+const SNOW_IN_SEASON = ALL_IDS.includes('snow');
 const FILE_PATHS = Object.values(NPC_REMOVAL.fileOverrides).flatMap((unit) => Object.values(unit).flat()).map((file) => file.path);
 
 // Independent reading of the template: which trooper string nodes each effect means.
@@ -204,7 +205,8 @@ test('all nine cards together patch one npc_units.vdata_c that still round-trips
   assert.ok(rest.every((other) => other.compiled && (other.path.startsWith('particles/') || other.path.endsWith('.vnmclip_c') || FILE_PATHS.includes(other.path))));
   assert.equal(file.path, NPC_REMOVAL.vpkPath);
   assert.equal(file.compiled, false);
-  assert.equal(ALL_IDS.length, 9);
+  // Eight while the snow is out of season.
+  assert.equal(ALL_IDS.length, SNOW_IN_SEASON ? 9 : 8);
   const patched = stringNodes(file.bytes);
   // Lane and base Guardians keep their beam even with every card picked.
   const stock = stringNodes(bytes);
@@ -263,7 +265,8 @@ test('buildRemovalFiles loads each target once and rejects an empty or unknown s
   const loads = [];
   const files = await buildRemovalFiles(ALL_IDS, async (target) => { loads.push(target.vpkPath); return bytes; });
   assert.deepEqual(loads, [NPC_REMOVAL.vpkPath, NPC_REMOVAL.emptyParticle, ...CLIPS.map((clip) => clip.path), ...FILE_PATHS]);
-  assert.equal(files.length, 1 + 12 + 30 + 5 + 3);
+  // npc_units, 42 particle overrides, 5 clips and 3 whole files. Out of season the snow card's override and files are not built.
+  assert.equal(files.length, SNOW_IN_SEASON ? 1 + 12 + 30 + 5 + 3 : 1 + 12 + 29 + 5);
   await assert.rejects(buildRemovalFiles([], async () => new Uint8Array()), /Pick at least one removal/);
   await assert.rejects(buildRemovalFiles(['nope'], async () => new Uint8Array()), /Unknown removal: nope/);
 });
@@ -485,7 +488,7 @@ test('the hero card blanks hero gun, melee and zipline effects in a Shop build o
   }
 });
 
-test('the snow card replaces the snow and snowfall materials and the snow carvers, and silences the shop snow machine', async () => {
+test('the snow card replaces the snow and snowfall materials and the snow carvers, and silences the shop snow machine', { skip: !SNOW_IN_SEASON && 'snow is out of season' }, async () => {
   const snow = REMOVAL_EDITS.find((edit) => edit.id === 'snow');
   assert.equal(snow.target, null);
   assert.deepEqual(snow.abilities, []);
@@ -521,7 +524,7 @@ test('the snow card replaces the snow and snowfall materials and the snow carver
   assert.ok(!Buffer.from(carvers).includes('m_Stencil'));
 });
 
-test('patchKv3Doubles rewrites one double by its value and refuses a value it finds twice or not at all', async () => {
+test('patchKv3Doubles rewrites one double by its value and refuses a value it finds twice or not at all', { skip: !SNOW_IN_SEASON && 'snow is out of season' }, async () => {
   const snow = REMOVAL_EDITS.find((edit) => edit.id === 'snow');
   const vmat = new Uint8Array(await loadByTarget(snow.files.find((file) => file.path.endsWith('.vmat_c'))));
   const moved = patchKv3Doubles(vmat, [{ name: 'g_flMaxHeight', from: -1e9, to: 1234.5 }]);

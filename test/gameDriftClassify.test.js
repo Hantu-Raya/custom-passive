@@ -156,7 +156,7 @@ test('candidates are a note, not a class', () => {
 });
 
 test('the drift issue shows the triage per file and the stop steps', () => {
-  const directory = new Map([...pins].map(([file, pin]) => [file, { crc: pin.crc, size: pin.size }]));
+  const directory = new Map([...pins].filter(([, pin]) => pin.crc !== null).map(([file, pin]) => [file, { crc: pin.crc, size: pin.size }]));
   directory.set(ABILITIES, { crc: 'ffff', size: 1 });
   const status = driftStatus({ manifest, directory, cards: CARDS, gt: { commit: 'abcdef0123', time: '2026-12-20T10:00:00Z', build: 9999 } });
   const regen = withTriage(status, classifyDrift({ changes: [change(ABILITIES)], before: BEFORE, after: after() }));

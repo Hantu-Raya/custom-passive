@@ -115,10 +115,11 @@ function unitAbilities(unit) {
   return Object.freeze(Object.values(NPC_REMOVAL.abilities[unit] || {}).flat().map((edit) => Object.freeze(edit)));
 }
 
+// Every card, active or not (REMOVAL_EDITS below holds the active ones).
 // One entry per card. Removals that share a target file are applied to one copy of its template, in this order.
 // Every player-facing field (title, question, summary, scope, changes, note, units) avoids file, key and record names.
 // `units` names who the card covers, for the Shop's question when it offers several cards.
-export const REMOVAL_EDITS = Object.freeze([
+const ALL_REMOVAL_EDITS = Object.freeze([
   npcUnitsEdit({
     id: 'trooper-effects',
     unit: 'troopers',
@@ -269,8 +270,8 @@ export const REMOVAL_EDITS = Object.freeze([
     units: 'the winter snow',
     title: 'Snow',
     question: 'Remove the snow?',
-    summary: 'Matches have no snow on the ground and no falling snow, abilities leave no marks in it, and the snow machine at the shop is off.',
-    scope: 'Every match; the Hideout keeps its snow',
+    summary: 'While the seasonal snow is on, matches have no snow on the ground and no falling snow, abilities leave no marks in it, and the snow machine at the shop is off.',
+    scope: 'Every match while the seasonal snow is on; the Hideout keeps its snow',
     icon: ICONS.snow,
     changes: [
       { label: 'Snow cover', text: 'No snow on the ground, roofs or ledges, so heroes leave no trails or footprints in it.' },
@@ -282,7 +283,29 @@ export const REMOVAL_EDITS = Object.freeze([
   })
 ]);
 
-// Ids saved by earlier versions of the page, mapped to the removal that now covers them.
+// The line the Removal page shows when a saved pick names an out-of-season card.
+export function dormantPicksText(titles) {
+  const names = titles.length > 1 ? `${titles.slice(0, -1).join(', ')} and ${titles.at(-1)}` : titles[0];
+  return titles.length > 1
+    ? `${names} are out of season, so they are not built until their season returns. Your picks are kept for then.`
+    : `${names} is out of season, so it is not built until its season returns. Your pick is kept for then.`;
+}
+
+// Cards whose season is dormant (`seasonal` in the generated data, SEASONAL in src/lib/removalRules.js) are left
+// out of the active list: hidden on the page and in the Shop, and skipped when a saved pick names them.
+export function splitBySeason(cards, seasonal = {}) {
+  const dormant = (card) => seasonal[card.unit]?.state === 'dormant';
+  return { active: cards.filter((card) => !dormant(card)), dormant: cards.filter(dormant) };
+}
+
+const BY_SEASON = splitBySeason(ALL_REMOVAL_EDITS, NPC_REMOVAL.seasonal);
+export const REMOVAL_EDITS = Object.freeze(BY_SEASON.active);
+// { id, unit, title } of every dormant card.
+export const DORMANT_REMOVALS = Object.freeze(BY_SEASON.dormant.map(({ id, unit, title }) => Object.freeze({ id, unit, title })));
+const DORMANT_IDS = new Set(DORMANT_REMOVALS.map((card) => card.id));
+
+// Ids saved by earlier versions of the page, mapped to the removal that now covers them. A retired card's id maps
+// to null, so a saved pick of it is dropped and the id is never reused.
 export const REMOVAL_ID_ALIASES = Object.freeze({
   'trooper-tracers': 'trooper-effects',
   'trooper-muzzle-flash': 'trooper-effects',
@@ -339,7 +362,9 @@ export function buildTracerRemovalVdata({ templateBytes, slots = loadedUnits().t
 // `ownNpcUnits` ({ bytes, slots, files? } from src/lib/ownGame.js): build npc_units.vdata_c from the player's own
 // file and the slots the shared rules found in it, and take any clip, material or empty particle in `files`
 // ({ path: { bytes } }, the folder pick) from the player's game too, instead of the site's templates.
-export async function buildRemovalFiles(selectedIds, loadTemplate = loadRemovalTemplate, { ownNpcUnits = null } = {}) {
+// A dormant card in `selectedIds` (a saved pick) is skipped, not an error.
+export async function buildRemovalFiles(selectedIds, loadTemplate = loadRemovalTemplate, { ownNpcUnits = null, dormantIds = DORMANT_IDS } = {}) {
+  selectedIds = selectedIds.filter((id) => !dormantIds.has(id));
   const ownFile = (filePath) => ownNpcUnits?.files?.[filePath]?.bytes;
   const load = async (target) => ownFile(target.vpkPath ?? target.path) || loadTemplate(target);
   const edits = REMOVAL_EDITS.filter((edit) => selectedIds.includes(edit.id));

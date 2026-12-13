@@ -7,7 +7,7 @@ import { sha256Hex } from '../lib/bytes.js';
 import { downloadBytes } from '../lib/download.js';
 import { blocksWithOwnGame, cardGameFiles, gameAvailabilityOnce, useDownloadFreshness, useGameAvailability } from '../lib/gameStatus.js';
 import { ABILITIES_TARGET, BUILD_INFO_PATH, buildInfoFile, downloadRecord, downloadTargets, freshnessText, parseBuildInfoTargets, readmeMember, saveLastDownload, withGameBuild } from '../lib/downloadInfo.js';
-import { abilitiesEditsFor, buildRemovalFiles, describeFilePaths, mergeIntoCustomPassiveVpk, patchAbilitiesInFiles, REMOVAL_EDITS, REMOVAL_ID_ALIASES } from '../lib/removalEdits.js';
+import { abilitiesEditsFor, buildRemovalFiles, describeFilePaths, DORMANT_REMOVALS, dormantPicksText, mergeIntoCustomPassiveVpk, patchAbilitiesInFiles, REMOVAL_EDITS, REMOVAL_ID_ALIASES } from '../lib/removalEdits.js';
 import { loadRemovalSelection, saveRemovalSelection } from '../lib/removalSelection.js';
 import { readVpk } from '../lib/vpkReader.js';
 import PageSwitch from './PageSwitch.jsx';
@@ -21,6 +21,7 @@ import { createTemplateGateFlow } from '../lib/templateGateFlow.js';
 
 const KNOWN_IDS = new Set(REMOVAL_EDITS.map((edit) => edit.id));
 const CARD_IDS = [...KNOWN_IDS];
+const DORMANT_IDS = new Set(DORMANT_REMOVALS.map((card) => card.id));
 const NPC_UNITS_PATH = REMOVAL_EDITS.find((edit) => edit.target)?.target.vpkPath;
 
 // A download built from the player's own files records their CRCs, not the site's: npc_units for the unit cards,
@@ -247,6 +248,7 @@ export default function RemovalPage() {
   const [source, setSource] = useState(null);
   const [lookedUp, setLookedUp] = useState(false);
   const [selected, setSelected] = useState(() => new Set());
+  const [dormantPicks, setDormantPicks] = useState([]);
   const [status, setStatus] = useState({ tone: 'quiet', text: 'Your files stay in this browser.' });
   const [busy, setBusy] = useState(false);
   const [autoMode, setAutoMode] = useState('filter');
@@ -278,6 +280,7 @@ export default function RemovalPage() {
 
   useEffect(() => {
     setSelected(new Set(loadRemovalSelection(KNOWN_IDS, REMOVAL_ID_ALIASES)));
+    setDormantPicks(loadRemovalSelection(DORMANT_IDS, REMOVAL_ID_ALIASES));
     let cancelled = false;
     loadLastBuild().then((record) => {
       if (cancelled) return;
@@ -294,7 +297,8 @@ export default function RemovalPage() {
       const next = new Set(current);
       if (next.has(id)) next.delete(id);
       else next.add(id);
-      saveRemovalSelection(next);
+      // Picks of out-of-season cards stay saved for when the season returns.
+      saveRemovalSelection([...next, ...dormantPicks]);
       return next;
     });
   }
@@ -557,6 +561,11 @@ export default function RemovalPage() {
           <span class="rmScope">{pickedCount} of {REMOVAL_EDITS.length} picked</span>
         </div>
         {availability?.notice && <p class="rmNotice" data-testid="game-status-notice" role="status">{availability.notice}</p>}
+        {dormantPicks.length > 0 && (
+          <p class="rmNotice" data-testid="dormant-picks">
+            {dormantPicksText(DORMANT_REMOVALS.filter((card) => dormantPicks.includes(card.id)).map((card) => card.title))}
+          </p>
+        )}
         <div class="rmGrid">
           {REMOVAL_EDITS.map((edit) => {
             const off = blocked[edit.id];

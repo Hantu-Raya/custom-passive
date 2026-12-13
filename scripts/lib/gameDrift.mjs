@@ -62,7 +62,8 @@ function usedBy(change, cards) {
 }
 
 // The status file (`game-status.json` on the status branch). `cards`: [{ id, unit, title }] from REMOVAL_EDITS.
-export function driftStatus({ manifest, directory, cards, gt = {}, checkedAt = new Date().toISOString() }) {
+// `seasonal`: the seasonal note lines (seasonalNotes), shown even when nothing is stale.
+export function driftStatus({ manifest, directory, cards, gt = {}, checkedAt = new Date().toISOString(), seasonal = [] }) {
   const changes = compareDirectory(manifestPins(manifest), directory).map((change) => ({
     ...change,
     cards: cardsForChange(change, cards),
@@ -81,6 +82,7 @@ export function driftStatus({ manifest, directory, cards, gt = {}, checkedAt = n
       upstream: shopChanges.some((change) => change.uses.some((use) => use.section === 'presets'))
     },
     changes: changes.map(({ path, change, was, now, cards: ids, usedBy: by }) => ({ path, change, was, now, cards: ids, usedBy: by })),
+    seasonal,
     disabledCards: []
   };
 }
@@ -144,6 +146,7 @@ export function driftIssue(status, cards) {
       : 'No Removal card is blocked: the changed files are images, fonts or Shop inputs.',
     ...(status.shop.state === 'stale' ? ['', `The Shop shows a notice that its data is older than the game${status.shop.upstream ? '. Its presets also need a new GameBanana batch' : ''}.`] : []),
     ...triageSection(status.triage),
+    ...(status.seasonal?.length ? ['', '## Seasonal', '', 'A note, not a task: these cards only do something while a season is on (docs/game-update.md, Seasonal cards).', '', ...status.seasonal.map((line) => `- ${line}`)] : []),
     '',
     '## Do this',
     '',

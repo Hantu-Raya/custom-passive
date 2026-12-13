@@ -7,6 +7,7 @@ import { OWN_FILES_HINT, OWN_MISMATCH_REASON, STALE_REASON, blocksWithOwnGame } 
 import { parseVpkDirectoryEntries } from '../src/lib/gamePak.js';
 import { readOwnDirectory, readOwnNpcUnits } from '../src/lib/ownGame.js';
 import { REMOVAL_EDITS, buildRemovalFiles } from '../src/lib/removalEdits.js';
+const SNOW_IN_SEASON = REMOVAL_EDITS.some((edit) => edit.id === 'snow');
 
 const UNIT_CARDS = REMOVAL_EDITS.filter((edit) => edit.target);
 const loadFromDisk = async (target) => readFileSync(new URL(`../public/${target.templatePath}`, import.meta.url));
@@ -120,7 +121,7 @@ async function sameAsTemplateMode(own, ids = ALL_CARDS) {
   for (let index = 0; index < mine.length; index += 1) assert.ok(Buffer.from(mine[index].bytes).equals(Buffer.from(theirs[index].bytes)), mine[index].path);
 }
 
-test('the folder pick reads clips, snow and the empty particle too; from stock-shaped files the build equals template mode', async () => {
+test('the folder pick reads clips, snow and the empty particle too; from stock-shaped files the build equals template mode', { skip: !SNOW_IN_SEASON && 'snow is out of season' }, async () => {
   const { fullGamePak } = await import('../e2e/helpers/ownGamePak.js');
   const { readOwnFromFolder } = await import('../src/lib/ownGame.js');
   const pak = fullGamePak();
@@ -143,7 +144,7 @@ test('a clip missing from the player\'s game turns off only its card', async () 
   assert.equal(blocked['walker-effects'], undefined);
 });
 
-test('blocks: in folder mode a changed clip or snow material can come from the player\'s files', () => {
+test('blocks: in folder mode a changed clip or snow material can come from the player\'s files', { skip: !SNOW_IN_SEASON && 'snow is out of season' }, () => {
   const clip = NPC_REMOVAL.clipOverrides.guardians.body[0].path;
   const availability = {
     blocked: { 'guardian-effects': STALE_REASON, snow: STALE_REASON },

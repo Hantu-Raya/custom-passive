@@ -12,10 +12,12 @@ import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
+import { NPC_REMOVAL_META } from '../src/data/npcRemovalMeta.generated.js';
 import { NPC_REMOVAL_UNITS } from '../src/data/npcRemovalUnits.generated.js';
-import { REMOVAL_EDITS } from '../src/lib/removalEdits.js';
+import { SEASONAL, convarDefault } from '../src/lib/removalRules.js';
+import { DORMANT_REMOVALS, REMOVAL_EDITS } from '../src/lib/removalEdits.js';
 import { compareDirectory, driftIssue, driftStatus, manifestPins, replayDrift, withTriage } from './lib/gameDrift.mjs';
-import { TRIAGE_TEXTS, classifyDrift, predictRemoval, triageLines, unitFieldsOf } from './lib/gameDriftClassify.mjs';
+import { CONVARS_TEXT, TRIAGE_TEXTS, classifyDrift, predictRemoval, seasonalNotes, triageLines, unitFieldsOf } from './lib/gameDriftClassify.mjs';
 import { readGameManifest } from './lib/gameManifest.mjs';
 import { REVIEW_PATH, candidates } from './lib/particleReview.mjs';
 import { parsePak01DirText } from './lib/vpkDirectory.mjs';
@@ -24,7 +26,8 @@ const GT_REPO = 'SteamTracking/GameTracking-Deadlock';
 const PAK01_DIR = 'game/citadel/pak01_dir.txt';
 const STEAM_INF = 'game/citadel/steam.inf';
 
-export const CARDS = REMOVAL_EDITS.map(({ id, unit, title }) => ({ id, unit, title }));
+// Dormant seasonal cards too: their files are pinned, and a change to them names the card.
+export const CARDS = [...REMOVAL_EDITS, ...DORMANT_REMOVALS].map(({ id, unit, title }) => ({ id, unit, title }));
 
 function parseArgs(argv) {
   const options = { out: '.tmp', rev: 'HEAD' };
@@ -123,6 +126,19 @@ export async function triageSnapshot(manifest, snapshot) {
   });
 }
 
+async function readConvars(snapshot) {
+  try {
+    return await snapshot.readText(CONVARS_TEXT);
+  } catch {
+    return null;
+  }
+}
+
+// The seasonal notes for a snapshot, against the seasonal states the site was built with.
+export async function seasonalFor(manifest, snapshot) {
+  return seasonalNotes({ seasons: NPC_REMOVAL_META.seasonal, convars: await readConvars(snapshot), changes: compareDirectory(manifestPins(manifest), snapshot.directory) });
+}
+
 // "A..B" as commits; a bare number is the GameTracking commit whose subject starts with that build.
 function replaySteps(clone, range) {
   const [from, to] = range.split('..');
@@ -150,6 +166,7 @@ async function replayTriage(events, steps) {
   // again at the first step the rules accept.
   let before = await predictSnapshot(steps[0]);
   const index = new Map(steps.map((step, i) => [step.commit, i]));
+  const convarWas = {};
   for (const event of events) {
     const i = index.get(event.commit);
     const step = steps[i];
@@ -157,6 +174,14 @@ async function replayTriage(events, steps) {
     const after = await predictSnapshot(step);
     const added = particlePaths(step.directory).filter((path) => !was.has(path));
     event.triage = classifyDrift({ changes: event.changes, before, after, overridden, candidates: candidates(undecided, added) });
+    // Seasonal: a seasonal file in the event, or a switch whose default moved since the event before.
+    const convars = await readConvars(step);
+    event.seasonal = seasonalNotes({ changes: event.changes });
+    for (const [unit, entry] of Object.entries(SEASONAL)) {
+      const value = convars === null ? null : convarDefault(convars, entry.convar);
+      if (convarWas[unit] !== undefined && value !== convarWas[unit]) event.seasonal.push(`seasonal ${unit} (${entry.id}): ${entry.convar} default ${convarWas[unit] ?? 'absent'} -> ${value ?? 'absent'}`);
+      convarWas[unit] = value;
+    }
     before = after;
   }
 }
@@ -174,6 +199,7 @@ function printReplay(events, steps, filter) {
     const list = changes.slice(0, 4).map((change) => `${mark[change.change]}${change.path}`).join(', ');
     console.log(`${event.build} ${(event.triage?.class || '-').padEnd(6)} ${event.time.slice(0, 10)} ${event.commit.slice(0, 7)}  ${changes.length} file(s): ${list}${changes.length > 4 ? ', ...' : ''}`);
     if (event.triage) for (const text of triageLines(event.triage)) console.log(`    ${text}`);
+    for (const text of event.seasonal || []) console.log(`    ${text}`);
   }
   console.log(`${shown.length} of ${steps.length - 1} GameTracking commits changed ${filter ? `a path containing "${filter}"` : 'a file the site uses'} (pinned at ${steps[0].build}).`);
 }
@@ -185,13 +211,13 @@ export async function main(argv = process.argv.slice(2)) {
     const steps = replaySteps(clonePath(options.gt), options.replay);
     const events = replayDrift(manifest, steps);
     await replayTriage(events, steps);
-    if (options.json) console.log(JSON.stringify(events.map(({ build, commit, time, changes, triage }) => ({ build, commit, time, changes: changes.map(({ path: file, change, was, now }) => ({ path: file, change, was, now })), triage: triageJson(triage) })), null, 2));
+    if (options.json) console.log(JSON.stringify(events.map(({ build, commit, time, changes, triage, seasonal }) => ({ build, commit, time, changes: changes.map(({ path: file, change, was, now }) => ({ path: file, change, was, now })), triage: triageJson(triage), seasonal })), null, 2));
     else printReplay(events, steps, options.path);
     return 0;
   }
   const snapshot = options.gt ? localSnapshot(clonePath(options.gt), options.rev) : await remoteSnapshot();
   if (snapshot.directory.size === 0) throw new Error('GameTracking pak01_dir.txt is empty or unreadable');
-  const status = withTriage(driftStatus({ manifest, directory: snapshot.directory, cards: CARDS, gt: snapshot }), await triageSnapshot(manifest, snapshot));
+  const status = withTriage(driftStatus({ manifest, directory: snapshot.directory, cards: CARDS, gt: snapshot, seasonal: await seasonalFor(manifest, snapshot) }), await triageSnapshot(manifest, snapshot));
   mkdirSync(options.out, { recursive: true });
   writeFileSync(path.join(options.out, 'game-status.json'), `${JSON.stringify(status, null, 2)}\n`);
   writeFileSync(path.join(options.out, 'game-drift.md'), driftIssue(status, CARDS));
@@ -203,6 +229,7 @@ export async function main(argv = process.argv.slice(2)) {
       for (const change of status.changes.filter((item) => item.class !== 'regen')) console.log(`  ${change.class} ${change.path}: ${change.why}`);
       for (const text of status.triage.lines) console.log(`  ${text}`);
     }
+    for (const line of status.seasonal) console.log(line);
     if (status.staleCards.length) console.log(`Stale cards: ${status.staleCards.join(', ')}`);
     if (status.shop.state === 'stale') console.log(`Shop: stale${status.shop.upstream ? ' (presets need a new GameBanana batch)' : ''}`);
     console.log(`Wrote ${path.join(options.out, 'game-status.json')} and game-drift.md`);

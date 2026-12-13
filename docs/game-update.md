@@ -129,6 +129,7 @@ If GameTracking can't be reached, the command can't see the live build. It conti
 - It also records Steam's change number from steamcmd.net. If Steam changed the app six hours ago and GameTracking has not committed since, the status and the issue say "GameTracking may be behind".
 - If GameTracking can't be read, the status says `unknown` and keeps the last known stale cards.
 - It triages each drift before anyone runs anything: see [Triage](#triage).
+- It notes seasonal changes (a season's switch or files): see [Seasonal cards](#seasonal-cards).
 
 If `checkedAt` is more than three hours old, the schedule has stopped. Open the Actions tab, enable "Game watch" if it is disabled, and run it. You can always run `npm run update:game` yourself; it compares the installed game with the manifest and does not need the watcher.
 
@@ -145,6 +146,23 @@ If `checkedAt` is more than three hours old, the schedule has stopped. Open the 
 New particles matching a card's watch pattern are listed as `note: candidate` lines; they are not a class. `update:game` still decides: the triage is a forecast from GameTracking, and the install is the truth.
 
 `npm run game:drift -- --gt --replay <build>..HEAD` prints the class of every past drift and its reasons. Builds before 6785 come out `review` because today's rules name records that did not exist yet (`ability_deadpack_zip_line`); that is the rules refusing old text, not a fault.
+
+### Seasonal cards
+
+Some cards only do something while a season is on. `SEASONAL` in `src/lib/removalRules.js` lists them (today: Snow, `winter-2026`) with the stock files each is built from and the convar that switches the season (`citadel_seasonal_snow`, default `true` while it runs).
+
+| State | When | What visitors see |
+|---|---|---|
+| `active` | pak01 has every file of the season | The card, as normal |
+| `dormant` | pak01 lacks any of them | No card. A saved pick stays saved, is not built, and the page says so in one line |
+| `retired` | The owner decided the season is not coming back | No card. Its id maps to `null` in `REMOVAL_ID_ALIASES`, so a saved pick is dropped and the id is never reused |
+
+- The generator decides `active` or `dormant` on every full run and records it under `seasonal` in `npcRemovalMeta.generated.js`. A dormant card's files are pinned in the manifest as absent, so their return is drift: the watcher opens an issue, the triage says `review`, and the next update builds the card again. Do the in-game check then, because Valve may have changed how the snow is drawn.
+- A picture the game dropped (the snowball icon) keeps the committed copy and is pinned as absent too.
+- The drift report adds `seasonal` lines (in the status, the log and a `## Seasonal` section of the issue): the convar's default left `on` while the card is active, or came back while it is dormant, or its line is gone; or a seasonal file changed, came back or went. They are notes, not a class. A season that ends by the convar alone leaves an active card that does nothing, which is harmless. Valve can also switch the convar from the server; that gives no signal at all.
+- Retiring is a code change, made by hand: delete the card from `src/lib/removalEdits.js`, its entry from `SEASONAL`, its unit from `FILE_OVERRIDES`, `PARTICLE_OVERRIDES` and (if no other card uses the picture) `PAK_IMAGES` in `scripts/generate-removal-template.mjs`, and its overrides and watch pattern from `scripts/particleReview.json`; add `'<id>': null` to `REMOVAL_ID_ALIASES`; regenerate and run the tests.
+- The tests skip their snow-only checks while the snow is dormant, so a season ending does not fail `update:game`.
+- To see what a season ending does without waiting for one: `node scripts/generate-removal-template.mjs --without <pak01 path>` (repeatable) treats those files as absent. Never commit its output.
 
 ### Switching a card off
 

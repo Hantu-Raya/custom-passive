@@ -9,6 +9,7 @@ import { readVpk } from '../src/lib/vpkReader.js';
 import { findEnvironment } from '../scripts/lib/environment.mjs';
 import { parseVpkDirectoryEntries } from '../src/lib/gamePak.js';
 import { gameStatus, mockGameStatus } from './helpers/gameStatus.js';
+import { REMOVAL_EDITS } from '../src/lib/removalEdits.js';
 import { RENAMED_KEY, asFile, fullGamePak, ownGamePak } from './helpers/ownGamePak.js';
 import { NPC_REMOVAL_META as NPC_REMOVAL } from '../src/data/npcRemovalMeta.generated.js';
 
@@ -163,6 +164,7 @@ const CLIP_AND_SNOW_STALE = gameStatus({
 
 test('Chromium: a changed death clip and snow material come from the player\'s folder', async ({ page, browserName }) => {
   test.skip(browserName !== 'chromium', 'showDirectoryPicker is Chromium only');
+  test.skip(!REMOVAL_EDITS.some((edit) => edit.id === 'snow'), 'snow is out of season');
   await fakeFolderPicker(page, fullGamePak());
   await openRemoval(page, CLIP_AND_SNOW_STALE);
   await expect(page.getByTestId('removal-off-guardian-effects')).toHaveText(OWN_FILES_HINT);

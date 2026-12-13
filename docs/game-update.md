@@ -125,6 +125,7 @@ The watcher runs as soon as the label is added and lists the card in `disabledCa
 ### What visitors see
 
 - A card whose game files changed is shown as off: "This removal was built for an older game version. It will be back after an update." It comes back when the update PR is merged and the watcher runs again.
+- A unit card that is off only because `npc_units.vdata_c` changed says the player can build it from their own game files. Under "Your game files" on Removal, they pick `pak01_dir.vpk` and then the archive it names (for example `pak01_327.vpk`); only the unit data is read. The page runs the generator's rules on their file and builds from it. A unit whose records differ from `scripts/removalPins.json` stays off until an update. Cards that are off for other files (a death clip, a snow material) stay off.
 - If the status is more than 3 hours old and GameTracking shows a newer game build than the site was built for, every card is off until the status is fresh again.
 - If neither the status nor GameTracking can be reached, Removal says it could not check, and builds are allowed.
 - The Shop is never blocked. Its verification panel gains a "Game" row and a note when the game has changed since its filter was built.

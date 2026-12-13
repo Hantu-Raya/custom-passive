@@ -34,8 +34,9 @@ export function downloadTargets({ filter = false, cards = [] }, targets = GAME_T
   return picked;
 }
 
-// { madeAt, gameBuild, site, batch, filter, items, cards: [{ id, title }], targets, fileName }
-export function downloadRecord({ filter = null, items = 0, cards = [], targets, fileName, site, batch, madeAt = new Date().toISOString() }) {
+// { madeAt, gameBuild, site, batch, filter, items, cards: [{ id, title }], targets, ownFiles, fileName }
+// `ownFiles`: target paths built from the player's own game files (own-game mode); their CRC is the player's.
+export function downloadRecord({ filter = null, items = 0, cards = [], targets, ownFiles = [], fileName, site, batch, madeAt = new Date().toISOString() }) {
   return {
     madeAt,
     gameBuild: SITE_GAME_BUILD,
@@ -45,6 +46,7 @@ export function downloadRecord({ filter = null, items = 0, cards = [], targets, 
     items,
     cards: cards.map((card) => ({ id: card.id, title: card.title })),
     targets,
+    ownFiles,
     fileName
   };
 }
@@ -57,6 +59,7 @@ export function buildInfoText(record) {
     `Site build: ${record.site}${record.batch ? ` (batch ${record.batch.replace('_', '/')})` : ''}`,
     `Passive filter: ${filter}`,
     `Removals: ${record.cards.length ? record.cards.map((card) => card.title).join(', ') : 'none'}`,
+    ...(record.ownFiles?.length ? [`Built from your own game files: ${record.ownFiles.join(', ')}`] : []),
     'Rebuild it after every Deadlock update. Game files it was made from:',
     ...Object.entries(record.targets).map(([filePath, crc]) => `${filePath} CRC:${crc}`),
     ''
@@ -130,10 +133,16 @@ export function loadLastDownload() {
 //   'rebuild'  this site now has newer copies of some of them: a rebuild fixes it
 //   'wait'     the game changed them, but this site has not been updated yet
 // `changedPaths`: files the watcher reports as changed since this site was built (fresh status only).
-export function downloadFreshness(record, { targets = GAME_TARGETS, changedPaths = [] } = {}) {
+// Files built from the player's own game (`record.ownFiles`) are compared with the game's current CRC instead:
+// `liveCrcs` (path -> CRC of changed files, from a fresh status; null without one). Without a fresh status
+// their state is unknown and they count as current.
+export function downloadFreshness(record, { targets = GAME_TARGETS, changedPaths = [], liveCrcs = null } = {}) {
   if (!record) return null;
-  const entries = Object.entries(record.targets);
-  const newer = entries.filter(([filePath, crc]) => targets[filePath]?.crc !== crc).map(([filePath]) => filePath);
+  const own = new Set(record.ownFiles || []);
+  const entries = Object.entries(record.targets).filter(([filePath]) => !own.has(filePath));
+  const ownOld = Object.entries(record.targets).filter(([filePath, crc]) => own.has(filePath) && liveCrcs !== null
+    && (filePath in liveCrcs ? liveCrcs[filePath] : targets[filePath]?.crc) !== crc).map(([filePath]) => filePath);
+  const newer = [...entries.filter(([filePath, crc]) => targets[filePath]?.crc !== crc).map(([filePath]) => filePath), ...ownOld];
   if (newer.length) return { state: 'rebuild', gameBuild: record.gameBuild, files: newer };
   const changed = new Set(changedPaths);
   const waiting = entries.filter(([filePath]) => changed.has(filePath)).map(([filePath]) => filePath);

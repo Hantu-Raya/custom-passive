@@ -139,31 +139,43 @@ export function useDownloadFreshness(cardIds) {
 }
 
 const NPC_UNITS_PATH = 'scripts/npc_units.vdata_c';
+const EMPTY_PARTICLE_PATH = 'particles/generic/null.vpcf_c';
 export const OWN_FILES_HINT = 'This removal was built for an older game version. Add your game files to build it from your game now.';
 export const OWN_MISMATCH_REASON = 'Your game has changed this unit in a way this site does not know yet. It will be back after an update.';
 
-// The blocks once own-game mode is in play. `cards`: [{ id, unit, target }] (a target means the card patches
-// npc_units.vdata_c). `own`: { units: { unit: true | [keys] } } from src/lib/ownGame.js, or null.
-// - A card blocked only because npc_units changed (fresh status) is unblocked by the player's own file, or
-//   says that it can be.
-// - With the player's file loaded, a unit whose records differ from the reviewed pins is blocked.
+// The game files a card takes from the game besides npc_units: clips, whole files, overridden particles and the
+// empty particle they point at.
+export function cardGameFiles(card) {
+  const overrides = card.overrides || [];
+  return [...(card.clips || []).map((clip) => clip.path), ...(card.files || []).map((file) => file.path), ...overrides, ...(overrides.length ? [EMPTY_PARTICLE_PATH] : [])];
+}
+
+// The blocks once own-game mode is in play. `cards`: REMOVAL_EDITS (`target` means the card patches npc_units).
+// `own`: from src/lib/ownGame.js, or null: { units, covered?: [path], failed?: { path: message } } (covered and
+// failed come with the folder pick, which reads every file; the two-file pick reads npc_units only).
+// `folderPick`: this browser can take the whole folder, so any changed game file of a card can come from it.
+// - A card blocked only by changes the player's files can stand in for says so, and is unblocked once they do.
+// - With the player's files, a unit whose records differ from the pins, or a file that could not be patched, is off.
 // - Switched-off cards and unverified blocks stay.
-export function blocksWithOwnGame(availability, cards, own) {
+export function blocksWithOwnGame(availability, cards, own, { folderPick = false } = {}) {
   const blocked = { ...(availability?.blocked || {}) };
   const staleFiles = availability?.staleFiles || {};
   for (const card of cards) {
-    if (!card.target) continue;
     const files = staleFiles[card.id] || [];
-    const onlyNpcUnits = blocked[card.id] === STALE_REASON && files.length > 0 && files.every((file) => file === NPC_UNITS_PATH);
+    const stale = blocked[card.id] === STALE_REASON && files.length > 0;
+    const others = new Set(cardGameFiles(card));
     if (!own) {
-      if (onlyNpcUnits) blocked[card.id] = OWN_FILES_HINT;
+      if (stale && files.every((file) => (file === NPC_UNITS_PATH && card.target) || (folderPick && others.has(file)))) blocked[card.id] = OWN_FILES_HINT;
       continue;
     }
-    if (own.units[card.unit] !== true) {
+    const unitOff = card.target && own.units[card.unit] !== true;
+    const fileOff = [...others].some((file) => own.failed && file in own.failed);
+    if (unitOff || fileOff) {
       if (!blocked[card.id] || blocked[card.id] === STALE_REASON) blocked[card.id] = OWN_MISMATCH_REASON;
-    } else if (onlyNpcUnits) {
-      delete blocked[card.id];
+      continue;
     }
+    const covered = new Set(own.covered || []);
+    if (stale && files.every((file) => (file === NPC_UNITS_PATH && card.target) || covered.has(file))) delete blocked[card.id];
   }
   return blocked;
 }

@@ -10,11 +10,11 @@ import { buildCompressedCustomPassivePackage, buildCustomPassivePackage, OUTPUT_
 import { parseSource2Blocks, uncompressSource2Resource } from '../src/lib/source2BinaryKv3.js';
 import { KV3_EMPTY_STRING_ID, KV3_TYPE, walkBinaryKv3Strings } from '../src/lib/source2Kv3Walker.js';
 import { decompressLz4Block } from '../src/lib/lz4Block.js';
-import { lz4LiteralBlock, readClipScales, zeroScaleClip } from '../scripts/lib/zeroScaleClip.mjs';
+import { lz4LiteralBlock, readClipScales, zeroScaleClip } from '../src/lib/zeroScaleClip.js';
 import { compressSource2Resource, uncompressSource2ResourceZstd } from '../src/lib/source2ResourceCompression.js';
 import { abilitiesEditsFor, blankAbilitiesFields, loadRemovalUnits, buildRemovalFiles, buildTracerRemovalVdata, describeFilePaths, mergeIntoCustomPassiveVpk, patchAbilitiesInFiles, patchAbilitiesVdata, REMOVAL_EDITS, REMOVAL_ID_ALIASES } from '../src/lib/removalEdits.js';
 import { loadRemovalSelection, pickRemovalsForYes, REMOVAL_SELECTION_KEY } from '../src/lib/removalSelection.js';
-import { patchKv3Doubles } from '../scripts/lib/patchKv3Doubles.mjs';
+import { patchKv3Doubles } from '../src/lib/patchKv3Doubles.js';
 import { readVpk } from '../src/lib/vpkReader.js';
 import { writeVpk } from '../src/lib/vpkWriter.js';
 

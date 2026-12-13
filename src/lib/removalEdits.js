@@ -336,9 +336,12 @@ export function buildTracerRemovalVdata({ templateBytes, slots = loadedUnits().t
 // Applies the selected removals' npc_units edits, particle overrides and clip overrides. Returns
 // [{ path, bytes, compiled }]: npc_units.vdata_c comes back uncompressed (compiled: false) for the caller to
 // compress; each override (the stock empty particle, or a patched clip) is a compiled file as is (compiled: true). Abilities edits need the user's own file: see patchAbilitiesVdata.
-// `ownNpcUnits` ({ bytes, slots } from src/lib/ownGame.js): build npc_units.vdata_c from the player's own file and
-// the slots the shared rules found in it, instead of the site's template.
+// `ownNpcUnits` ({ bytes, slots, files? } from src/lib/ownGame.js): build npc_units.vdata_c from the player's own
+// file and the slots the shared rules found in it, and take any clip, material or empty particle in `files`
+// ({ path: { bytes } }, the folder pick) from the player's game too, instead of the site's templates.
 export async function buildRemovalFiles(selectedIds, loadTemplate = loadRemovalTemplate, { ownNpcUnits = null } = {}) {
+  const ownFile = (filePath) => ownNpcUnits?.files?.[filePath]?.bytes;
+  const load = async (target) => ownFile(target.vpkPath ?? target.path) || loadTemplate(target);
   const edits = REMOVAL_EDITS.filter((edit) => selectedIds.includes(edit.id));
   const unknown = selectedIds.filter((id) => !EDIT_BY_ID.has(id));
   if (unknown.length > 0) throw new Error(`Unknown removal: ${unknown.join(', ')}`);
@@ -364,14 +367,14 @@ export async function buildRemovalFiles(selectedIds, loadTemplate = loadRemovalT
   }
   const overrides = [...new Set(edits.flatMap((edit) => edit.overrides))];
   if (overrides.length > 0) {
-    const empty = new Uint8Array(await loadTemplate(EMPTY_PARTICLE_TARGET));
+    const empty = new Uint8Array(await load(EMPTY_PARTICLE_TARGET));
     for (const overridePath of overrides) files.push({ path: overridePath, bytes: empty, compiled: true });
   }
   for (const clip of edits.flatMap((edit) => edit.clips)) {
-    files.push({ path: clip.path, bytes: new Uint8Array(await loadTemplate(clip)), compiled: true });
+    files.push({ path: clip.path, bytes: new Uint8Array(await load(clip)), compiled: true });
   }
   for (const file of edits.flatMap((edit) => edit.files)) {
-    files.push({ path: file.path, bytes: new Uint8Array(await loadTemplate(file)), compiled: true });
+    files.push({ path: file.path, bytes: new Uint8Array(await load(file)), compiled: true });
   }
   return files;
 }

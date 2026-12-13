@@ -6,10 +6,10 @@
 // which stock clips encode as the bare type DOUBLE_ONE. Swapping that type byte for DOUBLE_ZERO changes no
 // size or offset. Only buffer 2 (which holds the types) is decompressed, patched and written back as a
 // literal-only LZ4 block; buffer 1, the blob section and every block before DATA stay byte-for-byte.
-import { toUint8Array } from '../../src/lib/bytes.js';
-import { parseSource2Blocks, rebuildSource2Resource } from '../../src/lib/source2BinaryKv3.js';
-import { KV3_TYPE, walkBinaryKv3Strings } from '../../src/lib/source2Kv3Walker.js';
-import { decompressLz4Block } from '../../src/lib/lz4Block.js';
+import { toUint8Array } from './bytes.js';
+import { parseSource2Blocks, rebuildSource2Resource } from './source2BinaryKv3.js';
+import { KV3_TYPE, walkBinaryKv3Strings } from './source2Kv3Walker.js';
+import { decompressLz4Block } from './lz4Block.js';
 
 const HEADER_SIZE = 120;
 const LZ4 = 1;

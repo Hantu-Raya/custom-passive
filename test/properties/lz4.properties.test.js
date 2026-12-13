@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { decompressLz4Block } from '../../src/lib/lz4Block.js';
-import { lz4LiteralBlock } from '../../scripts/lib/zeroScaleClip.mjs';
+import { lz4LiteralBlock } from '../../src/lib/zeroScaleClip.js';
 import { bytesEqual, check, fc } from './helpers/fc.js';
 import { lz4Encode } from './helpers/lz4.js';
 

@@ -5,7 +5,7 @@ import { useEffect, useRef, useState } from 'preact/hooks';
 import { describeAge, forgetGameFolder, loadGameFolder, loadLastBuild, saveGameFolder } from '../lib/buildHandoff.js';
 import { sha256Hex } from '../lib/bytes.js';
 import { downloadBytes } from '../lib/download.js';
-import { blocksWithOwnGame, gameAvailabilityOnce, useDownloadFreshness, useGameAvailability } from '../lib/gameStatus.js';
+import { blocksWithOwnGame, cardGameFiles, gameAvailabilityOnce, useDownloadFreshness, useGameAvailability } from '../lib/gameStatus.js';
 import { ABILITIES_TARGET, BUILD_INFO_PATH, buildInfoFile, downloadRecord, downloadTargets, freshnessText, parseBuildInfoTargets, readmeMember, saveLastDownload, withGameBuild } from '../lib/downloadInfo.js';
 import { abilitiesEditsFor, buildRemovalFiles, describeFilePaths, mergeIntoCustomPassiveVpk, patchAbilitiesInFiles, REMOVAL_EDITS, REMOVAL_ID_ALIASES } from '../lib/removalEdits.js';
 import { loadRemovalSelection, saveRemovalSelection } from '../lib/removalSelection.js';
@@ -23,10 +23,15 @@ const KNOWN_IDS = new Set(REMOVAL_EDITS.map((edit) => edit.id));
 const CARD_IDS = [...KNOWN_IDS];
 const NPC_UNITS_PATH = REMOVAL_EDITS.find((edit) => edit.target)?.target.vpkPath;
 
-// A download whose unit cards came from the player's own npc_units records that file's CRC, not the site's.
+// A download built from the player's own files records their CRCs, not the site's: npc_units for the unit cards,
+// and (folder pick) the clips, materials and empty particle the picked cards ship.
 function withOwnFiles(targets, pickedCards, own) {
-  if (!own || !pickedCards.some((card) => card.target)) return { targets, ownFiles: [] };
-  return { targets: { ...targets, [NPC_UNITS_PATH]: own.crc }, ownFiles: [NPC_UNITS_PATH] };
+  if (!own) return { targets, ownFiles: [] };
+  const shipped = new Set(pickedCards.flatMap(cardGameFiles));
+  const mine = Object.entries(own.files || {}).filter(([filePath]) => shipped.has(filePath) && filePath in targets);
+  const npc = pickedCards.some((card) => card.target) ? [[NPC_UNITS_PATH, own.crc]] : [];
+  const entries = [...npc, ...mine.map(([filePath, file]) => [filePath, file.crc])];
+  return { targets: { ...targets, ...Object.fromEntries(entries) }, ownFiles: entries.map(([filePath]) => filePath) };
 }
 // "Removals only" (no passive filter): its own VPK number so it never replaces a filter's pak03-pak05.
 const REMOVALS_ONLY = Object.freeze({ archiveName: withGameBuild(`removal_trooper_effects_${WEB_VERSION.batch}.7z`), memberName: 'pak06_dir.vpk' });
@@ -108,13 +113,17 @@ function useTemplateGate() {
 
 // Optional: the unit cards built from the player's own game files instead of the site's copy.
 function OwnGameFiles({ step, own, message, folderPick, savedFolder, onFolder, onReuseFolder, onTwoFiles, onDirectory, onArchive, onClear }) {
-  const mismatched = own ? REMOVAL_EDITS.filter((edit) => edit.target && own.units[edit.unit] !== true) : [];
+  const mismatched = own ? REMOVAL_EDITS.filter((edit) => (edit.target && own.units[edit.unit] !== true) || cardGameFiles(edit).some((file) => own.failed && file in own.failed)) : [];
   return (
     <section class="rmBlock rmOwn" aria-labelledby="rm-own-title" data-testid="own-game">
       <h2 class="rmBlockTitle" id="rm-own-title">Your game files <span class="rmOptional">Optional</span></h2>
       {own ? (
         <>
-          <p class="rmOwnText" data-testid="own-game-state">Unit removals are built from your game's unit data ({own.archiveName}{own.fromFolder ? ' in your Deadlock folder' : ''}).</p>
+          <p class="rmOwnText" data-testid="own-game-state">
+            {own.fromFolder
+              ? 'Removals are built from the files in your Deadlock folder: unit data, death animations and snow.'
+              : `Unit removals are built from your game's unit data (${own.archiveName}).`}
+          </p>
           {mismatched.length > 0 && (
             <p class="rmOwnText is-warn" data-testid="own-game-mismatch">Your game changed {mismatched.map((edit) => edit.title).join(', ')} in a way this site does not know yet, so {mismatched.length === 1 ? 'it is' : 'they are'} off until an update.</p>
           )}
@@ -253,7 +262,7 @@ export default function RemovalPage() {
   const [folderPick] = useState(() => typeof window !== 'undefined' && typeof window.showDirectoryPicker === 'function');
   const [savedFolder, setSavedFolder] = useState(null);
   const [twoFiles, setTwoFiles] = useState(false);
-  const blocked = blocksWithOwnGame(availability, REMOVAL_EDITS, own);
+  const blocked = blocksWithOwnGame(availability, REMOVAL_EDITS, own, { folderPick });
 
   // Once the handoff lookup found no Shop build and the template is verified, start from the automatic build.
   useEffect(() => {
@@ -391,7 +400,7 @@ export default function RemovalPage() {
     setBusy(true);
     try {
       // The build waits for the game check, so a card blocked by it is never built, even if the page was quick.
-      const off = blocksWithOwnGame(await gameAvailabilityOnce(CARD_IDS), REMOVAL_EDITS, own);
+      const off = blocksWithOwnGame(await gameAvailabilityOnce(CARD_IDS), REMOVAL_EDITS, own, { folderPick });
       const picked = [...selected].filter((id) => !off[id]);
       if (picked.length === 0) throw new Error('The removals you picked are off for now.');
       setStatus({ tone: 'quiet', text: 'Applying removals...' });

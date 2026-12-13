@@ -2,6 +2,9 @@
 // own-game mode: which records belong to each unit, where each effect's particle strings sit, and how to find the
 // string slots to blank in a compiled npc_units.vdata_c. How many slots each record has is pinned in
 // scripts/removalPins.json (`units.<unit>.<effect>`), not here.
+import { decompressLz4Block } from './lz4Block.js';
+import { patchKv3Doubles } from './patchKv3Doubles.js';
+import { uncompressSource2Resource } from './source2BinaryKv3.js';
 import { KV3_TYPE, walkBinaryKv3Strings } from './source2Kv3Walker.js';
 
 // Values that already draw nothing: there is nothing to remove.
@@ -178,4 +181,62 @@ export function unitsMatchingPins(pins, pinned) {
     result[unit.id] = bad.length === 0 ? true : bad;
   }
   return result;
+}
+
+// Snow (FILE_OVERRIDES in the generator). snow_carvers is replaced by a committed empty file of the same schema;
+// the two materials are stock with float parameters changed, nothing else.
+export const SNOW_CARVERS = 'scripts/snow_carvers.vdata_c';
+export const SNOW_CARVER_SCHEMA = 'CitadelSnowCarverDef_t';
+export const SNOW_VMAT = 'materials/dev/citadel_snow.vmat_c';
+export const SNOWFALL_VMAT = 'materials/dev/citadel_snowfall.vmat_c';
+export const MATERIAL_EDITS = Object.freeze({
+  [SNOW_VMAT]: Object.freeze({ g_flMaxHeight: -1.0e9, g_flMaxSnowDepth: 0.0 }),
+  [SNOWFALL_VMAT]: Object.freeze({ g_flFarClip: 1.0, g_flFlakeRadius: 0.0 })
+});
+
+// Materials carry a resource version (the uint16 after the header version 12) that the strict block parser refuses;
+// for reading only, a copy with it cleared parses the same way.
+function plain(resource) {
+  const copy = Uint8Array.from(resource);
+  const view = new DataView(copy.buffer);
+  if (view.getUint16(4, true) === 12) view.setUint16(6, 0, true);
+  return uncompressSource2Resource(copy, { decompressLz4: decompressLz4Block });
+}
+
+// The stored value of each float material parameter (m_floatParams[i] = { m_name, m_flValue }) -> { name: value }.
+export function materialFloats(resource) {
+  const bytes = plain(resource);
+  const names = new Map();
+  const slots = new Map();
+  walkBinaryKv3Strings(bytes, (node) => {
+    if (node.path.at(-1) === 'm_name' && node.path[0] === 'm_floatParams') names.set(node.path.slice(0, -1).join('/'), node.value);
+  }, {
+    onScalar: (node) => {
+      if (node.path.at(-1) === 'm_flValue' && node.path[0] === 'm_floatParams' && node.type === KV3_TYPE.DOUBLE) slots.set(node.path.slice(0, -1).join('/'), node.slotOffset);
+    }
+  });
+  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  const out = {};
+  for (const [key, name] of names) if (slots.has(key)) out[name] = view.getFloat64(slots.get(key), true);
+  return out;
+}
+
+// A stock snow material with MATERIAL_EDITS applied, found by name in the player's own file.
+export function patchSnowMaterial(filePath, stock) {
+  const edits = MATERIAL_EDITS[filePath];
+  if (!edits) throw new Error(`${filePath} is not a patched material`);
+  const floats = materialFloats(stock);
+  return patchKv3Doubles(stock, Object.entries(edits).map(([name, to]) => {
+    if (!(name in floats)) throw new Error(`${filePath} has no ${name}`);
+    return { name, from: floats[name], to };
+  }));
+}
+
+// The stock snow_carvers.vdata_c still has the schema the committed empty file was compiled from.
+export function isSnowCarverFile(stock) {
+  let found = false;
+  walkBinaryKv3Strings(plain(stock), (node) => {
+    if (node.path.length === 1 && node.path[0] === 'generic_data_type' && node.value === SNOW_CARVER_SCHEMA) found = true;
+  });
+  return found;
 }

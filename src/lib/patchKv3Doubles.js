@@ -2,7 +2,7 @@
 // way snow_lite/build.py in Deadlock-mods-collection does: decompress, replace each double found by its stock value,
 // and write DATA back uncompressed (method 0, what resourcecompiler itself writes for small files). Later blocks keep
 // 16-byte alignment; their offsets and the file size are fixed.
-import { decompressLz4Block } from '../../src/lib/lz4Block.js';
+import { decompressLz4Block } from './lz4Block.js';
 
 const KV3_V5_MAGIC = 0x4b563305; // "\x053VK"
 const KV3_V5_HEADER = 120;

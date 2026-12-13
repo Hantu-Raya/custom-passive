@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { DEADLOCK_ITEMS } from '../src/data/deadlockItems.generated.js';
 import { GAMEBANANA_MOD_SOURCE, GAMEBANANA_PRESET_SOURCES, REQUIRED_GAMEBANANA_TEMPLATE_SOURCE } from '../src/data/gamebananaSources.generated.js';
+import { SITE_GAME_BUILD } from '../src/lib/downloadInfo.js';
 import { PRESET_TEMPLATE_IDS, PRESET_TEMPLATES, REQUIRED_GAMEBANANA_TEMPLATE, getPresetTemplate } from '../src/lib/presetTemplates.js';
 
 const ALL_ITEM_IDS = DEADLOCK_ITEMS.map((item) => item.id).sort();
@@ -11,7 +12,8 @@ function dateTagFromFile(fileName) {
 }
 
 function assertCurrentSource(preset, source) {
-  assert.equal(preset.archiveOutputFileName, source.archiveOutputFileName);
+  // The batch's name with the game version the site was built for: name.7z -> name_game<build>.7z
+  assert.equal(preset.archiveOutputFileName, source.archiveOutputFileName.replace(/\.7z$/, `_game${SITE_GAME_BUILD}.7z`));
   assert.equal(preset.sourceArchive.fileName, source.fileName);
   assert.equal(preset.sourceArchive.sha256, source.sha256);
   assert.equal(preset.templateSha256, source.templateSha256);

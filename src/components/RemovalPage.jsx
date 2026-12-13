@@ -5,7 +5,8 @@ import { useEffect, useRef, useState } from 'preact/hooks';
 import { describeAge, loadLastBuild } from '../lib/buildHandoff.js';
 import { sha256Hex } from '../lib/bytes.js';
 import { downloadBytes } from '../lib/download.js';
-import { gameAvailabilityOnce, useGameAvailability } from '../lib/gameStatus.js';
+import { gameAvailabilityOnce, useDownloadFreshness, useGameAvailability } from '../lib/gameStatus.js';
+import { ABILITIES_TARGET, BUILD_INFO_PATH, buildInfoFile, downloadRecord, downloadTargets, freshnessText, parseBuildInfoTargets, readmeMember, saveLastDownload, withGameBuild } from '../lib/downloadInfo.js';
 import { abilitiesEditsFor, buildRemovalFiles, describeFilePaths, mergeIntoCustomPassiveVpk, patchAbilitiesInFiles, REMOVAL_EDITS, REMOVAL_ID_ALIASES } from '../lib/removalEdits.js';
 import { loadRemovalSelection, saveRemovalSelection } from '../lib/removalSelection.js';
 import { readVpk } from '../lib/vpkReader.js';
@@ -21,7 +22,8 @@ import { createTemplateGateFlow } from '../lib/templateGateFlow.js';
 const KNOWN_IDS = new Set(REMOVAL_EDITS.map((edit) => edit.id));
 const CARD_IDS = [...KNOWN_IDS];
 // "Removals only" (no passive filter): its own VPK number so it never replaces a filter's pak03-pak05.
-const REMOVALS_ONLY = Object.freeze({ archiveName: `removal_trooper_effects_${WEB_VERSION.batch}.7z`, memberName: 'pak06_dir.vpk' });
+const REMOVALS_ONLY = Object.freeze({ archiveName: withGameBuild(`removal_trooper_effects_${WEB_VERSION.batch}.7z`), memberName: 'pak06_dir.vpk' });
+const withoutInfo = (paths) => paths.filter((filePath) => filePath !== BUILD_INFO_PATH);
 
 // No Shop build yet, template verified: Removal builds abilities.vdata_c itself from the Shop's saved picks
 // on the Shop's saved preset (its template carries that preset's behavior). Without saved picks it warns, uses
@@ -192,6 +194,7 @@ export default function RemovalPage() {
   const [autoMode, setAutoMode] = useState('filter');
   const gate = useTemplateGate();
   const availability = useGameAvailability(CARD_IDS);
+  const freshness = useDownloadFreshness(CARD_IDS);
   const blocked = availability?.blocked || {};
 
   // Once the handoff lookup found no Shop build and the template is verified, start from the automatic build.
@@ -260,8 +263,9 @@ export default function RemovalPage() {
       // Override particles are stock compiled files already; only npc_units.vdata_c needs compressing.
       const files = await Promise.all(built.map(async (file) => ({ path: file.path, bytes: file.compiled ? file.bytes : await compressSource2Resource(file.bytes) })));
       const abilityEdits = abilitiesEditsFor(picked);
+      const pickedCards = REMOVAL_EDITS.filter((edit) => picked.includes(edit.id));
       if (source.origin === 'auto') {
-        await buildAutomatic({ files, abilityEdits, writeVpk, writeSevenZipArchive });
+        await buildAutomatic({ files, abilityEdits, pickedCards, writeVpk, writeSevenZipArchive });
         return;
       }
       // Effects set in abilities.vdata_c (the Walker's gun) are blanked in the user's own copy, which then replaces it.
@@ -269,17 +273,33 @@ export default function RemovalPage() {
         const { readVpk } = await import('../lib/vpkReader.js');
         files.push(await patchAbilitiesInFiles(readVpk(source.vpkBytes), abilityEdits));
       }
-      const merged = mergeIntoCustomPassiveVpk({ vpkBytes: source.vpkBytes, files });
+      // The upload's own build file names the game files its filter came from; keep that, the rest is ours.
+      const { readVpk: readUploaded } = await import('../lib/vpkReader.js');
+      const uploadedInfo = readUploaded(source.vpkBytes).find((file) => file.path === BUILD_INFO_PATH);
+      const uploadedFilter = uploadedInfo ? parseBuildInfoTargets(uploadedInfo.bytes)[ABILITIES_TARGET] : undefined;
+      const record = downloadRecord({
+        filter: source.presetLabel || 'your own build',
+        items: source.selectedCount || 0,
+        cards: pickedCards,
+        targets: { ...downloadTargets({ cards: pickedCards }), ...(uploadedFilter ? { [ABILITIES_TARGET]: uploadedFilter } : {}) },
+        fileName: source.fileName,
+        site: WEB_VERSION.commit,
+        batch: WEB_VERSION.batch
+      });
+      const merged = mergeIntoCustomPassiveVpk({ vpkBytes: source.vpkBytes, files: [...files, buildInfoFile(record)] });
       const pak = writeVpk(merged.files);
       // Keep the Shop's file name so the result drops in where the original went.
       const outputFileName = source.fileName;
       const outputBytes = source.archiveName
-        ? await writeSevenZipArchive({ archiveFileName: outputFileName, memberFileName: source.memberName, memberBytes: pak })
+        ? await writeSevenZipArchive({ archiveFileName: outputFileName, memberFileName: source.memberName, memberBytes: pak, extraMembers: [readmeMember(record, source.memberName)] })
         : pak;
       downloadBytes(outputFileName, outputBytes);
+      saveLastDownload(record);
+      const replaced = withoutInfo(merged.replaced);
+      const keptPaths = withoutInfo(merged.keptPaths);
       const added = files.map((file) => file.path).filter((filePath) => !merged.replaced.includes(filePath));
-      const changes = [added.length && `adds ${describeFilePaths(added)}`, merged.replaced.length && `replaces ${describeFilePaths(merged.replaced)}`].filter(Boolean).join(' and ');
-      const kept = merged.keptPaths.length > 0 ? ` keeps ${describeFilePaths(merged.keptPaths)} and` : '';
+      const changes = [added.length && `adds ${describeFilePaths(added)}`, replaced.length && `replaces ${describeFilePaths(replaced)}`].filter(Boolean).join(' and ');
+      const kept = keptPaths.length > 0 ? ` keeps ${describeFilePaths(keptPaths)} and` : '';
       const placement = source.archiveName ? `Extract ${source.memberName} into addons.` : 'Put it in addons.';
       setStatus({ tone: 'done', text: `Built ${outputFileName}: ${source.memberName}${kept} ${changes} (${outputBytes.byteLength.toLocaleString()} bytes). ${placement}` });
     } catch (error) {
@@ -290,7 +310,7 @@ export default function RemovalPage() {
   }
 
   // The automatic build: the Shop's abilities.vdata_c for the saved picks plus the removals, or the removals only.
-  async function buildAutomatic({ files, abilityEdits, writeVpk, writeSevenZipArchive }) {
+  async function buildAutomatic({ files, abilityEdits, pickedCards, writeVpk, writeSevenZipArchive }) {
     const removalsOnly = removalsOnlyBuild(source, autoMode);
     let vpkFiles = files;
     if (!removalsOnly) {
@@ -302,8 +322,25 @@ export default function RemovalPage() {
     }
     const archiveName = removalsOnly ? REMOVALS_ONLY.archiveName : source.archiveName;
     const memberName = removalsOnly ? REMOVALS_ONLY.memberName : source.memberName;
-    const archive = await writeSevenZipArchive({ archiveFileName: archiveName, memberFileName: memberName, memberBytes: writeVpk(vpkFiles) });
+    // Removals only: the hero card's abilities edits are left out, so it doesn't depend on that file.
+    const cards = removalsOnly ? pickedCards.map((card) => ({ ...card, abilities: [] })) : pickedCards;
+    const record = downloadRecord({
+      filter: removalsOnly ? null : source.presetLabel,
+      items: removalsOnly ? 0 : source.picks.ids.length,
+      cards: pickedCards,
+      targets: downloadTargets({ filter: !removalsOnly, cards }),
+      fileName: archiveName,
+      site: WEB_VERSION.commit,
+      batch: WEB_VERSION.batch
+    });
+    const archive = await writeSevenZipArchive({
+      archiveFileName: archiveName,
+      memberFileName: memberName,
+      memberBytes: writeVpk([...vpkFiles, buildInfoFile(record)]),
+      extraMembers: [readmeMember(record, memberName)]
+    });
     downloadBytes(archiveName, archive);
+    saveLastDownload(record);
     const contents = removalsOnly
       ? `${describeFilePaths(files.map((file) => file.path))} only, no passive filter`
       : `the ${source.presetLabel} filter (${source.picks.ids.length} items)${files.length > 0 ? ` and ${describeFilePaths(files.map((file) => file.path))}` : ''}`;
@@ -335,6 +372,14 @@ export default function RemovalPage() {
           <button data-testid="removal-build" class="rmBuild" type="button" disabled={Boolean(blocker)} onClick={onBuild}>Build &amp; download</button>
           <span class="rmWhy">{blocker && !busy ? blocker : ''}</span>
         </div>
+        {freshnessText(freshness) && (
+          <p class="rmFreshness" data-testid="download-freshness">
+            {freshnessText(freshness)}
+            {freshness.state === 'rebuild' && (
+              <button type="button" data-testid="download-rebuild" disabled={Boolean(blocker)} onClick={onBuild}>Rebuild</button>
+            )}
+          </p>
+        )}
         <p data-testid="removal-status" role="status" class={`rmStatus is-${status.tone}`}>
           {status.tone === 'done' && <b class="rmDone">Done</b>}
           {status.text}

@@ -3,6 +3,11 @@
 import { PRESET_TEMPLATES, REQUIRED_GAMEBANANA_TEMPLATE } from '../lib/presetTemplates.js';
 import { WEB_VERSION, formatBatch, formatBuildDate } from '../lib/webVersion.js';
 import { isWebCheckBusy } from '../lib/templateGateFlow.js';
+import { freshnessText } from '../lib/downloadInfo.js';
+import { useDownloadFreshness } from '../lib/gameStatus.js';
+import { REMOVAL_EDITS } from '../lib/removalEdits.js';
+
+const CARD_IDS = REMOVAL_EDITS.map((edit) => edit.id);
 
 export const WEB_CHECK_STATES = Object.freeze({
   idle: { tone: 'idle', label: 'Not checked yet' },
@@ -43,6 +48,8 @@ export default function TemplateGate({
 }) {
   const webState = WEB_CHECK_STATES[webCheck.status];
   const hasPreset = Boolean(selectedPresetTemplate);
+  // Returning players land here when a new batch or the 12-hour check sends them back: say if their download is old.
+  const freshnessLine = freshnessText(useDownloadFreshness(CARD_IDS));
   return (
     <div class="template-gate-backdrop" data-testid="template-gate">
       <section class="template-gate-dialog" role="dialog" aria-modal="true" aria-labelledby="template-gate-heading">
@@ -140,6 +147,7 @@ export default function TemplateGate({
             </div>
             <WebRefreshButton class="template-gate-refresh" testId="template-gate-refresh" webCheck={webCheck} onRefresh={onRefresh} />
           </div>
+          {freshnessLine && <p class="template-gate-freshness" data-testid="template-gate-freshness">{freshnessLine}</p>}
           <p class="template-gate-status" data-testid="template-gate-status" aria-live="polite">{status}</p>
         </div>
       </section>

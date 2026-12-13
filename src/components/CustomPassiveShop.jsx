@@ -6,7 +6,8 @@ import { filterItems, filterSlug, flattenFilters } from '../lib/shopFilterSelect
 import { downloadBytes } from '../lib/download.js';
 import { saveLastBuild } from '../lib/buildHandoff.js';
 import { REMOVAL_EDITS, REMOVAL_ID_ALIASES } from '../lib/removalEdits.js';
-import { useGameAvailability } from '../lib/gameStatus.js';
+import { useDownloadFreshness, useGameAvailability } from '../lib/gameStatus.js';
+import { buildInfoFile, downloadRecord, downloadTargets, freshnessText, readmeMember, saveLastDownload } from '../lib/downloadInfo.js';
 import { pickRemovalsForYes } from '../lib/removalSelection.js';
 import { SHOP_SELECTION_KEY, loadShopPresetId, storeShopPresetId } from '../lib/shopStorage.js';
 import PageSwitch from './PageSwitch.jsx';
@@ -835,6 +836,8 @@ function BuildDownloadPanel({
   removalPrompt
 }) {
   const [showPresetDetails, setShowPresetDetails] = useState(false);
+  const freshness = useDownloadFreshness(REMOVAL_CARD_IDS);
+  const freshnessLine = freshnessText(freshness);
 
   return (
     <aside class="build-panel" aria-label="Build panel">
@@ -898,6 +901,14 @@ function BuildDownloadPanel({
         </div>
       </div>
       <p class="build-status" role="status" title={status}>{status}</p>
+      {freshnessLine && (
+        <p class="build-freshness" data-testid="download-freshness">
+          {freshnessLine}
+          {freshness.state === 'rebuild' && (
+            <button type="button" data-testid="download-rebuild" disabled={!templateReady} onClick={onBuild}>Rebuild</button>
+          )}
+        </p>
+      )}
       {removalReady && (
         <a class="build-removal-link" data-testid="build-removal-link" href={`${import.meta.env.BASE_URL}removal/`}>Add removals →</a>
       )}
@@ -1517,7 +1528,16 @@ export default function CustomPassiveShop() {
         selectedItemIds,
         offsets: buildTemplate.offsets
       });
-      const pak = writeVpk(files);
+      // What the download was made from: a file inside the VPK, a README beside it, and this browser's record.
+      const record = downloadRecord({
+        filter: selectedPresetTemplate.label,
+        items: builtItemIds.length,
+        targets: downloadTargets({ filter: true }),
+        fileName: selectedPresetTemplate.archiveOutputFileName,
+        site: WEB_VERSION.commit,
+        batch: WEB_VERSION.batch
+      });
+      const pak = writeVpk([...files, buildInfoFile(record)]);
       const handoff = {
         archiveFileName: selectedPresetTemplate.archiveOutputFileName,
         memberFileName: selectedPresetTemplate.outputFileName,
@@ -1539,9 +1559,11 @@ export default function CustomPassiveShop() {
       const archive = await writeSevenZipArchive({
         archiveFileName: selectedPresetTemplate.archiveOutputFileName,
         memberFileName: selectedPresetTemplate.outputFileName,
-        memberBytes: pak
+        memberBytes: pak,
+        extraMembers: [readmeMember(record, selectedPresetTemplate.outputFileName)]
       });
       downloadBytes(selectedPresetTemplate.archiveOutputFileName, archive);
+      saveLastDownload(record);
       setStatus(`Built ${selectedPresetTemplate.archiveOutputFileName} from ${selectedPresetTemplate.label}; extract ${selectedPresetTemplate.outputFileName} into addons (${builtItemIds.length} selected, ${archive.byteLength.toLocaleString()} bytes).${fallbackNote}`);
       // Keep this exact VPK for the Removal page; a browser without IndexedDB just skips the link.
       setRemovalReady(!fallbackNote && await saveLastBuild(handoff));

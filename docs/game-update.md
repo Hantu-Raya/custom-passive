@@ -116,5 +116,7 @@ The watcher runs as soon as the label is added and lists the card in `disabledCa
 - If the status is more than 3 hours old and GameTracking shows a newer game build than the site was built for, every card is off until the status is fresh again.
 - If neither the status nor GameTracking can be reached, Removal says it could not check, and builds are allowed.
 - The Shop is never blocked. Its verification panel gains a "Game" row and a note when the game has changed since its filter was built.
+- Every download names the game version it was made for: in the archive name (`..._game6913.7z`), in `custom_passive_build.txt` inside the VPK (which also lists the game files it was made from), and in `README.txt` beside it. The page keeps the same record in the browser.
+- On a later visit, if this site now has newer copies of files the last download carries, the Shop, Removal and the Template gate say "Your last download was made for game version N. The game has changed files it carries since. Rebuild it.", with a Rebuild button on the Shop and on Removal. If the game changed those files and this site has not been updated yet, the line says to wait for the update instead.
 
 Card ids: `trooper-effects`, `guardian-effects`, `walker-effects`, `shrine-effects`, `patron-effects`, `jungle-effects`, `mid-boss-effects`, `hero-effects`, `snow`.

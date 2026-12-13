@@ -10,6 +10,7 @@ import { uncompressSource2Resource } from '../src/lib/source2BinaryKv3.js';
 import { readVpk } from '../src/lib/vpkReader.js';
 import { requiredTemplateArchive } from './helpers/templateArchive.js';
 import { mockGameStatus } from './helpers/gameStatus.js';
+import { withoutBuildInfo } from './helpers/downloadInfo.js';
 
 const FIXTURE_BASE = new URL('./fixtures/deadlock-api/', import.meta.url);
 const HEROES = JSON.parse(await readFile(new URL('heroes.json', FIXTURE_BASE), 'utf8'));
@@ -194,7 +195,7 @@ test('Popular failure never guesses cards and browser build/download still prese
   expect(download.suggestedFilename()).toBe(preset.archiveOutputFileName);
   const bytes = new Uint8Array(await readFile(await download.path()));
   const vpk = await extractArchiveMember(bytes, 'download.7z', preset.outputFileName);
-  const files = readVpk(vpk);
+  const files = withoutBuildInfo(readVpk(vpk), { list: true });
   expect(files.map((file) => file.path)).toEqual(['scripts/abilities.vdata_c']);
   const data = uncompressSource2Resource(files[0].bytes, { decompressZstd: zstdDecompressSync });
   expect([...readPassiveFlagTemplate(data, DEADLOCK_ITEMS.map((item) => item.id)).selectedItemIds].sort()).toEqual(ids);

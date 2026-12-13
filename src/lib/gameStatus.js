@@ -65,8 +65,17 @@ export function gameAvailability({ status, gtBuild = null, cardIds, builds = GAM
     notice,
     checked: fresh || gtBuild !== null,
     changedPaths: fresh ? (status.changes || []).map((change) => change.path) : [],
+    // Fresh status only: the changed files behind each stale card, and the game's current CRC of each changed file.
+    staleFiles: fresh ? staleFilesByCard(status.changes || []) : {},
+    liveCrcs: fresh ? Object.fromEntries((status.changes || []).map((change) => [change.path, change.now?.crc ?? null])) : null,
     shop: { stale: shopStale, upstream, builtFor: builds.presets ?? builds.data ?? null, liveBuild }
   };
+}
+
+function staleFilesByCard(changes) {
+  const byCard = {};
+  for (const change of changes) for (const id of change.cards || []) (byCard[id] ||= []).push(change.path);
+  return byCard;
 }
 
 async function fetchText(url, fetchImpl) {
@@ -126,5 +135,35 @@ export function useDownloadFreshness(cardIds) {
     return () => window.removeEventListener(SAVED_EVENT, load);
   }, []);
   if (!availability) return null;
-  return downloadFreshness(record, { changedPaths: availability.changedPaths });
+  return downloadFreshness(record, { changedPaths: availability.changedPaths, liveCrcs: availability.liveCrcs });
+}
+
+const NPC_UNITS_PATH = 'scripts/npc_units.vdata_c';
+export const OWN_FILES_HINT = 'This removal was built for an older game version. Add your game files to build it from your game now.';
+export const OWN_MISMATCH_REASON = 'Your game has changed this unit in a way this site does not know yet. It will be back after an update.';
+
+// The blocks once own-game mode is in play. `cards`: [{ id, unit, target }] (a target means the card patches
+// npc_units.vdata_c). `own`: { units: { unit: true | [keys] } } from src/lib/ownGame.js, or null.
+// - A card blocked only because npc_units changed (fresh status) is unblocked by the player's own file, or
+//   says that it can be.
+// - With the player's file loaded, a unit whose records differ from the reviewed pins is blocked.
+// - Switched-off cards and unverified blocks stay.
+export function blocksWithOwnGame(availability, cards, own) {
+  const blocked = { ...(availability?.blocked || {}) };
+  const staleFiles = availability?.staleFiles || {};
+  for (const card of cards) {
+    if (!card.target) continue;
+    const files = staleFiles[card.id] || [];
+    const onlyNpcUnits = blocked[card.id] === STALE_REASON && files.length > 0 && files.every((file) => file === NPC_UNITS_PATH);
+    if (!own) {
+      if (onlyNpcUnits) blocked[card.id] = OWN_FILES_HINT;
+      continue;
+    }
+    if (own.units[card.unit] !== true) {
+      if (!blocked[card.id] || blocked[card.id] === STALE_REASON) blocked[card.id] = OWN_MISMATCH_REASON;
+    } else if (onlyNpcUnits) {
+      delete blocked[card.id];
+    }
+  }
+  return blocked;
 }

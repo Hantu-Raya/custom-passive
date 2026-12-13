@@ -125,6 +125,14 @@ button, input { font: inherit; color: inherit; }
 .rmBuild:hover:not(:disabled) { color: var(--accentText); }
 .rmBuild:disabled { color: var(--w40); cursor: default; }
 .rmWhy { min-height: 18px; font-size: 14px; color: var(--w67); }
+.rmOptional { margin-left: 8px; font-size: 12px; letter-spacing: 1px; color: var(--w53); }
+.rmOwnText { margin: 0 0 10px; font-size: 14px; line-height: 1.35; color: var(--w67); }
+.rmOwnText b { color: var(--w87); font-weight: 600; }
+.rmOwnText.is-warn, .rmOwnText.is-error { color: #FF8A5C; }
+.rmOwnButton { position: relative; display: inline-flex; align-items: center; padding: 6px 14px; border: 1px solid var(--w53); border-radius: 999px; background: transparent; color: var(--w87); font: inherit; font-size: 14px; cursor: pointer; }
+.rmOwnButton:hover { border-color: var(--w87); }
+.rmOwnButton input { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
+.rmOwnLink { margin-left: 10px; padding: 0; border: 0; background: none; color: var(--w60); font: inherit; font-size: 13px; text-decoration: underline; cursor: pointer; }
 .rmFreshness { margin: 10px 0 0; font-size: 14px; line-height: 1.35; color: #FF8A5C; }
 .rmFreshness button { margin-left: 8px; padding: 2px 12px; border: 1px solid #FF8A5C99; border-radius: 999px; background: transparent; color: #FF8A5C; font: inherit; cursor: pointer; }
 .rmFreshness button:disabled { opacity: .5; cursor: default; }

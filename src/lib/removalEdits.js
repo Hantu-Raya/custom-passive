@@ -336,7 +336,9 @@ export function buildTracerRemovalVdata({ templateBytes, slots = loadedUnits().t
 // Applies the selected removals' npc_units edits, particle overrides and clip overrides. Returns
 // [{ path, bytes, compiled }]: npc_units.vdata_c comes back uncompressed (compiled: false) for the caller to
 // compress; each override (the stock empty particle, or a patched clip) is a compiled file as is (compiled: true). Abilities edits need the user's own file: see patchAbilitiesVdata.
-export async function buildRemovalFiles(selectedIds, loadTemplate = loadRemovalTemplate) {
+// `ownNpcUnits` ({ bytes, slots } from src/lib/ownGame.js): build npc_units.vdata_c from the player's own file and
+// the slots the shared rules found in it, instead of the site's template.
+export async function buildRemovalFiles(selectedIds, loadTemplate = loadRemovalTemplate, { ownNpcUnits = null } = {}) {
   const edits = REMOVAL_EDITS.filter((edit) => selectedIds.includes(edit.id));
   const unknown = selectedIds.filter((id) => !EDIT_BY_ID.has(id));
   if (unknown.length > 0) throw new Error(`Unknown removal: ${unknown.join(', ')}`);
@@ -350,6 +352,12 @@ export async function buildRemovalFiles(selectedIds, loadTemplate = loadRemovalT
   }
   const files = [];
   for (const { target, edits: group } of byTarget.values()) {
+    if (ownNpcUnits && target.vpkPath === NPC_UNITS_TARGET.vpkPath) {
+      const bytes = new Uint8Array(ownNpcUnits.bytes);
+      for (const edit of group) blankStringSlots(bytes, Object.values(ownNpcUnits.slots[edit.unit] || {}).flat());
+      files.push({ path: target.vpkPath, bytes, compiled: false });
+      continue;
+    }
     const bytes = new Uint8Array(await loadTemplate(target));
     for (const edit of group) edit.patch(bytes);
     files.push({ path: target.vpkPath, bytes, compiled: false });

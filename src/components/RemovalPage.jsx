@@ -5,7 +5,7 @@ import { useEffect, useRef, useState } from 'preact/hooks';
 import { describeAge, loadLastBuild } from '../lib/buildHandoff.js';
 import { sha256Hex } from '../lib/bytes.js';
 import { downloadBytes } from '../lib/download.js';
-import { gameAvailabilityOnce, useDownloadFreshness, useGameAvailability } from '../lib/gameStatus.js';
+import { blocksWithOwnGame, gameAvailabilityOnce, useDownloadFreshness, useGameAvailability } from '../lib/gameStatus.js';
 import { ABILITIES_TARGET, BUILD_INFO_PATH, buildInfoFile, downloadRecord, downloadTargets, freshnessText, parseBuildInfoTargets, readmeMember, saveLastDownload, withGameBuild } from '../lib/downloadInfo.js';
 import { abilitiesEditsFor, buildRemovalFiles, describeFilePaths, mergeIntoCustomPassiveVpk, patchAbilitiesInFiles, REMOVAL_EDITS, REMOVAL_ID_ALIASES } from '../lib/removalEdits.js';
 import { loadRemovalSelection, saveRemovalSelection } from '../lib/removalSelection.js';
@@ -21,6 +21,13 @@ import { createTemplateGateFlow } from '../lib/templateGateFlow.js';
 
 const KNOWN_IDS = new Set(REMOVAL_EDITS.map((edit) => edit.id));
 const CARD_IDS = [...KNOWN_IDS];
+const NPC_UNITS_PATH = REMOVAL_EDITS.find((edit) => edit.target)?.target.vpkPath;
+
+// A download whose unit cards came from the player's own npc_units records that file's CRC, not the site's.
+function withOwnFiles(targets, pickedCards, own) {
+  if (!own || !pickedCards.some((card) => card.target)) return { targets, ownFiles: [] };
+  return { targets: { ...targets, [NPC_UNITS_PATH]: own.crc }, ownFiles: [NPC_UNITS_PATH] };
+}
 // "Removals only" (no passive filter): its own VPK number so it never replaces a filter's pak03-pak05.
 const REMOVALS_ONLY = Object.freeze({ archiveName: withGameBuild(`removal_trooper_effects_${WEB_VERSION.batch}.7z`), memberName: 'pak06_dir.vpk' });
 const withoutInfo = (paths) => paths.filter((filePath) => filePath !== BUILD_INFO_PATH);
@@ -97,6 +104,39 @@ function useTemplateGate() {
   }));
   const [gate, setGate] = useState(flow.getState);
   return { ...gate, onTemplateFile: flow.onTemplateFile, onRefresh: flow.onRefresh };
+}
+
+// Optional: the unit cards built from the player's own game files instead of the site's copy.
+function OwnGameFiles({ step, own, message, onDirectory, onArchive, onClear }) {
+  const mismatched = own ? REMOVAL_EDITS.filter((edit) => edit.target && own.units[edit.unit] !== true) : [];
+  return (
+    <section class="rmBlock rmOwn" aria-labelledby="rm-own-title" data-testid="own-game">
+      <h2 class="rmBlockTitle" id="rm-own-title">Your game files <span class="rmOptional">Optional</span></h2>
+      {own ? (
+        <>
+          <p class="rmOwnText" data-testid="own-game-state">Unit removals are built from your game's unit data ({own.archiveName}).</p>
+          {mismatched.length > 0 && (
+            <p class="rmOwnText is-warn" data-testid="own-game-mismatch">Your game changed {mismatched.map((edit) => edit.title).join(', ')} in a way this site does not know yet, so {mismatched.length === 1 ? 'it is' : 'they are'} off until an update.</p>
+          )}
+          <button type="button" class="rmOwnButton" data-testid="own-game-clear" onClick={onClear}>Stop using them</button>
+        </>
+      ) : (
+        <>
+          <p class="rmOwnText" data-testid="own-game-step">
+            {step
+              ? <>Now pick <b>{step.archiveName}</b> from the same folder. Only the unit data is read from it.</>
+              : <>Build the unit removals from your own game, so they match it even right after a Deadlock update. Pick <b>pak01_dir.vpk</b> from <b>Deadlock\game\citadel</b>. Files stay in this browser.</>}
+          </p>
+          <label class="rmOwnButton">
+            <input type="file" accept=".vpk" data-testid={step ? 'own-game-archive' : 'own-game-dir'} onChange={(event) => { const file = event.currentTarget.files[0]; event.currentTarget.value = ''; (step ? onArchive : onDirectory)(file); }} />
+            {step ? `Pick ${step.archiveName}` : 'Pick pak01_dir.vpk'}
+          </label>
+          {step && <button type="button" class="rmOwnLink" onClick={onClear}>Start over</button>}
+        </>
+      )}
+      {message && <p class="rmOwnText is-error" data-testid="own-game-error" role="alert">{message}</p>}
+    </section>
+  );
 }
 
 function buildBlocker(source, selected, busy, blocked = {}) {
@@ -195,7 +235,12 @@ export default function RemovalPage() {
   const gate = useTemplateGate();
   const availability = useGameAvailability(CARD_IDS);
   const freshness = useDownloadFreshness(CARD_IDS);
-  const blocked = availability?.blocked || {};
+  // Own-game mode: npc_units.vdata_c from the player's pak01 (src/lib/ownGame.js). `ownStep`: the directory read,
+  // waiting for the archive; `own`: the checked file.
+  const [ownStep, setOwnStep] = useState(null);
+  const [own, setOwn] = useState(null);
+  const [ownMessage, setOwnMessage] = useState(null);
+  const blocked = blocksWithOwnGame(availability, REMOVAL_EDITS, own);
 
   // Once the handoff lookup found no Shop build and the template is verified, start from the automatic build.
   useEffect(() => {
@@ -232,6 +277,37 @@ export default function RemovalPage() {
     });
   }
 
+  async function takeOwnDirectory(file) {
+    if (!file) return;
+    setOwnMessage(null);
+    try {
+      const { readOwnDirectory } = await import('../lib/ownGame.js');
+      const step = await readOwnDirectory(file);
+      setOwn(null);
+      setOwnStep(step);
+    } catch (error) {
+      setOwnMessage(error?.message || String(error));
+    }
+  }
+
+  async function takeOwnArchive(file) {
+    if (!file || !ownStep) return;
+    setOwnMessage(null);
+    try {
+      const { readOwnNpcUnits } = await import('../lib/ownGame.js');
+      setOwn(await readOwnNpcUnits(ownStep, file));
+      setOwnStep(null);
+    } catch (error) {
+      setOwnMessage(error?.message || String(error));
+    }
+  }
+
+  function clearOwn() {
+    setOwn(null);
+    setOwnStep(null);
+    setOwnMessage(null);
+  }
+
   async function takeFile(file) {
     if (!file) return;
     setStatus({ tone: 'quiet', text: `Reading ${file.name}...` });
@@ -250,7 +326,7 @@ export default function RemovalPage() {
     setBusy(true);
     try {
       // The build waits for the game check, so a card blocked by it is never built, even if the page was quick.
-      const { blocked: off } = await gameAvailabilityOnce(CARD_IDS);
+      const off = blocksWithOwnGame(await gameAvailabilityOnce(CARD_IDS), REMOVAL_EDITS, own);
       const picked = [...selected].filter((id) => !off[id]);
       if (picked.length === 0) throw new Error('The removals you picked are off for now.');
       setStatus({ tone: 'quiet', text: 'Applying removals...' });
@@ -259,7 +335,7 @@ export default function RemovalPage() {
         import('../lib/vpkWriter.js'),
         import('../lib/archiveWriter.js')
       ]);
-      const built = await buildRemovalFiles(picked);
+      const built = await buildRemovalFiles(picked, undefined, { ownNpcUnits: own });
       // Override particles are stock compiled files already; only npc_units.vdata_c needs compressing.
       const files = await Promise.all(built.map(async (file) => ({ path: file.path, bytes: file.compiled ? file.bytes : await compressSource2Resource(file.bytes) })));
       const abilityEdits = abilitiesEditsFor(picked);
@@ -281,7 +357,7 @@ export default function RemovalPage() {
         filter: source.presetLabel || 'your own build',
         items: source.selectedCount || 0,
         cards: pickedCards,
-        targets: { ...downloadTargets({ cards: pickedCards }), ...(uploadedFilter ? { [ABILITIES_TARGET]: uploadedFilter } : {}) },
+        ...withOwnFiles({ ...downloadTargets({ cards: pickedCards }), ...(uploadedFilter ? { [ABILITIES_TARGET]: uploadedFilter } : {}) }, pickedCards, own),
         fileName: source.fileName,
         site: WEB_VERSION.commit,
         batch: WEB_VERSION.batch
@@ -328,7 +404,7 @@ export default function RemovalPage() {
       filter: removalsOnly ? null : source.presetLabel,
       items: removalsOnly ? 0 : source.picks.ids.length,
       cards: pickedCards,
-      targets: downloadTargets({ filter: !removalsOnly, cards }),
+      ...withOwnFiles(downloadTargets({ filter: !removalsOnly, cards }), pickedCards, own),
       fileName: archiveName,
       site: WEB_VERSION.commit,
       batch: WEB_VERSION.batch
@@ -366,6 +442,8 @@ export default function RemovalPage() {
           <h2 class="rmBlockTitle" id="rm-build-title">Your build</h2>
           <BuildSource source={source} lookedUp={lookedUp} onFile={takeFile} onDrop={takeFile} autoMode={autoMode} onAutoMode={setAutoMode} />
         </section>
+
+        <OwnGameFiles step={ownStep} own={own} message={ownMessage} onDirectory={takeOwnDirectory} onArchive={takeOwnArchive} onClear={clearOwn} />
 
         <div class="rmAction">
           <span class="rmPicked"><b>{pickedCount}</b> removal{pickedCount === 1 ? '' : 's'} picked</span>

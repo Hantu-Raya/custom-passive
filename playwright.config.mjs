@@ -1,4 +1,4 @@
-import { defineConfig } from '@playwright/test';
+import { defineConfig, devices } from '@playwright/test';
 
 export default defineConfig({
   testDir: './e2e',
@@ -12,8 +12,12 @@ export default defineConfig({
   projects: [
     {
       name: 'e2e',
-      testMatch: /(custom-passive|categoryBoards|tierBoard|shopRail|shopFilters|removal)\.spec\.js$/
+      testMatch: /(custom-passive|categoryBoards|tierBoard|shopRail|shopFilters|removal|ownGame)\.spec\.js$/
     },
+    // Own-game mode reads the player's files with File.slice: checked in the other two engines as well.
+    // Needs `npx playwright install firefox webkit` once.
+    { name: 'own-game-firefox', testMatch: 'ownGame.spec.js', use: { ...devices['Desktop Firefox'] } },
+    { name: 'own-game-webkit', testMatch: 'ownGame.spec.js', use: { ...devices['Desktop Safari'] } },
     {
       name: 'visual',
       testMatch: 'visual.spec.js',

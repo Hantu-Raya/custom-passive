@@ -22,7 +22,8 @@ def main(source, target):
     options.flavor = 'woff2'
     options.hinting = True
     options.notdef_outline = True
-    font = TTFont(source)
+    # recalcTimestamp=False keeps head.modified from the source, so the same font gives the same bytes on every run.
+    font = TTFont(source, recalcTimestamp=False)
     subsetter = subset.Subsetter(options)
     subsetter.populate(unicodes=UNICODES)
     subsetter.subset(font)

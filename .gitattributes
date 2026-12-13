@@ -1,2 +1,8 @@
 # Auto detect text files and perform LF normalization
 * text=auto
+
+# Files the generators write. They write LF; checking them out as LF too keeps a regeneration from showing every
+# line as changed on Windows (core.autocrlf).
+src/data/*.generated.js text eol=lf
+src/data/*.generated.json text eol=lf
+public/assets/**/*.svg text eol=lf

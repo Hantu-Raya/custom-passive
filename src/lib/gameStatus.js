@@ -1,4 +1,3 @@
-/* global __GAME_BUILDS__ */
 // What the hourly watcher says about the game (game-status.json on this repo's `status` branch), turned into which
 // Removal cards may be built and whether the Shop's data is older than the game.
 //
@@ -8,14 +7,16 @@
 //   card as unverified; GameTracking unreachable too means a notice, and builds are allowed.
 // - Kill-switch entries (`disabledCards`, '*' for all) apply from any status, fresh or not.
 import { useEffect, useState } from 'preact/hooks';
+import { GAME_BUILDS as BUILDS } from '../data/gameTargets.generated.js';
+import { SAVED_EVENT, downloadFreshness, loadLastDownload } from './downloadInfo.js';
 
 export const GAME_STATUS_URL = 'https://raw.githubusercontent.com/Hantu-Raya/custom-passive/status/game-status.json';
 export const GAMETRACKING_STEAM_INF_URL = 'https://raw.githubusercontent.com/SteamTracking/GameTracking-Deadlock/master/game/citadel/steam.inf';
 export const STATUS_MAX_AGE_MS = 3 * 60 * 60 * 1000;
 const FETCH_TIMEOUT_MS = 8000;
 
-// Game builds each part of the page was generated from: { data, presets, removal } (astro.config.mjs).
-export const GAME_BUILDS = Object.freeze(typeof __GAME_BUILDS__ === 'undefined' ? {} : __GAME_BUILDS__);
+// Game builds each part of the page was generated from: { data, presets, removal }.
+export const GAME_BUILDS = BUILDS;
 
 export const STALE_REASON = 'This removal was built for an older game version. It will be back after an update.';
 export const UNVERIFIED_REASON = 'The game has updated since this removal was built, and it has not been checked yet. It will be back after an update.';
@@ -32,7 +33,8 @@ function validStatus(value) {
   return value && value.format === 1 && typeof value.checkedAt === 'string' && Array.isArray(value.staleCards) ? value : null;
 }
 
-// -> { blocked: { [cardId]: reason }, notice, shop: { stale, upstream, builtFor, liveBuild }, checked }
+// -> { blocked: { [cardId]: reason }, notice, shop: { stale, upstream, builtFor, liveBuild }, checked, changedPaths }
+// `changedPaths`: files the game changed since this site was built, from a fresh status only.
 export function gameAvailability({ status, gtBuild = null, cardIds, builds = GAME_BUILDS, now = Date.now() }) {
   status = validStatus(status);
   const blocked = {};
@@ -62,6 +64,7 @@ export function gameAvailability({ status, gtBuild = null, cardIds, builds = GAM
     blocked,
     notice,
     checked: fresh || gtBuild !== null,
+    changedPaths: fresh ? (status.changes || []).map((change) => change.path) : [],
     shop: { stale: shopStale, upstream, builtFor: builds.presets ?? builds.data ?? null, liveBuild }
   };
 }
@@ -110,4 +113,18 @@ export function useGameAvailability(cardIds) {
     return () => { cancelled = true; };
   }, []);
   return availability;
+}
+
+// The freshness of the last download on this browser, once the game check is in; follows new downloads.
+export function useDownloadFreshness(cardIds) {
+  const availability = useGameAvailability(cardIds);
+  const [record, setRecord] = useState(null);
+  useEffect(() => {
+    const load = () => setRecord(loadLastDownload());
+    load();
+    window.addEventListener(SAVED_EVENT, load);
+    return () => window.removeEventListener(SAVED_EVENT, load);
+  }, []);
+  if (!availability) return null;
+  return downloadFreshness(record, { changedPaths: availability.changedPaths });
 }

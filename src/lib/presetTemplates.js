@@ -4,6 +4,7 @@ import {
   GAMEBANANA_PRESET_SOURCES,
   REQUIRED_GAMEBANANA_TEMPLATE_SOURCE
 } from '../data/gamebananaSources.generated.js';
+import { withGameBuild } from './downloadInfo.js';
 
 export const PRESET_TEMPLATE_IDS = Object.freeze({
   PASSIVE_AND_ACTIVE: 'passive-and-active',
@@ -43,7 +44,8 @@ function presetTemplate(source, description) {
     label: source.label,
     description,
     outputFileName: source.outputFileName,
-    archiveOutputFileName: source.archiveOutputFileName,
+    // The game version in the name tells players which game a download was made for.
+    archiveOutputFileName: withGameBuild(source.archiveOutputFileName),
     templatePath: source.templatePath,
     templateSha256: source.templateSha256,
     sourceArchive: sourceArchive(source),

@@ -15,6 +15,7 @@ import path from 'node:path';
 import { readVpkDirectory } from './vpkDirectory.mjs';
 
 export const GAME_MANIFEST_PATH = 'src/data/gameManifest.generated.json';
+export const GAME_TARGETS_PATH = 'src/data/gameTargets.generated.js';
 const ROLES = new Set(['ships-whole', 'patched-from', 'overridden', 'read', 'asset']);
 
 const sha256 = (bytes) => createHash('sha256').update(bytes).digest('hex');
@@ -64,7 +65,46 @@ export function writeGameManifestSection(name, section, manifestPath = GAME_MANI
   manifest.sections = { ...manifest.sections, [name]: section };
   manifest.sections = Object.fromEntries(Object.entries(manifest.sections).sort(([a], [b]) => a.localeCompare(b)));
   writeFileSync(manifestPath, `${JSON.stringify(manifest, null, 2)}\n`);
+  if (manifestPath === GAME_MANIFEST_PATH) writeFileSync(GAME_TARGETS_PATH, renderGameTargetsModule(manifest));
   return manifest;
+}
+
+// The part of the manifest the page needs, small enough to bundle: the game build of each section, and the pak01
+// files a download carries copies of or is patched from, with the CRC the site was built from. `filter`: the Shop's
+// abilities file (every passive filter, and the hero card, which edits it). `units`: the Removal units that ship it,
+// [] for a file every card ships.
+export function gameTargets(manifest) {
+  const builds = {};
+  const targets = {};
+  for (const [section, { clientVersion, inputs }] of Object.entries(manifest.sections || {})) {
+    builds[section] = clientVersion ?? null;
+    for (const input of inputs) {
+      if (input.kind !== 'pak') continue;
+      const filter = section === 'presets' && input.path === 'scripts/abilities.vdata_c';
+      const removal = section === 'removal' && input.role !== 'asset';
+      if (!filter && !removal) continue;
+      const target = targets[input.path] || (targets[input.path] = { crc: input.crc });
+      if (filter) target.filter = true;
+      if (removal) target.units = [...new Set([...(target.units || []), ...(input.units || [])])].sort();
+    }
+  }
+  const sorted = Object.fromEntries(Object.keys(targets).sort().map((key) => [key, targets[key]]));
+  return { builds, targets: sorted };
+}
+
+export function renderGameTargetsModule(manifest) {
+  const { builds, targets } = gameTargets(manifest);
+  return [
+    '// Generated from gameManifest.generated.json by scripts/lib/gameManifest.mjs. Do not edit.',
+    '// GAME_BUILDS: the game build each generator ran against. GAME_TARGETS: pak01 files a download carries copies of',
+    '// or is patched from -> { crc, filter?, units? } (units: the Removal units that ship it, [] for every card).',
+    `export const GAME_BUILDS = Object.freeze(${JSON.stringify(builds)});`,
+    '',
+    'export const GAME_TARGETS = Object.freeze({',
+    ...Object.entries(targets).map(([key, value], index, all) => `  ${JSON.stringify(key)}: Object.freeze(${JSON.stringify(value)})${index < all.length - 1 ? ',' : ''}`),
+    '});',
+    ''
+  ].join('\n');
 }
 
 // Inputs of every section whose pak01 member differs from `directory` (a Map from readVpkDirectory or

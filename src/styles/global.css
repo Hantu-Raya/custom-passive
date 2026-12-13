@@ -389,6 +389,19 @@ code { font-family: var(--font-mono); color: var(--shard); font-size: 0.9em; }
   opacity: 0;
   pointer-events: none;
 }
+.template-gate-freshness, .build-freshness { margin: 0; color: #ff8a5c; font-size: 12px; line-height: 1.4; }
+.build-freshness { margin-top: 6px; }
+.build-freshness button {
+  margin-left: 8px;
+  padding: 2px 10px;
+  border: 1px solid #ff8a5c99;
+  border-radius: 999px;
+  background: transparent;
+  color: #ff8a5c;
+  font: inherit;
+  cursor: pointer;
+}
+.build-freshness button:disabled { opacity: .5; cursor: default; }
 .template-gate-status {
   min-height: 1.4em;
   padding-top: 12px;

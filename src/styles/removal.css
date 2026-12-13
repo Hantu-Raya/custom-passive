@@ -125,6 +125,9 @@ button, input { font: inherit; color: inherit; }
 .rmBuild:hover:not(:disabled) { color: var(--accentText); }
 .rmBuild:disabled { color: var(--w40); cursor: default; }
 .rmWhy { min-height: 18px; font-size: 14px; color: var(--w67); }
+.rmFreshness { margin: 10px 0 0; font-size: 14px; line-height: 1.35; color: #FF8A5C; }
+.rmFreshness button { margin-left: 8px; padding: 2px 12px; border: 1px solid #FF8A5C99; border-radius: 999px; background: transparent; color: #FF8A5C; font: inherit; cursor: pointer; }
+.rmFreshness button:disabled { opacity: .5; cursor: default; }
 .rmStatus { margin: 10px 0 0; font-size: 14px; line-height: 1.35; color: var(--w67); overflow-wrap: anywhere; }
 .rmStatus.is-error { color: var(--error); }
 .rmStatus.is-done { color: var(--w80); }

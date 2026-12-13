@@ -15,14 +15,16 @@ import { readVpk } from '../src/lib/vpkReader.js';
 import { writeVpk } from '../src/lib/vpkWriter.js';
 import { WEB_VERSION } from '../src/lib/webVersion.js';
 import { STALE_REASON, UNCHECKED_NOTICE, UNVERIFIED_REASON } from '../src/lib/gameStatus.js';
+import { LAST_DOWNLOAD_KEY, SITE_GAME_BUILD, withGameBuild } from '../src/lib/downloadInfo.js';
 import { gameStatus, mockGameStatus } from './helpers/gameStatus.js';
+import { withoutBuildInfo } from './helpers/downloadInfo.js';
 
 const ABILITIES_TEMPLATE = new URL('../test/fixtures/templates/custom_passive/scripts/abilities.vdata_c.template', import.meta.url);
 const MEMBER = 'pak04_dir.vpk';
 // Batch-dated names come from the generated metadata, never literals (SYNC-9): the Shop's passive-only download, and
 // Removal's removals-only download.
 const SHOP_ARCHIVE = getPresetTemplate(PRESET_TEMPLATE_IDS.PASSIVE_ONLY).archiveOutputFileName;
-const REMOVALS_ONLY_ARCHIVE = `removal_trooper_effects_${WEB_VERSION.batch}.7z`;
+const REMOVALS_ONLY_ARCHIVE = withGameBuild(`removal_trooper_effects_${WEB_VERSION.batch}.7z`);
 
 test.beforeEach(async ({ page }) => {
   await mockGameStatus(page);
@@ -78,8 +80,11 @@ test('removal adds a tracer-free npc_units.vdata_c to an existing Custom Passive
   expect(download.suggestedFilename()).toBe(SHOP_ARCHIVE);
   await expect(page.getByTestId('removal-status')).toContainText(`adds ${NPC_REMOVAL.vpkPath}`);
 
-  const vpk = await extractArchiveMember(await readFile(await download.path()), 'download.7z', MEMBER);
-  const files = new Map(readVpk(vpk).map((file) => [file.path, file.bytes]));
+  const archiveBytes = await readFile(await download.path());
+  const vpk = await extractArchiveMember(archiveBytes, 'download.7z', MEMBER);
+  const files = withoutBuildInfo(readVpk(vpk));
+  const readme = new TextDecoder().decode(await extractArchiveMember(archiveBytes, 'download.7z', 'README.txt'));
+  expect(readme).toContain(`${MEMBER}: Custom Passive for Deadlock game version ${SITE_GAME_BUILD}.`);
   expect([...files.keys()].sort()).toEqual([OUTPUT_VDATA_PATH, NPC_REMOVAL.vpkPath].sort());
   expect(Buffer.from(files.get(OUTPUT_VDATA_PATH)).equals(Buffer.from(abilitiesBytes))).toBe(true);
 
@@ -111,7 +116,7 @@ test('removal returns an uploaded .vpk as a .vpk with the same name', async ({ p
   await page.getByTestId('removal-build').click();
   const download = await downloadPromise;
   expect(download.suggestedFilename()).toBe(MEMBER);
-  const paths = readVpk(await readFile(await download.path())).map((file) => file.path).sort();
+  const paths = withoutBuildInfo(readVpk(await readFile(await download.path())), { list: true }).map((file) => file.path).sort();
   expect(paths).toEqual([OUTPUT_VDATA_PATH, NPC_REMOVAL.vpkPath].sort());
 });
 
@@ -143,7 +148,7 @@ async function downloadVpk(page, archiveName, member) {
   const download = await downloadPromise;
   expect(download.suggestedFilename()).toBe(archiveName);
   const vpk = await extractArchiveMember(await readFile(await download.path()), 'auto.7z', member);
-  return new Map(readVpk(vpk).map((file) => [file.path, file.bytes]));
+  return withoutBuildInfo(readVpk(vpk));
 }
 
 // Every string of a compiled (zstd) vdata file, as "path=value" in file order.
@@ -388,7 +393,7 @@ test('Yes carries the Shop build to Removal with every removal picked on a first
   const download = await downloadPromise;
   expect(download.suggestedFilename()).toBe(shopName);
 
-  const files = new Map(readVpk(await extractArchiveMember(await readFile(await download.path()), 'removal.7z', shopMember)).map((file) => [file.path, file.bytes]));
+  const files = withoutBuildInfo(readVpk(await extractArchiveMember(await readFile(await download.path()), 'removal.7z', shopMember)));
   expect([...files.keys()].sort()).toEqual([OUTPUT_VDATA_PATH, NPC_REMOVAL.vpkPath, ...OVERRIDE_PATHS, ...CLIPS.map((clip) => clip.path), ...FILES.map((file) => file.path)].sort());
   // The model effects are the stock empty particle; the death clips are the zero-scale copies.
   const empty = await EMPTY_PARTICLE;
@@ -485,3 +490,28 @@ test('with neither the status nor GameTracking reachable, Removal says so and st
   await page.getByTestId('removal-build').click();
   expect((await downloadPromise).suggestedFilename()).toBe(SHOP_ARCHIVE);
 });
+
+const OLD_UNITS_DOWNLOAD = { gameBuild: 6800, targets: { 'scripts/npc_units.vdata_c': '00deadbeef' } };
+
+test('an old Removal download shows on the Template gate and on Removal, and Rebuild makes it again', async ({ page }) => {
+  await page.addInitScript(([key, record]) => localStorage.setItem(key, JSON.stringify(record)), [LAST_DOWNLOAD_KEY, OLD_UNITS_DOWNLOAD]);
+  await openRemoval(page, { verified: false });
+  await expect(page.getByTestId('template-gate-freshness')).toHaveText('Your last download was made for game version 6800. The game has changed files it carries since. Rebuild it.');
+
+  await seedVerification(page);
+  await openRemoval(page);
+  const line = page.getByTestId('download-freshness');
+  await expect(line).toContainText('made for game version 6800');
+  await page.getByTestId('removal-edit-trooper-effects').click();
+  const downloadPromise = page.waitForEvent('download');
+  await line.getByTestId('download-rebuild').click();
+  const download = await downloadPromise;
+  const passiveOnly = getPresetTemplate(PRESET_TEMPLATE_IDS.PASSIVE_ONLY);
+  expect(download.suggestedFilename()).toBe(passiveOnly.archiveOutputFileName);
+  expect(passiveOnly.archiveOutputFileName).toContain(`_game${SITE_GAME_BUILD}.7z`);
+  await expect(line).toHaveCount(0);
+  const saved = await page.evaluate((key) => JSON.parse(localStorage.getItem(key)), LAST_DOWNLOAD_KEY);
+  expect(saved.cards).toEqual([{ id: 'trooper-effects', title: 'Trooper effects' }]);
+  expect(Object.keys(saved.targets)).toEqual(expect.arrayContaining(['scripts/abilities.vdata_c', 'scripts/npc_units.vdata_c', 'particles/generic/null.vpcf_c']));
+});
+

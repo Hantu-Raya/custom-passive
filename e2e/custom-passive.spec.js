@@ -11,6 +11,9 @@ import { readVpk } from '../src/lib/vpkReader.js';
 import { requiredTemplateArchive } from './helpers/templateArchive.js';
 import { GAME_BUILDS, gameStatus, mockGameStatus } from './helpers/gameStatus.js';
 import { GAME_STATUS_URL } from '../src/lib/gameStatus.js';
+import { withoutBuildInfo } from './helpers/downloadInfo.js';
+import { LAST_DOWNLOAD_KEY, SITE_GAME_BUILD } from '../src/lib/downloadInfo.js';
+import { GAME_TARGETS } from '../src/data/gameTargets.generated.js';
 
 test.beforeEach(async ({ page }) => {
   await mockGameStatus(page);
@@ -63,7 +66,7 @@ async function readDownloadedVpk(filePath, memberName) {
   expect(filePath).toBeTruthy();
   const archiveBytes = new Uint8Array(await readFile(filePath));
   const vpkBytes = await extractArchiveMember(archiveBytes, 'download.7z', memberName);
-  const files = readVpk(vpkBytes);
+  const files = withoutBuildInfo(readVpk(vpkBytes), { list: true });
   expect(files.map((file) => file.path)).toEqual(['scripts/abilities.vdata_c']);
   const parsedTemplate = readPassiveFlagTemplate(uncompressSource2Resource(files[0].bytes, { decompressZstd: zstdDecompressSync }), ITEM_IDS);
   return { files, selectedItemIds: parsedTemplate.selectedItemIds, vdataSize: files[0].bytes.byteLength, archiveSize: archiveBytes.byteLength };
@@ -209,6 +212,32 @@ test('downloads a compressed archive with browser-selected passive flag bytes', 
   expect(archiveSize).toBeLessThan(450_000);
   expect(selectedItemIds).toEqual(['upgrade_headshot_booster']);
   await expect(page.getByRole('status')).toContainText(`Built ${getPresetTemplate(PRESET_TEMPLATE_IDS.PASSIVE_ONLY).archiveOutputFileName}`);
+});
+
+test('a Shop download made for an older game asks for a rebuild, and the next download clears it', async ({ page }) => {
+  // The site now has a newer abilities file than the one this download was made from.
+  await page.addInitScript(([key, record]) => localStorage.setItem(key, JSON.stringify(record)), [LAST_DOWNLOAD_KEY, { gameBuild: 6800, targets: { 'scripts/abilities.vdata_c': '00deadbeef' } }]);
+  await page.goto('/custom-passive/');
+  await waitForHydration(page);
+  const line = page.getByTestId('download-freshness');
+  await expect(line).toContainText('Your last download was made for game version 6800. The game has changed files it carries since. Rebuild it.');
+  const downloadPromise = page.waitForEvent('download');
+  await line.getByTestId('download-rebuild').click();
+  await page.getByTestId('build-prompt-no').click();
+  await downloadPromise;
+  await expect(line).toHaveCount(0);
+  const saved = await page.evaluate((key) => JSON.parse(localStorage.getItem(key)), LAST_DOWNLOAD_KEY);
+  expect(saved.gameBuild).toBe(SITE_GAME_BUILD);
+  expect(saved.targets).toEqual({ 'scripts/abilities.vdata_c': GAME_TARGETS['scripts/abilities.vdata_c'].crc });
+});
+
+test('when the game changed and the site has not caught up, the Shop says to wait, with no rebuild button', async ({ page }) => {
+  await page.unrouteAll();
+  await mockGameStatus(page, { status: gameStatus({ state: 'stale', changes: [{ path: 'scripts/abilities.vdata_c' }], shop: { state: 'stale', upstream: true } }) });
+  await page.addInitScript(([key, record]) => localStorage.setItem(key, JSON.stringify(record)), [LAST_DOWNLOAD_KEY, { gameBuild: SITE_GAME_BUILD, targets: { 'scripts/abilities.vdata_c': GAME_TARGETS['scripts/abilities.vdata_c'].crc } }]);
+  await page.goto('/custom-passive/');
+  await expect(page.getByTestId('download-freshness')).toContainText('This site will have the update soon; rebuild it then.');
+  await expect(page.getByTestId('download-rebuild')).toHaveCount(0);
 });
 
 test('loads verified GameBanana presets before building', async ({ page }) => {

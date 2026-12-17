@@ -1,8 +1,8 @@
 // APP-5, APP-6: the removals a user picked are stored in localStorage and shared by the Shop and Removal pages.
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { REMOVAL_ID_ALIASES, REMOVAL_EDITS } from '../../src/lib/removalEdits.js';
-import { loadRemovalSelection, pickRemovalsForYes, REMOVAL_SELECTION_KEY, saveRemovalSelection } from '../../src/lib/removalSelection.js';
+import { REMOVAL_ID_ALIASES, REMOVAL_EDITS, releasedHeroes } from '../../src/lib/removalEdits.js';
+import { KEPT_HEROES_KEY, loadKeptHeroes, loadRemovalSelection, pickRemovalsForYes, REMOVAL_SELECTION_KEY, saveKeptHeroes, saveRemovalSelection } from '../../src/lib/removalSelection.js';
 import { check, fc } from './helpers/fc.js';
 import { withStorage } from './helpers/storage.js';
 
@@ -69,4 +69,34 @@ test('APP-5/6: blocked or full storage never throws; Yes then offers the known r
     assert.doesNotThrow(() => saveRemovalSelection(offered));
     assert.deepEqual(pickRemovalsForYes(offered, KNOWN, REMOVAL_ID_ALIASES), offered.filter((id) => KNOWN.has(id)));
   })), 100);
+});
+
+const HEROES = new Set(releasedHeroes().map((hero) => hero.id));
+const HERO_LIST = [...HEROES];
+
+test('Kept heroes: saved as sorted distinct ids under their own key, round-trip, and the card-pick key is never touched', () => {
+  check(fc.property(fc.array(fc.constantFrom(...HERO_LIST), { maxLength: 20 }), fc.option(fc.string({ maxLength: 20 }), { nil: undefined }), (ids, picks) => withStorage({ items: picks === undefined ? {} : { [REMOVAL_SELECTION_KEY]: picks } }, (storage) => {
+    const before = storage.map.get(REMOVAL_SELECTION_KEY);
+    saveKeptHeroes(ids);
+    assert.equal(KEPT_HEROES_KEY, 'custom-passive:removal-kept-heroes:v1');
+    assert.deepEqual(JSON.parse(storage.map.get(KEPT_HEROES_KEY)), sortedUnique(ids));
+    assert.deepEqual(loadKeptHeroes(HEROES), sortedUnique(ids));
+    assert.equal(storage.map.get(REMOVAL_SELECTION_KEY), before);
+  })), 200);
+});
+
+test('Kept heroes: unknown ids are dropped and a missing or broken value means none kept', () => {
+  const stored = fc.oneof(jsonAnything.map((value) => JSON.stringify(value)), fc.string({ maxLength: 30 }));
+  check(fc.property(stored, (text) => withStorage({ items: { [KEPT_HEROES_KEY]: text } }, () => {
+    let parsed;
+    try { parsed = JSON.parse(text); } catch { parsed = null; }
+    const expected = Array.isArray(parsed) ? sortedUnique(parsed.filter((x) => typeof x === 'string' && HEROES.has(x))) : [];
+    assert.deepEqual(loadKeptHeroes(HEROES), expected);
+  })), 300);
+  withStorage({}, () => assert.deepEqual(loadKeptHeroes(HEROES), []));
+  withStorage({ failGet: true, failSet: true }, () => {
+    assert.deepEqual(loadKeptHeroes(HEROES), []);
+    assert.doesNotThrow(() => saveKeptHeroes(HERO_LIST));
+  });
+  withStorage({ items: { [KEPT_HEROES_KEY]: JSON.stringify(['hero_gone', HERO_LIST[0]]) } }, () => assert.deepEqual(loadKeptHeroes(HEROES), [HERO_LIST[0]]));
 });

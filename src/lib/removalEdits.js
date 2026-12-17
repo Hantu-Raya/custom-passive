@@ -405,8 +405,27 @@ export async function buildRemovalFiles(selectedIds, loadTemplate = loadRemovalT
 }
 
 // The abilities.vdata_c edits of the selected removals, as [{ record, fields }]; empty when none.
-export function abilitiesEditsFor(selectedIds) {
-  return REMOVAL_EDITS.filter((edit) => selectedIds.includes(edit.id)).flatMap((edit) => edit.abilities);
+// Kept heroes (ids from heroList) keep their Bullet trail: those fields drop out of the edits of the guns they own.
+export const BULLET_TRAIL_FIELD = /\/m_sz(Self|Charged)?BulletTravelTracerParticle$/;
+
+export function abilitiesEditsFor(selectedIds, keptHeroIds = []) {
+  const edits = REMOVAL_EDITS.filter((edit) => selectedIds.includes(edit.id)).flatMap((edit) => edit.abilities);
+  const kept = new Set(keptHeroIds);
+  if (kept.size === 0) return edits;
+  const owners = NPC_REMOVAL.heroGunOwners || {};
+  return edits.flatMap((edit) => {
+    if (!kept.has(owners[edit.record])) return [edit];
+    const fields = edit.fields.filter((field) => !BULLET_TRAIL_FIELD.test(field));
+    if (fields.length === edit.fields.length) return [edit];
+    return fields.length > 0 ? [Object.freeze({ ...edit, fields })] : [];
+  });
+}
+
+// Released heroes for the Hero list, sorted by display name: [{ id, name }].
+export function releasedHeroes() {
+  return (NPC_REMOVAL.heroList || [])
+    .map(({ id, name }) => ({ id, name }))
+    .sort((a, b) => a.name.localeCompare(b.name, 'en') || a.id.localeCompare(b.id));
 }
 
 // Blanks each { record, fields } string in an uncompressed abilities.vdata_c, in place, found by walking it, so any

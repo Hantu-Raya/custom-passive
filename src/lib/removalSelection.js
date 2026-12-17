@@ -13,6 +13,27 @@ export function loadRemovalSelection(knownIds, aliases = {}) {
   }
 }
 
+// Kept heroes: Released heroes whose Bullet trail the Hero effects card leaves alone. Saved apart from the card picks.
+export const KEPT_HEROES_KEY = 'custom-passive:removal-kept-heroes:v1';
+
+export function loadKeptHeroes(knownIds) {
+  try {
+    const saved = JSON.parse(globalThis.localStorage?.getItem(KEPT_HEROES_KEY) || '[]');
+    if (!Array.isArray(saved)) return [];
+    return [...new Set(saved.filter((id) => typeof id === 'string' && knownIds.has(id)))].sort();
+  } catch {
+    return [];
+  }
+}
+
+export function saveKeptHeroes(ids) {
+  try {
+    globalThis.localStorage?.setItem(KEPT_HEROES_KEY, JSON.stringify([...new Set(ids)].sort()));
+  } catch {
+    // Kept heroes still work for this visit.
+  }
+}
+
 export function saveRemovalSelection(ids) {
   try {
     globalThis.localStorage?.setItem(REMOVAL_SELECTION_KEY, JSON.stringify([...new Set(ids)].sort()));

@@ -7,7 +7,7 @@ import { sha256Hex } from '../lib/bytes.js';
 import { downloadBytes } from '../lib/download.js';
 import { blocksWithOwnGame, cardGameFiles, gameAvailabilityOnce, useDownloadFreshness, useGameAvailability } from '../lib/gameStatus.js';
 import { ABILITIES_TARGET, BUILD_INFO_PATH, buildInfoFile, downloadRecord, downloadTargets, freshnessText, parseBuildInfoTargets, readmeMember, saveLastDownload, withGameBuild } from '../lib/downloadInfo.js';
-import { abilitiesEditsFor, buildRemovalFiles, describeFilePaths, DORMANT_REMOVALS, dormantPicksText, mergeIntoCustomPassiveVpk, patchAbilitiesInFiles, releasedHeroes, REMOVAL_EDITS, REMOVAL_ID_ALIASES } from '../lib/removalEdits.js';
+import { abilitiesEditsFor, bulletTrailText, buildRemovalFiles, describeFilePaths, DORMANT_REMOVALS, dormantPicksText, mergeIntoCustomPassiveVpk, patchAbilitiesInFiles, releasedHeroes, REMOVAL_EDITS, REMOVAL_ID_ALIASES } from '../lib/removalEdits.js';
 import { loadKeptHeroes, loadRemovalSelection, saveKeptHeroes, saveRemovalSelection } from '../lib/removalSelection.js';
 import { readVpk } from '../lib/vpkReader.js';
 import PageSwitch from './PageSwitch.jsx';
@@ -320,6 +320,13 @@ export default function RemovalPage() {
     });
   }
 
+  // ALL clears the Kept heroes, NONE keeps every listed hero; both are saved like a single tick.
+  function setAllHeroes(keepAll) {
+    const next = new Set(keepAll ? HEROES.map((hero) => hero.id) : []);
+    setKeptHeroes(next);
+    saveKeptHeroes([...next]);
+  }
+
   async function takeOwnDirectory(file) {
     if (!file) return;
     setOwnMessage(null);
@@ -522,6 +529,9 @@ export default function RemovalPage() {
   }
 
   const blocker = buildBlocker(source, selected, busy, blocked);
+  const heroTotal = HEROES.length;
+  const heroTicked = HEROES.filter((hero) => !keptHeroes.has(hero.id)).length;
+  const heroDisabled = removalsOnlyBuild(source, autoMode);
   const pickedCount = [...selected].filter((id) => !blocked[id]).length;
   const pickedEdits = REMOVAL_EDITS.filter((edit) => selected.has(edit.id) && !blocked[edit.id]);
 
@@ -607,7 +617,10 @@ export default function RemovalPage() {
                     <span class="rmEditMark">{off ? 'Off' : isOn ? 'Picked' : 'Pick'}</span>
                   </span>
                   <span class="rmEditSummary">{edit.summary}</span>
-                  <span class="rmEditScope">{edit.scope}</span>
+                  <span class="rmEditScope">
+                    {edit.scope}
+                    {isHeroCard && <span class="rmHeroCount" data-testid="removal-hero-count">{`Bullet trail: ${heroTicked} of ${heroTotal} heroes`}</span>}
+                  </span>
                   {off && <span class="rmEditOff" data-testid={`removal-off-${edit.id}`}>{off}</span>}
                 </span>
               </button>
@@ -623,19 +636,27 @@ export default function RemovalPage() {
                     data-testid="removal-hero-list-toggle"
                     aria-expanded={heroListOpen}
                     aria-controls="rm-hero-list"
+                    disabled={heroDisabled}
                     onClick={() => setHeroListOpen((open) => !open)}
                   >
                     {heroListOpen ? 'Hide heroes' : 'Choose heroes'}
                   </button>
+                  {heroDisabled && <span class="rmHeroNote" data-testid="removal-hero-note">Bullet trails need a build with the passive filter.</span>}
                 </div>
                 {heroListOpen && (
-                  <ul class="rmHeroList" id="rm-hero-list" data-testid="removal-hero-list">
+                  <>
+                  <div class="rmHeroHead">
+                    <span class="rmHeroHeadText" data-testid="removal-hero-head">{`BULLET TRAIL · ${heroTicked} OF ${heroTotal} HEROES`}</span>
+                    <button type="button" class="rmHeroPill" data-testid="removal-hero-all" disabled={heroDisabled} onClick={() => setAllHeroes(false)}>ALL</button>
+                    <button type="button" class="rmHeroPill" data-testid="removal-hero-none" disabled={heroDisabled} onClick={() => setAllHeroes(true)}>NONE</button>
+                  </div>
+                  <ul class={`rmHeroList${heroDisabled ? ' is-disabled' : ''}`} id="rm-hero-list" data-testid="removal-hero-list">
                     {HEROES.map((hero) => {
                       const kept = keptHeroes.has(hero.id);
                       return (
                         <li key={hero.id}>
                           <label class={`rmHero${kept ? ' is-kept' : ' is-on'}`} data-testid={`removal-hero-${hero.id}`}>
-                            <input type="checkbox" class="rmHeroBox" checked={!kept} onChange={() => toggleHero(hero.id)} />
+                            <input type="checkbox" class="rmHeroBox" checked={!kept} disabled={heroDisabled} onChange={() => toggleHero(hero.id)} />
                             <img class="rmHeroArt" src={`${import.meta.env.BASE_URL}${hero.portrait}`} alt="" width="48" height="48" loading="lazy" />
                             <span class="rmHeroName">{hero.name}</span>
                             {kept && <span class="rmHeroKept">Kept</span>}
@@ -644,6 +665,7 @@ export default function RemovalPage() {
                       );
                     })}
                   </ul>
+                  </>
                 )}
               </div>
             );
@@ -657,7 +679,7 @@ export default function RemovalPage() {
               <section class="rmDetailsGroup" key={edit.id}>
                 {pickedEdits.length > 1 && <h3 class="rmDetailsUnit">{edit.title}</h3>}
                 <ul>
-                  {edit.changes.map((change) => <li key={change.label}><b>{change.label}.</b> {change.text}</li>)}
+                  {edit.changes.map((change) => <li key={change.label}><b>{change.label}.</b> {edit.id === 'hero-effects' && change.label === 'Bullet trail' ? bulletTrailText([...keptHeroes]) : change.text}</li>)}
                 </ul>
                 <p class="rmDetailsNote">{edit.note}</p>
               </section>

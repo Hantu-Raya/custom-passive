@@ -232,3 +232,16 @@ Prefer real generated data, real template bytes, real VPK round trips and real b
 - **Not covered:** UI-1..UI-8 (visual), the Shop gate's own wiring (e2e covers it), anything needing game files or network.
 - `helpers/legacyVpkWriter.js` is a frozen copy of the old writer used only to prove byte-identical output; delete it if the format changes on purpose.
 
+## Agent skills
+
+### Issue tracker
+
+Issues live in GitHub Issues (Hantu-Raya/custom-passive), managed with the `gh` CLI. See `docs/agents/issue-tracker.md`.
+
+### Triage labels
+
+Default vocabulary: `needs-triage`, `needs-info`, `ready-for-agent`, `ready-for-human`, `wontfix`. See `docs/agents/triage-labels.md`.
+
+### Domain docs
+
+Single-context: one root `CONTEXT.md` plus `docs/adr/`, created lazily. See `docs/agents/domain.md`.

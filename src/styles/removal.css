@@ -199,7 +199,7 @@ button, input { font: inherit; color: inherit; }
 .rmHeroBox { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); clip-path: inset(50%); white-space: nowrap; border: 0; opacity: 0; }
 .rmHero.is-on { background: #5FE69E47; }
 .rmHero.is-on:hover { background: #5FE69E5C; }
-.rmHero:focus-within { outline: 2px solid var(--accent); outline-offset: -2px; }
+.rmHero:has(.rmHeroBox:focus-visible) { outline: 2px solid var(--accent); outline-offset: -2px; }
 .rmHeroName { flex: 1; min-width: 0; font: 600 16px var(--oracle); letter-spacing: 0.5px; text-transform: uppercase; color: var(--offWhite); }
 .rmHero.is-kept { opacity: 0.55; }
 .rmHero.is-kept:hover { background: var(--w8); }

@@ -20,7 +20,7 @@ import { findEnvironment, readClientVersion } from './lib/environment.mjs';
 import { collectInputs, readGameManifest, writeGameManifestSection } from './lib/gameManifest.mjs';
 import { readVpkDirectory } from './lib/vpkDirectory.mjs';
 import { pinsDiff } from './lib/removalPins.mjs';
-import { ABILITY_EDITS, BINDABLE_PIN_KEYS, MATERIAL_EDITS, PATTERN_PIN_KEYS, SEASONAL, SNOW_CARVERS, SNOW_CARVER_SCHEMA, SNOW_VMAT, SNOWFALL_VMAT, UNITS, abilityFieldsFrom, abilityPins, boundRecordsFrom, collectUnitSlots, seasonalStates } from '../src/lib/removalRules.js';
+import { ABILITY_EDITS, ADDITIVE_PIN_KEYS, BINDABLE_PIN_KEYS, HERO_GUN_OWNER_TABLE, MATERIAL_EDITS, OWNER_PIN_KEY, PATTERN_PIN_KEYS, RELEASED_PIN_KEY, SEASONAL, SNOW_CARVERS, SNOW_CARVER_SCHEMA, SNOW_VMAT, SNOWFALL_VMAT, UNITS, abilityFieldsFrom, abilityPins, collectUnitSlots, gunOwnersFrom, heroListFrom, heroNamesFrom, heroPins, heroesFrom, seasonalStates } from '../src/lib/removalRules.js';
 
 const ENVIRONMENT = findEnvironment();
 const MODS_REPO = ENVIRONMENT.modsRepo;
@@ -69,6 +69,8 @@ const ACCEPT_PINS = process.argv.includes('--accept-pins');
 // EXIT_PINS so a caller can tell "needs review" from a failure.
 const PINS_DIFF_PATH = '.tmp/update/pins-diff.json';
 const EXIT_PINS = 3;
+// The English hero names, a loose file in the install.
+const HERO_NAMES_PATH = 'resource/localization/citadel_gc_hero_names/citadel_gc_hero_names_english.txt';
 
 
 // Effects set outside npc_units.vdata_c, on the unit's model and animation clips. Each listed particle is
@@ -439,27 +441,51 @@ async function collectAbilityFields() {
 
 const pinsOf = abilityPins;
 
-// Records heroes.vdata binds to a hero (any m_mapBoundAbilities slot of a hero_* record), read from the install.
-// null when it can't be read (--reuse-template, or no game), which makes no difference "explained".
-function heroBoundRecords() {
+// What the install says about heroes: heroes.vdata (bindings, Released) and the English hero names, or null when it
+// can't be read (--reuse-template, or no game), which makes no difference "explained" and keeps the committed owners.
+function readHeroes() {
   if (REUSE_TEMPLATE) return null;
   try {
     const scratch = path.resolve('.tmp/removal/heroes.vdata_c');
     execFileSync(VPKEDIT_CLI, ['--no-progress', '--extract', 'scripts/heroes.vdata_c', '--output', scratch, PAK01], { stdio: 'pipe' });
-    const heroes = uncompressSource2Resource(new Uint8Array(readFileSync(scratch)), { decompressLz4: decompressLz4Block, decompressZstd: zstdDecompressSync });
-    return boundRecordsFrom((visit) => walkBinaryKv3Strings(heroes, visit));
-  } catch {
+    const vdata = uncompressSource2Resource(new Uint8Array(readFileSync(scratch)), { decompressLz4: decompressLz4Block, decompressZstd: zstdDecompressSync });
+    const names = heroNamesFrom(readFileSync(`${CITADEL}/${HERO_NAMES_PATH}`, 'utf8'));
+    return { ...heroesFrom((visit, hooks) => walkBinaryKv3Strings(vdata, visit, hooks)), names };
+  } catch (error) {
+    console.warn(`Could not read heroes: ${error.message}`);
     return null;
   }
+}
+
+// { owners, list, released, bound } of the heroes. Without the install (--reuse-template) the committed owners and
+// Hero list stay and `bound` is null.
+async function collectHeroes(abilityFields) {
+  const gunEdits = abilityFields['heroes.gun'];
+  const read = readHeroes();
+  if (!read) {
+    if (!REUSE_TEMPLATE) fail('Could not read heroes.vdata and the hero names from the install');
+    const { NPC_REMOVAL_META } = await import(`${pathToFileURL(path.resolve(GENERATED_META_PATH)).href}?${Date.now()}`);
+    const pinned = JSON.parse(await readFile(PINS_PATH, 'utf8').catch(() => '{}'));
+    return { owners: NPC_REMOVAL_META.heroGunOwners, list: NPC_REMOVAL_META.heroList, released: Object.keys(pinned[RELEASED_PIN_KEY] || {}), bound: null };
+  }
+  let owners;
+  let list;
+  try {
+    owners = gunOwnersFrom(gunEdits.map((edit) => edit.record), read.bindings, read.heroes);
+    list = heroListFrom({ released: read.released, owners, gunEdits, names: read.names });
+  } catch (error) {
+    return fail(error.message);
+  }
+  return { owners, list, released: read.released, bound: new Set([...read.bindings.keys(), ...Object.keys(HERO_GUN_OWNER_TABLE)]) };
 }
 
 // Compares this run's records with scripts/removalPins.json: the abilities edits' field counts, and each unit
 // effect's slot counts (`units.*`). A match continues; --accept-pins rewrites the file; otherwise the difference
 // goes to PINS_DIFF_PATH and the run stops with EXIT_PINS.
-async function checkPins(abilityFields, unitPins) {
-  const current = { ...pinsOf(abilityFields), ...unitPins };
+async function checkPins(abilityFields, unitPins, heroes) {
+  const current = { ...pinsOf(abilityFields), ...unitPins, ...heroPins(heroes.owners, heroes.released) };
   const pinned = JSON.parse(await readFile(PINS_PATH, 'utf8').catch(() => '{}'));
-  const diff = pinsDiff(pinned, current, heroBoundRecords(), BINDABLE_PIN_KEYS, { patternKeys: PATTERN_PIN_KEYS });
+  const diff = pinsDiff(pinned, current, heroes.bound, BINDABLE_PIN_KEYS, { patternKeys: PATTERN_PIN_KEYS, additiveKeys: ADDITIVE_PIN_KEYS });
   if (Object.keys(diff).length === 0) return;
   if (ACCEPT_PINS) {
     await writeFile(PINS_PATH, `${JSON.stringify(current, null, 2)}\n`);
@@ -470,9 +496,9 @@ async function checkPins(abilityFields, unitPins) {
   await writeFile(PINS_DIFF_PATH, `${JSON.stringify(diff, null, 2)}\n`);
   for (const [key, { added, removed, changed, explained }] of Object.entries(diff)) {
     const lines = [
-      ...Object.entries(added).map(([record, count]) => `+ ${record}: ${count}`),
-      ...Object.entries(removed).map(([record, count]) => `- ${record}: ${count}`),
-      ...Object.entries(changed).map(([record, [was, now]]) => `~ ${record}: ${was} -> ${now}`)
+      ...Object.entries(added).map(([record, count]) => `+ ${record}: ${JSON.stringify(count)}`),
+      ...Object.entries(removed).map(([record, count]) => `- ${record}: ${JSON.stringify(count)}`),
+      ...Object.entries(changed).map(([record, [was, now]]) => `~ ${record}: ${JSON.stringify(was)} -> ${JSON.stringify(now)}`)
     ];
     const why = key.startsWith('units.') ? 'a record matching the unit\'s pattern, shaped like the pinned ones' : 'every new record is a hero\'s bound weapon';
     console.error(`${key} (${explained ? `explained: ${why}` : 'needs the owner'}):\n  ${lines.join('\n  ')}`);
@@ -491,7 +517,7 @@ function collectSlots(template) {
 }
 
 // { meta, units }: what the three generated files are written from (see scripts/lib/npcRemovalSource.mjs).
-function generatedData({ template, stockSha256, slots, emptyParticle, abilityFields, clipOverrides, fileOverrides, seasons }) {
+function generatedData({ template, stockSha256, slots, emptyParticle, abilityFields, heroes, clipOverrides, fileOverrides, seasons }) {
   return {
     meta: {
       vpkPath: VPK_MEMBER,
@@ -505,7 +531,9 @@ function generatedData({ template, stockSha256, slots, emptyParticle, abilityFie
       clipOverrides,
       fileOverrides,
       seasonal: seasons,
-      abilities: Object.fromEntries(Object.entries(ABILITY_EDITS).map(([unit, edits]) => [unit, Object.fromEntries(Object.keys(edits).map((id) => [id, abilityFields[`${unit}.${id}`]]))]))
+      abilities: Object.fromEntries(Object.entries(ABILITY_EDITS).map(([unit, edits]) => [unit, Object.fromEntries(Object.keys(edits).map((id) => [id, abilityFields[`${unit}.${id}`]]))])),
+      heroGunOwners: heroes.owners,
+      heroList: heroes.list
     },
     units: Object.fromEntries(UNITS.map((unit) => [unit.id, Object.fromEntries(unit.effects.map((effect) => [effect.id, slots[unit.id][effect.id]]))]))
   };
@@ -516,7 +544,8 @@ async function main() {
   const { slots, pins: unitPins } = collectSlots(template);
   const emptyParticle = await collectParticleOverrides();
   const abilityFields = await collectAbilityFields();
-  await checkPins(abilityFields, unitPins);
+  const heroes = await collectHeroes(abilityFields);
+  await checkPins(abilityFields, unitPins, heroes);
   const clipOverrides = await collectClipOverrides();
   const seasons = await collectSeasons();
   const fileOverrides = await collectFileOverrides(seasons);
@@ -524,7 +553,7 @@ async function main() {
     await mkdir(path.dirname(`public/${TEMPLATE_PATH}`), { recursive: true });
     await writeFile(`public/${TEMPLATE_PATH}`, template);
   }
-  const { meta, units } = generatedData({ template, stockSha256, slots, emptyParticle, abilityFields, clipOverrides, fileOverrides, seasons });
+  const { meta, units } = generatedData({ template, stockSha256, slots, emptyParticle, abilityFields, heroes, clipOverrides, fileOverrides, seasons });
   await writeFile(GENERATED_PATH, npcRemovalAllSource());
   await writeFile(GENERATED_META_PATH, npcRemovalMetaSource(meta));
   await writeFile(GENERATED_UNITS_PATH, npcRemovalUnitsSource(units));

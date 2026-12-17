@@ -357,11 +357,111 @@ export const PATTERN_PIN_KEYS = Object.freeze(new Set(UNITS.filter((unit) => uni
 // Abilities edits where a new record is explained by heroes.vdata binding it to a hero.
 export const BINDABLE_PIN_KEYS = Object.freeze(new Set(Object.entries(ABILITY_EDITS).flatMap(([unit, edits]) => Object.entries(edits).filter(([, edit]) => edit.bindable).map(([id]) => `${unit}.${id}`))));
 
-// Records heroes.vdata binds to a hero: any m_mapBoundAbilities slot of a hero_* record.
+// The template hero: its bindings are what every hero inherits, so it owns nothing (ADR 0001).
+export const HERO_BASE = 'hero_base';
+
+// Records heroes.vdata binds to a hero: any m_mapBoundAbilities slot of a hero_* record except the template hero's.
 export function boundRecordsFrom(walkStrings) {
   const bound = new Set();
   walkStrings((node) => {
-    if (/^hero_/.test(node.path[0]) && node.path[1] === 'm_mapBoundAbilities' && typeof node.value === 'string' && node.value) bound.add(node.value);
+    if (/^hero_/.test(node.path[0]) && node.path[0] !== HERO_BASE && node.path[1] === 'm_mapBoundAbilities' && typeof node.value === 'string' && node.value) bound.add(node.value);
   });
   return bound;
 }
+
+// Hero guns the game swaps in during play through an ability rather than a binding (hand-kept, ADR 0001):
+// record -> hero record. Werewolf claws, Nurse healing needles, Priest crossbow, Familiar alt weapon.
+export const HERO_GUN_OWNER_TABLE = Object.freeze({
+  citadel_weapon_werewolf_claws: 'hero_werewolf',
+  citadel_weapon_nurse_healing_needles: 'hero_nurse',
+  citadel_weapon_priest_crossbow: 'hero_priest',
+  ability_familiar_alt_weapon: 'hero_familiar'
+});
+
+const RELEASED = 'EHeroDevState_Release';
+
+// What heroes.vdata says about heroes, from a walk of its binary KV3: `walk(visit, hooks)` is
+// walkBinaryKv3Strings over it. -> { heroes: [every hero_* record but the template], bindings: Map record -> Set of
+// hero records (template hero left out), released: [hero records, sorted] }. Released: m_bDisabled false and
+// m_eHeroDevelopmentState EHeroDevState_Release (an absent m_bDisabled is the template's false).
+export function heroesFrom(walk) {
+  const heroes = new Set();
+  const bindings = new Map();
+  const state = new Map();
+  const disabled = new Map();
+  walk((node) => {
+    const [hero, key] = node.path;
+    if (!/^hero_/.test(hero) || hero === HERO_BASE) return;
+    heroes.add(hero);
+    if (key === 'm_mapBoundAbilities' && typeof node.value === 'string' && node.value) {
+      if (!bindings.has(node.value)) bindings.set(node.value, new Set());
+      bindings.get(node.value).add(hero);
+    } else if (node.path.length === 2 && key === 'm_eHeroDevelopmentState') state.set(hero, node.value);
+  }, {
+    onNode: (node) => {
+      if (node.path.length !== 2 || node.path[1] !== 'm_bDisabled' || !/^hero_/.test(node.path[0])) return;
+      if (node.type === KV3_TYPE.BOOLEAN_TRUE) disabled.set(node.path[0], true);
+      else if (node.type === KV3_TYPE.BOOLEAN_FALSE) disabled.set(node.path[0], false);
+      else throw new Error(`${node.path.join('/')} is type ${node.type}, expected a boolean`);
+    }
+  });
+  const released = [...heroes].filter((hero) => state.get(hero) === RELEASED && disabled.get(hero) !== true).sort((a, b) => a.localeCompare(b));
+  return { heroes: [...heroes], bindings, released };
+}
+
+// The owner of each Hero gun record (the records of `heroes.gun`): { record: hero record, or null for a gun with
+// no hero (base templates, unused leftovers) }, sorted by record. A binding wins; the hand table covers the rest.
+// Throws on a gun bound to two heroes, a table entry that is stale (not a gun, already bound, or a hero heroes.vdata
+// doesn't have), so a mistake fails here and not as a silently wrong owner.
+export function gunOwnersFrom(gunRecords, bindings, heroes, table = HERO_GUN_OWNER_TABLE) {
+  const guns = new Set(gunRecords);
+  for (const [record, hero] of Object.entries(table)) {
+    if (!guns.has(record)) throw new Error(`HERO_GUN_OWNER_TABLE: ${record} is not a Hero gun`);
+    if (bindings.has(record)) throw new Error(`HERO_GUN_OWNER_TABLE: ${record} is bound to a hero in heroes.vdata; remove its table entry`);
+    if (!heroes.includes(hero)) throw new Error(`HERO_GUN_OWNER_TABLE: ${record} names ${hero}, which heroes.vdata does not have`);
+  }
+  const owners = {};
+  for (const record of [...guns].sort((a, b) => a.localeCompare(b))) {
+    const bound = [...(bindings.get(record) || [])];
+    if (bound.length > 1) throw new Error(`${record} is bound to ${bound.join(', ')}; a Hero gun has one owner`);
+    owners[record] = bound[0] ?? table[record] ?? null;
+  }
+  return owners;
+}
+
+// Hero display names from the English hero-name localization (citadel_gc_hero_names_english.txt): hero record -> name,
+// from the `"hero_x:n" "Name"` tokens.
+export function heroNamesFrom(text) {
+  const names = new Map();
+  for (const match of text.matchAll(/^\s*"(hero_[a-z0-9_]+):n"\s+"([^"]*)"/gm)) names.set(match[1], match[2]);
+  return names;
+}
+
+const BULLET_TRAIL = /(^|\/)m_sz(Self|Charged)?BulletTravelTracerParticle$/;
+export const hasBulletTrail = (fields) => fields.some((field) => BULLET_TRAIL.test(field));
+
+// The Hero list: one { id, name, guns } per Released hero, sorted by id, `guns` its owned Hero guns. A hero none of
+// whose guns has a Bullet trail field in stock is left out. `gunEdits` is the `heroes.gun` list of
+// { record, fields }. Throws for a listed hero without an English name.
+export function heroListFrom({ released, owners, gunEdits, names }) {
+  const trail = new Map(gunEdits.map((edit) => [edit.record, hasBulletTrail(edit.fields)]));
+  const list = [];
+  for (const id of released) {
+    const guns = Object.keys(owners).filter((record) => owners[record] === id);
+    if (!guns.some((record) => trail.get(record))) continue;
+    if (!names.has(id)) throw new Error(`${id} is a Released hero with no English name (${id}:n) in the hero-name localization`);
+    list.push({ id, name: names.get(id), guns });
+  }
+  return list;
+}
+
+// Pin keys of the hero ownership: `heroes.owners` (gun record -> hero record, null for no hero) and `heroes.released`
+// (Released hero record -> 1). A new entry with an owner (or a Released hero) is explained; see pinsDiff.
+export const OWNER_PIN_KEY = 'heroes.owners';
+export const RELEASED_PIN_KEY = 'heroes.released';
+// The pin keys whose new entries are explained by having an owner (see pinsDiff).
+export const ADDITIVE_PIN_KEYS = Object.freeze(new Set([OWNER_PIN_KEY, RELEASED_PIN_KEY]));
+export const heroPins = (owners, released) => ({
+  [OWNER_PIN_KEY]: owners,
+  [RELEASED_PIN_KEY]: Object.fromEntries(released.map((hero) => [hero, 1]))
+});

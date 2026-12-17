@@ -20,7 +20,7 @@ import { findEnvironment, readClientVersion } from './lib/environment.mjs';
 import { collectInputs, readGameManifest, writeGameManifestSection } from './lib/gameManifest.mjs';
 import { readVpkDirectory } from './lib/vpkDirectory.mjs';
 import { pinsDiff } from './lib/removalPins.mjs';
-import { ABILITY_EDITS, ADDITIVE_PIN_KEYS, BINDABLE_PIN_KEYS, HERO_GUN_OWNER_TABLE, MATERIAL_EDITS, OWNER_PIN_KEY, PATTERN_PIN_KEYS, RELEASED_PIN_KEY, SEASONAL, SNOW_CARVERS, SNOW_CARVER_SCHEMA, SNOW_VMAT, SNOWFALL_VMAT, UNITS, abilityFieldsFrom, abilityPins, collectUnitSlots, gunOwnersFrom, heroListFrom, heroNamesFrom, heroPins, heroesFrom, seasonalStates } from '../src/lib/removalRules.js';
+import { ABILITY_EDITS, ADDITIVE_PIN_KEYS, BINDABLE_PIN_KEYS, HERO_GUN_OWNER_TABLE, MATERIAL_EDITS, OWNER_PIN_KEY, PATTERN_PIN_KEYS, RELEASED_PIN_KEY, SEASONAL, SNOW_CARVERS, SNOW_CARVER_SCHEMA, SNOW_VMAT, SNOWFALL_VMAT, UNITS, abilityFieldsFrom, abilityPins, collectUnitSlots, gunOwnersFrom, heroListFrom, heroNamesFrom, heroPins, heroesFrom, portraitMemberFrom, seasonalStates } from '../src/lib/removalRules.js';
 
 const ENVIRONMENT = findEnvironment();
 const MODS_REPO = ENVIRONMENT.modsRepo;
@@ -207,13 +207,16 @@ function fail(message) {
 }
 
 // Decodes each pak01 image (vtex_c to PNG then WebP, vsvg_c to SVG) and copies the game fonts.
-async function extractStyleAssets() {
+async function extractStyleAssets(portraitMembers) {
   const scratch = path.resolve('.tmp/removal/assets');
   await rm(scratch, { recursive: true, force: true });
   await rm(path.join(ASSET_ROOT, 'fonts'), { recursive: true, force: true });
   const directory = readVpkDirectory(PAK01);
   const outputs = new Set();
-  for (const image of PAK_IMAGES) {
+  // Every Released hero's small portrait comes with the fixed images; a missing one stops the run for review.
+  const portraits = portraitMembers.map((member) => member.replace(/^panorama\/images\//, ''));
+  for (const member of portraitMembers) if (!directory.has(member)) fail(`pak01 has no ${member}, the small portrait of a Released hero`);
+  for (const image of new Set([...PAK_IMAGES, ...portraits])) {
     const member = `panorama/images/${image}`;
     const isSvg = image.endsWith('.vsvg_c');
     const output = path.join(ASSET_ROOT, 'images', image.replace(/\.(vtex|vsvg)_c$/, isSvg ? '.svg' : '.webp'));
@@ -240,7 +243,7 @@ async function extractStyleAssets() {
   await mkdir(path.join(ASSET_ROOT, 'fonts'), { recursive: true });
   // Subset to the glyphs the site renders and stored as WOFF2 (scripts/subset-font.py).
   for (const font of GAME_FONTS) subsetFont(`${CITADEL}/panorama/fonts/${font}`, path.join(ASSET_ROOT, 'fonts', font.replace(/\.(?:ttf|otf)$/, '.woff2')));
-  console.log(`Extracted ${PAK_IMAGES.length} base-game images and ${GAME_FONTS.length} fonts to ${ASSET_ROOT}.`);
+  console.log(`Extracted ${outputs.size} base-game images (${portraits.length} hero portraits) and ${GAME_FONTS.length} fonts to ${ASSET_ROOT}.`);
 }
 
 // --reuse-template: the template in public/ and the stock hash recorded with it.
@@ -472,11 +475,11 @@ async function collectHeroes(abilityFields) {
   let list;
   try {
     owners = gunOwnersFrom(gunEdits.map((edit) => edit.record), read.bindings, read.heroes);
-    list = heroListFrom({ released: read.released, owners, gunEdits, names: read.names });
+    list = heroListFrom({ released: read.released, owners, gunEdits, names: read.names, icons: read.icons });
   } catch (error) {
     return fail(error.message);
   }
-  return { owners, list, released: read.released, bound: new Set([...read.bindings.keys(), ...Object.keys(HERO_GUN_OWNER_TABLE)]) };
+  return { owners, list, released: read.released, portraits: read.released.map((id) => portraitMemberFrom(read.icons.get(id))), bound: new Set([...read.bindings.keys(), ...Object.keys(HERO_GUN_OWNER_TABLE)]) };
 }
 
 // Compares this run's records with scripts/removalPins.json: the abilities edits' field counts, and each unit
@@ -566,8 +569,8 @@ async function main() {
   console.log(`Overrides: ${Object.entries(PARTICLE_OVERRIDES).map(([unit, effects]) => `${unit} ${Object.values(effects).flat().length}`).join(', ')}; abilities: ${Object.entries(abilityFields).map(([key, edits]) => `${key} ${edits.reduce((sum, edit) => sum + edit.fields.length, 0)} in ${edits.length}`).join(', ')}.`);
   console.log(`Generated ${GENERATED_PATH} from ${template.byteLength} template bytes.`);
   if (!REUSE_TEMPLATE) {
-    await extractStyleAssets();
-    writeGameManifestSection('removal', removalManifestSection(clipOverrides, fileOverrides, seasons));
+    await extractStyleAssets(heroes.portraits);
+    writeGameManifestSection('removal', removalManifestSection(clipOverrides, fileOverrides, seasons, heroes.portraits));
   } else if (!readGameManifest().sections.removal) {
     fail('src/data/gameManifest.generated.json has no removal section; run without --reuse-template once');
   }
@@ -576,7 +579,7 @@ async function main() {
 // What this run read from the install, for src/data/gameManifest.generated.json (scripts/lib/gameManifest.mjs).
 // A dormant season's files are pinned even when absent, so their return is drift; images are pinned the same way
 // (a missing one keeps the committed copy).
-function removalManifestSection(clipOverrides, fileOverrides, seasons) {
+function removalManifestSection(clipOverrides, fileOverrides, seasons, portraitMembers) {
   const unitsOf = (byUnit, toPaths) => Object.entries(byUnit).flatMap(([unit, effects]) => Object.values(effects).flat().map((entry) => ({ path: toPaths(entry), units: [unit] })));
   const pak = [
     { path: VPK_MEMBER, role: 'patched-from', units: UNITS.map((unit) => unit.id) },
@@ -586,7 +589,8 @@ function removalManifestSection(clipOverrides, fileOverrides, seasons) {
     ...unitsOf(fileOverrides, (file) => file.path).map((entry) => ({ ...entry, role: entry.path === SNOW_CARVERS ? 'overridden' : 'patched-from' })),
     ...Object.entries(seasons).filter(([, season]) => season.state === 'dormant').flatMap(([unit]) => SEASONAL[unit].files
       .map((file) => ({ path: file, units: [unit], role: file === SNOW_CARVERS ? 'overridden' : 'patched-from', pinAbsent: true }))),
-    ...PAK_IMAGES.map((image) => ({ path: `panorama/images/${image}`, role: 'asset', pinAbsent: true }))
+    ...PAK_IMAGES.map((image) => ({ path: `panorama/images/${image}`, role: 'asset', pinAbsent: true })),
+    ...portraitMembers.filter((member) => !PAK_IMAGES.includes(member.replace(/^panorama\/images\//, ''))).map((member) => ({ path: member, role: 'asset', pinAbsent: true }))
   ];
   return {
     clientVersion: readClientVersion(CITADEL),

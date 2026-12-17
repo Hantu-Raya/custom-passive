@@ -332,6 +332,11 @@ test('the Hero list opens without picking the card, and an unticked hero stays u
   const box = row.locator('input[type=checkbox]');
   await expect(box).toBeChecked();
   await expect(row).toContainText('Yamato');
+  // Its portrait is a real picture (lazy-loaded, so scroll to it first), 48 px tall.
+  const portrait = row.locator('img');
+  await portrait.scrollIntoViewIfNeeded();
+  await expect.poll(() => portrait.evaluate((img) => img.complete && img.naturalWidth > 0)).toBe(true);
+  expect((await portrait.boundingBox()).height).toBe(48);
   await row.click();
   await expect(box).not.toBeChecked();
   await expect(row).toContainText('Kept');

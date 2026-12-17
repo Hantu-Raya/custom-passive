@@ -3,7 +3,7 @@ import { readFile } from 'node:fs/promises';
 import { createHash } from 'node:crypto';
 import { zstdDecompressSync } from 'node:zlib';
 import { NPC_REMOVAL } from '../src/data/npcRemoval.generated.js';
-import { releasedHeroes, REMOVAL_EDITS } from '../src/lib/removalEdits.js';
+import { abilitiesEditsFor, patchAbilitiesVdata, releasedHeroes, REMOVAL_EDITS } from '../src/lib/removalEdits.js';
 import { extractArchiveMember } from '../src/lib/archiveExtractor.js';
 import { writeSevenZipArchive } from '../src/lib/archiveWriter.js';
 import { buildCompressedCustomPassivePackage, OUTPUT_VDATA_PATH } from '../src/lib/packageBuilder.js';
@@ -454,7 +454,8 @@ test('with REMOVALS ONLY the Hero list is disabled and the note says Bullet trai
   await expect(page.getByTestId('removal-hero-note')).toHaveCount(0);
   await expect(page.getByTestId('removal-hero-all')).toBeEnabled();
   await page.getByTestId('removal-auto-removals-only').click();
-  await expect(toggle).toBeDisabled();
+  // The pill only shows and hides the list, so it stays enabled; the rows and ALL/NONE are off.
+  await expect(toggle).toBeEnabled();
   await expect(page.getByTestId('removal-hero-all')).toBeDisabled();
   await expect(page.getByTestId('removal-hero-none')).toBeDisabled();
   await expect(page.getByTestId('removal-hero-hero_yamato').locator('input[type=checkbox]')).toBeDisabled();
@@ -623,3 +624,76 @@ test('an old Removal download shows on the Template gate and on Removal, and Reb
   expect(Object.keys(saved.targets)).toEqual(expect.arrayContaining(['scripts/abilities.vdata_c', 'scripts/npc_units.vdata_c', 'particles/generic/null.vpcf_c']));
 });
 
+
+// The trail fields of one hero's guns in a compiled abilities.vdata_c: [{ key, value }].
+function trailFields(abilitiesBytes, heroId) {
+  const guns = NPC_REMOVAL.heroList.find((hero) => hero.id === heroId).guns;
+  const fields = [];
+  walkBinaryKv3Strings(uncompressSource2Resource(new Uint8Array(abilitiesBytes), { decompressZstd: zstdDecompressSync }), (node) => {
+    if (guns.includes(node.path[0]) && /^m_sz(Self|Charged)?BulletTravelTracerParticle$/.test(node.path.at(-1))) fields.push({ key: node.path.join('/'), value: node.value });
+  });
+  return fields;
+}
+
+async function untickHero(page, heroId) {
+  await page.getByTestId('removal-edit-hero-effects').click();
+  await page.getByTestId('removal-hero-list-toggle').click();
+  await page.getByTestId(`removal-hero-${heroId}`).click();
+  await expect(page.getByTestId(`removal-hero-${heroId}`)).toContainText('Kept');
+}
+
+test('automatic build with the passive filter: an unticked hero keeps its Bullet trail, another hero loses it', async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem('custom-passive:selected-items:v2', JSON.stringify(['upgrade_headshot_booster'])));
+  await openRemoval(page);
+  await expect(page.getByTestId('removal-source')).toHaveAttribute('data-origin', 'auto');
+  await untickHero(page, 'hero_yamato');
+  const passiveOnly = getPresetTemplate(PRESET_TEMPLATE_IDS.PASSIVE_ONLY);
+  const files = await downloadVpk(page, passiveOnly.archiveOutputFileName, passiveOnly.outputFileName);
+  const kept = trailFields(files.get(OUTPUT_VDATA_PATH), 'hero_yamato');
+  expect(kept.length).toBeGreaterThan(0);
+  for (const field of kept) expect(field.value, field.key).not.toBe('');
+  const other = trailFields(files.get(OUTPUT_VDATA_PATH), 'hero_atlas');
+  expect(other.length).toBeGreaterThan(0);
+  for (const field of other) expect(field.value, field.key).toBe('');
+});
+
+test('uploaded build: an unticked hero keeps its Bullet trail, another hero loses it', async ({ page }) => {
+  const built = await buildCompressedCustomPassivePackage({
+    templateBytes: new Uint8Array(await readFile(ABILITIES_TEMPLATE)),
+    selectedItemIds: ['upgrade_headshot_booster']
+  });
+  await openRemoval(page);
+  await page.getByTestId('removal-file').setInputFiles({ name: MEMBER, mimeType: 'application/octet-stream', buffer: Buffer.from(writeVpk(built.files)) });
+  await expect(page.getByTestId('removal-status')).toHaveText(`Loaded ${MEMBER} (1 file).`);
+  await untickHero(page, 'hero_yamato');
+  const downloadPromise = page.waitForEvent('download');
+  await page.getByTestId('removal-build').click();
+  const files = withoutBuildInfo(readVpk(await readFile(await (await downloadPromise).path())));
+  const kept = trailFields(files.get(OUTPUT_VDATA_PATH), 'hero_yamato');
+  expect(kept.length).toBeGreaterThan(0);
+  for (const field of kept) expect(field.value, field.key).not.toBe('');
+  const other = trailFields(files.get(OUTPUT_VDATA_PATH), 'hero_atlas');
+  expect(other.length).toBeGreaterThan(0);
+  for (const field of other) expect(field.value, field.key).toBe('');
+});
+
+test('a re-uploaded patched build is not blocked; the Hero list and What changes say Kept heroes need a fresh Shop build', async ({ page }) => {
+  const built = await buildCompressedCustomPassivePackage({
+    templateBytes: new Uint8Array(await readFile(ABILITIES_TEMPLATE)),
+    selectedItemIds: ['upgrade_headshot_booster']
+  });
+  const patched = await patchAbilitiesVdata(built.files.find((file) => file.path === OUTPUT_VDATA_PATH).bytes, abilitiesEditsFor(['hero-effects']));
+  const patchedFiles = built.files.map((file) => (file.path === OUTPUT_VDATA_PATH ? { ...file, bytes: patched } : file));
+  await openRemoval(page);
+  const note = 'This build already has Bullet trails removed, so Kept heroes need a fresh Shop build.';
+  // A fresh build shows no note.
+  await page.getByTestId('removal-file').setInputFiles({ name: MEMBER, mimeType: 'application/octet-stream', buffer: Buffer.from(writeVpk(built.files)) });
+  await expect(page.getByTestId('removal-status')).toHaveText(`Loaded ${MEMBER} (1 file).`);
+  await untickHero(page, 'hero_yamato');
+  await expect(page.getByTestId('removal-hero-trail-note')).toHaveCount(0);
+  await page.getByTestId('removal-file').setInputFiles({ name: MEMBER, mimeType: 'application/octet-stream', buffer: Buffer.from(writeVpk(patchedFiles)) });
+  await expect(page.getByTestId('removal-hero-trail-note')).toHaveText(note);
+  await page.locator('summary', { hasText: 'What changes' }).click();
+  await expect(page.getByTestId('removal-trail-gone-note')).toHaveText(note);
+  await expect(page.getByTestId('removal-build')).toBeEnabled();
+});

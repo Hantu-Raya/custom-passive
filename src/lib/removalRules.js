@@ -360,15 +360,6 @@ export const BINDABLE_PIN_KEYS = Object.freeze(new Set(Object.entries(ABILITY_ED
 // The template hero: its bindings are what every hero inherits, so it owns nothing (ADR 0001).
 export const HERO_BASE = 'hero_base';
 
-// Records heroes.vdata binds to a hero: any m_mapBoundAbilities slot of a hero_* record except the template hero's.
-export function boundRecordsFrom(walkStrings) {
-  const bound = new Set();
-  walkStrings((node) => {
-    if (/^hero_/.test(node.path[0]) && node.path[0] !== HERO_BASE && node.path[1] === 'm_mapBoundAbilities' && typeof node.value === 'string' && node.value) bound.add(node.value);
-  });
-  return bound;
-}
-
 // Hero guns the game swaps in during play through an ability rather than a binding (hand-kept, ADR 0001):
 // record -> hero record. Werewolf claws, Nurse healing needles, Priest crossbow, Familiar alt weapon.
 export const HERO_GUN_OWNER_TABLE = Object.freeze({
@@ -423,9 +414,11 @@ export const portraitSitePath = (member) => `assets/removal/images/${member.repl
 
 // The owner of each Hero gun record (the records of `heroes.gun`): { record: hero record, or null for a gun with
 // no hero (base templates, unused leftovers) }, sorted by record. A binding wins; the hand table covers the rest.
-// Throws on a gun bound to two heroes, a table entry that is stale (not a gun, already bound, or a hero heroes.vdata
+// A gun bound to several heroes belongs to its Released one (a gun shared with an unreleased hero is the Released
+// hero's; with none Released it has no owner); the pins diff stops any later owner change for review. Throws on a gun
+// two Released heroes share, a table entry that is stale (not a gun, already bound, or a hero heroes.vdata
 // doesn't have), so a mistake fails here and not as a silently wrong owner.
-export function gunOwnersFrom(gunRecords, bindings, heroes, table = HERO_GUN_OWNER_TABLE) {
+export function gunOwnersFrom(gunRecords, bindings, heroes, released = [], table = HERO_GUN_OWNER_TABLE) {
   const guns = new Set(gunRecords);
   for (const [record, hero] of Object.entries(table)) {
     if (!guns.has(record)) throw new Error(`HERO_GUN_OWNER_TABLE: ${record} is not a Hero gun`);
@@ -435,7 +428,12 @@ export function gunOwnersFrom(gunRecords, bindings, heroes, table = HERO_GUN_OWN
   const owners = {};
   for (const record of [...guns].sort((a, b) => a.localeCompare(b))) {
     const bound = [...(bindings.get(record) || [])];
-    if (bound.length > 1) throw new Error(`${record} is bound to ${bound.join(', ')}; a Hero gun has one owner`);
+    if (bound.length > 1) {
+      const live = bound.filter((hero) => released.includes(hero));
+      if (live.length > 1) throw new Error(`${record} is bound to Released heroes ${live.join(', ')}; a Hero gun has one owner`);
+      owners[record] = live[0] ?? null;
+      continue;
+    }
     owners[record] = bound[0] ?? table[record] ?? null;
   }
   return owners;
@@ -449,8 +447,9 @@ export function heroNamesFrom(text) {
   return names;
 }
 
-const BULLET_TRAIL = /(^|\/)m_sz(Self|Charged)?BulletTravelTracerParticle$/;
-export const hasBulletTrail = (fields) => fields.some((field) => BULLET_TRAIL.test(field));
+// Matches a bare key or a path ending in it.
+export const BULLET_TRAIL_FIELD = /(^|\/)m_sz(Self|Charged)?BulletTravelTracerParticle$/;
+export const hasBulletTrail = (fields) => fields.some((field) => BULLET_TRAIL_FIELD.test(field));
 
 // The Hero list: one { id, name, portrait, guns } per Released hero, sorted by id, `guns` its owned Hero guns. A hero none of
 // whose guns has a Bullet trail field in stock is left out. `gunEdits` is the `heroes.gun` list of

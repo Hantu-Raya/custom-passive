@@ -1,8 +1,12 @@
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
+import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
 import test from 'node:test';
-import { generatorsToRun, isAllowedChange } from '../scripts/update-game.mjs';
+import { generatorsToRun, isAllowedChange, staleInputs } from '../scripts/update-game.mjs';
 import { pinsDiff } from '../scripts/lib/removalPins.mjs';
-import { OWNER_PIN_KEY, RELEASED_PIN_KEY } from '../src/lib/removalRules.js';
+import { OWNER_PIN_KEY, RELEASED_PIN_KEY, gunOwnersFrom, heroPins } from '../src/lib/removalRules.js';
 
 test('an update may change only generated files and the pins', () => {
   for (const ok of ['src/data/npcRemovalMeta.generated.js', 'src/data/gameManifest.generated.json', 'public/templates/removal/scripts/npc_units.vdata_c.template',
@@ -90,4 +94,37 @@ test('hero ownership pins: a new hero-bound gun or a newly Released hero is expl
   // A gun or a Released hero going away stops too.
   assert.equal(diff({ [OWNER_PIN_KEY]: { gun_base: null } })[OWNER_PIN_KEY].explained, false);
   assert.equal(diff({ [RELEASED_PIN_KEY]: {} })[RELEASED_PIN_KEY].explained, false);
+});
+
+test('a change to only heroes.vdata or the hero-names file makes the removal section stale', () => {
+  const citadel = mkdtempSync(path.join(tmpdir(), 'citadel-'));
+  const names = 'resource/localization/citadel_gc_hero_names/citadel_gc_hero_names_english.txt';
+  mkdirSync(path.dirname(path.join(citadel, names)), { recursive: true });
+  writeFileSync(path.join(citadel, names), '"hero_a:n" "A"');
+  const manifest = { sections: { removal: { inputs: [
+    { kind: 'pak', path: 'scripts/heroes.vdata_c', crc: '01', size: 5, role: 'read' },
+    { kind: 'loose', path: names, sha256: createHash('sha256').update('"hero_a:n" "A"').digest('hex'), role: 'read' }
+  ] } } };
+  const directory = new Map([['scripts/heroes.vdata_c', { crc: '01', size: 5 }]]);
+  assert.deepEqual(staleInputs(manifest, { citadel }, directory), []);
+  const heroesOnly = staleInputs(manifest, { citadel }, new Map([['scripts/heroes.vdata_c', { crc: '02', size: 5 }]]));
+  assert.deepEqual(heroesOnly.map((entry) => [entry.section, entry.path]), [['removal', 'scripts/heroes.vdata_c']]);
+  writeFileSync(path.join(citadel, names), '"hero_a:n" "B"');
+  assert.deepEqual(staleInputs(manifest, { citadel }, directory).map((entry) => [entry.section, entry.path]), [['removal', names]]);
+  assert.deepEqual(generatorsToRun(new Set(['removal'])).map((generator) => generator.section), ['removal']);
+});
+
+test('a gun bound to two heroes goes to the Released one; two Released heroes sharing it throw', () => {
+  const heroes = ['hero_a', 'hero_b', 'hero_c'];
+  const bindings = new Map([['gun_shared', new Set(['hero_a', 'hero_b'])], ['gun_own', new Set(['hero_c'])]]);
+  const guns = ['gun_shared', 'gun_own', 'gun_none'];
+  assert.deepEqual(gunOwnersFrom(guns, bindings, heroes, ['hero_b', 'hero_c'], {}), { gun_none: null, gun_own: 'hero_c', gun_shared: 'hero_b' });
+  assert.equal(gunOwnersFrom(guns, bindings, heroes, ['hero_c'], {}).gun_shared, null);
+  assert.throws(() => gunOwnersFrom(guns, bindings, heroes, ['hero_a', 'hero_b'], {}), /Released heroes hero_a, hero_b/);
+  // The pins hold a later owner change for review: another hero taking the shared gun is not explained.
+  const was = heroPins({ gun_shared: 'hero_b' }, ['hero_b']);
+  const now = heroPins({ gun_shared: 'hero_a' }, ['hero_a', 'hero_b']);
+  const diff = pinsDiff(was, now, null, new Set(), { additiveKeys: new Set([OWNER_PIN_KEY, RELEASED_PIN_KEY]) });
+  assert.deepEqual(diff[OWNER_PIN_KEY], { added: {}, removed: {}, changed: { gun_shared: ['hero_b', 'hero_a'] }, explained: false });
+  assert.equal(diff[RELEASED_PIN_KEY].explained, true);
 });

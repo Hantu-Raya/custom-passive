@@ -16,6 +16,7 @@ const PINNED = JSON.parse(readFileSync('scripts/removalPins.json', 'utf8'));
 const BEFORE = { pins: PINNED, unitFields: unitFieldsOf(NPC_REMOVAL_UNITS) };
 const NPC_UNITS = 'scripts/npc_units.vdata_c';
 const ABILITIES = 'scripts/abilities.vdata_c';
+const HEROES = 'scripts/heroes.vdata_c';
 const OVERRIDDEN = 'particles/abilities/baba/baba_anim_reload.vpcf_c';
 
 // A change to a pinned path, with the uses the manifest records for it.
@@ -95,6 +96,31 @@ test('a pin difference is review and says whether it is explained', () => {
   assert.match(triage.changes[0].why, /heroes\.gun/);
   assert.equal(triage.pins['heroes.gun'].explained, true);
   assert.deepEqual(triageLines(triage, { files: false }), ['pins heroes.gun (explained: true): + citadel_weapon_new_set: 9']);
+});
+
+test('a heroes.vdata change is judged by the heroes pins diff, like abilities', () => {
+  assert.deepEqual(change(HEROES).uses.map((use) => [use.section, use.role]), [['removal', 'read']]);
+  const same = classifyDrift({ changes: [change(HEROES)], before: BEFORE, after: after() });
+  assert.equal(same.class, 'regen');
+  const released = classifyDrift({
+    changes: [change(HEROES)],
+    before: BEFORE,
+    after: after((value) => {
+      value.pins['heroes.released'].hero_new = 1;
+    })
+  });
+  assert.equal(released.class, 'review');
+  assert.match(released.changes[0].why, /heroes\.released/);
+  assert.equal(released.pins['heroes.released'].explained, true);
+  const owner = classifyDrift({
+    changes: [change(HEROES)],
+    before: BEFORE,
+    after: after((value) => {
+      const gun = Object.keys(value.pins['heroes.owners'])[0];
+      value.pins['heroes.owners'][gun] = 'hero_someone_else';
+    })
+  });
+  assert.equal(owner.pins['heroes.owners'].explained, false);
 });
 
 test('a unit slot that moved with the same counts is review', () => {

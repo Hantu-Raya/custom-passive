@@ -1934,6 +1934,12 @@
           "role": "asset"
         },
         {
+          "kind": "loose",
+          "path": "resource/localization/citadel_gc_hero_names/citadel_gc_hero_names_english.txt",
+          "sha256": "daa5aa4808bf2ecbc299b4f1e6b459fc6d1ee6d47886bad8054812388f0fcf5c",
+          "role": "read"
+        },
+        {
           "kind": "pak",
           "path": "materials/dev/citadel_snow.vmat_c",
           "crc": "00860ab86c",
@@ -2821,6 +2827,13 @@
           "units": [
             "heroes"
           ]
+        },
+        {
+          "kind": "pak",
+          "path": "scripts/heroes.vdata_c",
+          "crc": "009e7589bb",
+          "size": 142645,
+          "role": "read"
         },
         {
           "kind": "pak",

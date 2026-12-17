@@ -85,18 +85,33 @@ test('Kept heroes: saved as sorted distinct ids under their own key, round-trip,
   })), 200);
 });
 
-test('Kept heroes: unknown ids are dropped and a missing or broken value means none kept', () => {
+test('Kept heroes: load keeps only known ids (distinct, sorted), a missing or broken value means none kept, and a save keeps stored unknown ids', () => {
   const stored = fc.oneof(jsonAnything.map((value) => JSON.stringify(value)), fc.string({ maxLength: 30 }));
-  check(fc.property(stored, (text) => withStorage({ items: { [KEPT_HEROES_KEY]: text } }, () => {
+  check(fc.property(stored, fc.array(fc.constantFrom(...HERO_LIST), { maxLength: 6 }), (text, ids) => withStorage({ items: { [KEPT_HEROES_KEY]: text } }, (storage) => {
+    const loaded = loadKeptHeroes(HEROES);
+    assert.ok(Array.isArray(loaded));
+    assert.deepEqual(loaded, sortedUnique(loaded));
+    for (const id of loaded) assert.ok(HEROES.has(id), id);
     let parsed;
     try { parsed = JSON.parse(text); } catch { parsed = null; }
-    const expected = Array.isArray(parsed) ? sortedUnique(parsed.filter((x) => typeof x === 'string' && HEROES.has(x))) : [];
-    assert.deepEqual(loadKeptHeroes(HEROES), expected);
+    const unknownStored = Array.isArray(parsed) ? parsed.filter((x) => typeof x === 'string' && !HEROES.has(x)) : [];
+    saveKeptHeroes(ids, HEROES);
+    const after = JSON.parse(storage.map.get(KEPT_HEROES_KEY));
+    for (const id of unknownStored) assert.ok(after.includes(id), `unknown id ${id} survives the save`);
+    assert.deepEqual(after, sortedUnique(after));
+    assert.deepEqual(loadKeptHeroes(HEROES), sortedUnique(ids));
   })), 300);
   withStorage({}, () => assert.deepEqual(loadKeptHeroes(HEROES), []));
   withStorage({ failGet: true, failSet: true }, () => {
     assert.deepEqual(loadKeptHeroes(HEROES), []);
-    assert.doesNotThrow(() => saveKeptHeroes(HERO_LIST));
+    assert.doesNotThrow(() => saveKeptHeroes(HERO_LIST, HEROES));
   });
-  withStorage({ items: { [KEPT_HEROES_KEY]: JSON.stringify(['hero_gone', HERO_LIST[0]]) } }, () => assert.deepEqual(loadKeptHeroes(HEROES), [HERO_LIST[0]]));
+  // a hero disabled for a patch comes back Kept when the patch that lists it returns
+  withStorage({ items: { [KEPT_HEROES_KEY]: JSON.stringify(['hero_gone', HERO_LIST[0]]) } }, (storage) => {
+    assert.deepEqual(loadKeptHeroes(HEROES), [HERO_LIST[0]]);
+    saveKeptHeroes([HERO_LIST[1]], HEROES);
+    assert.deepEqual(JSON.parse(storage.map.get(KEPT_HEROES_KEY)), sortedUnique(['hero_gone', HERO_LIST[1]]));
+    assert.deepEqual(loadKeptHeroes(new Set([...HEROES, 'hero_gone'])), sortedUnique(['hero_gone', HERO_LIST[1]]));
+  });
 });
+

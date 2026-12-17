@@ -176,3 +176,12 @@ test('removal data: only Released heroes have Hero list entries, each with an id
   // Disabled, debug and testing heroes are not Released.
   for (const hero of ['hero_base', 'hero_targetdummy', 'hero_testhero']) assert.ok(!released.includes(hero), hero);
 });
+
+test('removal data: a Released hero left out of the Hero list owns no gun with a Bullet trail field', () => {
+  const listed = new Set(HERO_LIST.map((entry) => entry.id));
+  for (const hero of Object.keys(PINS['heroes.released']).filter((id) => !listed.has(id))) {
+    for (const gun of Object.keys(OWNERS).filter((record) => OWNERS[record] === hero)) {
+      assert.ok(!GUN_EDITS.find((edit) => edit.record === gun).fields.some((field) => TRAIL.test(field)), `${hero} is Released and left out, but ${gun} has a Bullet trail field`);
+    }
+  }
+});

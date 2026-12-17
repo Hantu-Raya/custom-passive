@@ -12,7 +12,7 @@ import { KV3_EMPTY_STRING_ID, KV3_TYPE, walkBinaryKv3Strings } from '../src/lib/
 import { decompressLz4Block } from '../src/lib/lz4Block.js';
 import { lz4LiteralBlock, readClipScales, zeroScaleClip } from '../src/lib/zeroScaleClip.js';
 import { compressSource2Resource, uncompressSource2ResourceZstd } from '../src/lib/source2ResourceCompression.js';
-import { abilitiesEditsFor, blankAbilitiesFields, bulletTrailText, loadRemovalUnits, buildRemovalFiles, buildTracerRemovalVdata, describeFilePaths, mergeIntoCustomPassiveVpk, patchAbilitiesInFiles, patchAbilitiesVdata, releasedHeroes, REMOVAL_EDITS, REMOVAL_ID_ALIASES } from '../src/lib/removalEdits.js';
+import { abilitiesEditsFor, blankAbilitiesFields, bulletTrailText, keptHeroesWithBlankTrailIn, loadRemovalUnits, buildRemovalFiles, buildTracerRemovalVdata, describeFilePaths, mergeIntoCustomPassiveVpk, patchAbilitiesInFiles, patchAbilitiesVdata, releasedHeroes, REMOVAL_EDITS, REMOVAL_ID_ALIASES } from '../src/lib/removalEdits.js';
 import { loadRemovalSelection, pickRemovalsForYes, REMOVAL_SELECTION_KEY } from '../src/lib/removalSelection.js';
 import { patchKv3Doubles } from '../src/lib/patchKv3Doubles.js';
 import { readVpk } from '../src/lib/vpkReader.js';
@@ -494,17 +494,29 @@ test('Kept heroes keep their Bullet trail in a Shop build of every preset, every
   const owners = NPC_REMOVAL.heroGunOwners;
   const heroes = NPC_REMOVAL.heroList;
   const ids = new Set(heroes.map((entry) => entry.id));
-  assert.deepEqual(releasedHeroes().map((entry) => entry.name), heroes.map((entry) => entry.name).sort((a, b) => a.localeCompare(b, 'en')));
-  const kept = ['hero_yamato', 'hero_werewolf', 'hero_atlas'];
+  assert.deepEqual(releasedHeroes().slice(0, 5).map((entry) => entry.name), ['Abrams', 'Baba', 'Bebop', 'Billy', 'Calico']);
+  const kept = ['hero_yamato', 'hero_werewolf', 'hero_atlas', 'hero_nurse', 'hero_deadpack'];
   for (const id of kept) assert.ok(ids.has(id), id);
   assert.ok(heroes.find((entry) => entry.id === 'hero_yamato').guns.length > 1);
   assert.ok(heroes.find((entry) => entry.id === 'hero_werewolf').guns.length > 1);
-  const trail = /\/m_sz(Self|Charged)?BulletTravelTracerParticle$/;
+  const TRAIL_KEYS = ['m_szBulletTravelTracerParticle', 'm_szSelfBulletTravelTracerParticle', 'm_szChargedBulletTravelTracerParticle'];
+  const trail = { test: (field) => TRAIL_KEYS.includes(field.split('/').at(-1)) };
   const keptGuns = new Set(heroes.filter((entry) => kept.includes(entry.id)).flatMap((entry) => entry.guns));
   const edits = abilitiesEditsFor(['hero-effects'], kept);
   const keys = (list) => new Set(list.flatMap((edit) => edit.fields.map((field) => `${edit.record}/${field}`)));
   const survivors = [...keys(everything)].filter((key) => !keys(edits).has(key));
   assert.equal(new Set(survivors.map((key) => key.split("/")[0])).size, keptGuns.size, JSON.stringify(survivors));
+  // Literal keys for a gun with a Self trail (Nurse), a Charged trail (Deadpack) and a plain one (Yamato).
+  const gunKeys = (record) => survivors.filter((key) => key.startsWith(`${record}/`)).sort();
+  assert.deepEqual(gunKeys('citadel_weapon_nurse_set'), [
+    'citadel_weapon_nurse_set/m_mapWeaponInfos/primary/m_szBulletTravelTracerParticle',
+    'citadel_weapon_nurse_set/m_mapWeaponInfos/primary/m_szSelfBulletTravelTracerParticle'
+  ]);
+  assert.deepEqual(gunKeys('ability_deadpack_primary_weapon_charge'), [
+    'ability_deadpack_primary_weapon_charge/m_mapWeaponInfos/primary/m_szBulletTravelTracerParticle',
+    'ability_deadpack_primary_weapon_charge/m_mapWeaponInfos/primary/m_szChargedBulletTravelTracerParticle'
+  ]);
+  assert.deepEqual(gunKeys('citadel_weapon_yamato_set'), ['citadel_weapon_yamato_set/m_mapWeaponInfos/primary/m_szBulletTravelTracerParticle']);
   for (const key of survivors) {
     assert.ok(trail.test(key) && keptGuns.has(key.split('/')[0]), key);
   }
@@ -653,4 +665,29 @@ test('the Bullet trail sentence names Kept heroes after "except", or the heroes 
   // The real roster: sorted display names, and no Kept hero is the sentence as it was.
   assert.equal(bulletTrailText([]), `${base}.`);
   assert.equal(bulletTrailText(['hero_baba', 'hero_atlas']), `${base}, except Abrams and Baba.`);
+});
+
+test('a Kept id that is not in the Hero list keeps nothing, even when it owns a gun', () => {
+  const everything = abilitiesEditsFor(['hero-effects']);
+  const owned = Object.entries(NPC_REMOVAL.heroGunOwners).filter(([, owner]) => owner === 'hero_gunslinger');
+  assert.ok(owned.length > 0, 'hero_gunslinger owns a gun but is not in the Hero list');
+  assert.ok(!NPC_REMOVAL.heroList.some((entry) => entry.id === 'hero_gunslinger'));
+  assert.deepEqual(abilitiesEditsFor(['hero-effects'], ['hero_gunslinger']), everything);
+  assert.deepEqual(abilitiesEditsFor(['hero-effects'], ['hero_gunslinger', 'hero_nope']), everything);
+});
+
+test('a build already patched with Hero effects shows which Kept heroes lost their Bullet trail, read from its bytes', async () => {
+  const ids = NPC_REMOVAL.heroList.map((entry) => entry.id);
+  for (const templateUrl of PRESET_ABILITIES) {
+    const compiled = await shopAbilities(templateUrl);
+    assert.deepEqual(await keptHeroesWithBlankTrailIn(compiled, ids), [], 'a fresh Shop build has every trail');
+    const patched = await patchAbilitiesVdata(compiled, abilitiesEditsFor(['hero-effects'], ['hero_yamato']));
+    const gone = await keptHeroesWithBlankTrailIn(patched, ids);
+    assert.ok(!gone.includes('hero_yamato'), 'a hero patched as Kept still has its trail');
+    for (const id of ['hero_atlas', 'hero_nurse', 'hero_deadpack']) assert.ok(gone.includes(id), id);
+    // Re-uploaded: Yamato kept this time lost it in an earlier build that removed everything.
+    const full = await patchAbilitiesVdata(compiled, abilitiesEditsFor(['hero-effects']));
+    assert.deepEqual((await keptHeroesWithBlankTrailIn(full, ['hero_yamato', 'hero_atlas'])).sort(), ['hero_atlas', 'hero_yamato']);
+    assert.deepEqual(await keptHeroesWithBlankTrailIn(full, []), []);
+  }
 });

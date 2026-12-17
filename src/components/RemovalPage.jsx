@@ -7,7 +7,7 @@ import { sha256Hex } from '../lib/bytes.js';
 import { downloadBytes } from '../lib/download.js';
 import { blocksWithOwnGame, cardGameFiles, gameAvailabilityOnce, useDownloadFreshness, useGameAvailability } from '../lib/gameStatus.js';
 import { ABILITIES_TARGET, BUILD_INFO_PATH, buildInfoFile, downloadRecord, downloadTargets, freshnessText, parseBuildInfoTargets, readmeMember, saveLastDownload, withGameBuild } from '../lib/downloadInfo.js';
-import { abilitiesEditsFor, bulletTrailText, buildRemovalFiles, describeFilePaths, DORMANT_REMOVALS, dormantPicksText, mergeIntoCustomPassiveVpk, patchAbilitiesInFiles, releasedHeroes, REMOVAL_EDITS, REMOVAL_ID_ALIASES } from '../lib/removalEdits.js';
+import { ABILITIES_PATH, abilitiesEditsFor, bulletTrailText, buildRemovalFiles, describeFilePaths, DORMANT_REMOVALS, dormantPicksText, keptHeroesWithBlankTrailIn, mergeIntoCustomPassiveVpk, patchAbilitiesInFiles, releasedHeroes, REMOVAL_EDITS, REMOVAL_ID_ALIASES } from '../lib/removalEdits.js';
 import { loadKeptHeroes, loadRemovalSelection, saveKeptHeroes, saveRemovalSelection } from '../lib/removalSelection.js';
 import { readVpk } from '../lib/vpkReader.js';
 import PageSwitch from './PageSwitch.jsx';
@@ -22,6 +22,7 @@ import { createTemplateGateFlow } from '../lib/templateGateFlow.js';
 const KNOWN_IDS = new Set(REMOVAL_EDITS.map((edit) => edit.id));
 const HEROES = releasedHeroes();
 const HERO_IDS = new Set(HEROES.map((hero) => hero.id));
+const TRAIL_GONE_NOTE = 'This build already has Bullet trails removed, so Kept heroes need a fresh Shop build.';
 const CARD_IDS = [...KNOWN_IDS];
 const DORMANT_IDS = new Set(DORMANT_REMOVALS.map((card) => card.id));
 const NPC_UNITS_PATH = REMOVAL_EDITS.find((edit) => edit.target)?.target.vpkPath;
@@ -253,6 +254,8 @@ export default function RemovalPage() {
   // Kept heroes (unticked in the Hero list) keep their Bullet trail when the Hero effects card is picked.
   const [keptHeroes, setKeptHeroes] = useState(() => new Set());
   const [heroListOpen, setHeroListOpen] = useState(false);
+  // Heroes whose Bullet trail is already blank in the build being patched (read from its abilities file).
+  const [trailGone, setTrailGone] = useState(() => new Set());
   const [dormantPicks, setDormantPicks] = useState([]);
   const [status, setStatus] = useState({ tone: 'quiet', text: 'Your files stay in this browser.' });
   const [busy, setBusy] = useState(false);
@@ -297,6 +300,24 @@ export default function RemovalPage() {
     return () => { cancelled = true; };
   }, []);
 
+  // A build patched with Hero effects before cannot give a Kept hero its trail back; read that from the bytes.
+  useEffect(() => {
+    setTrailGone(new Set());
+    if (!source || source.origin === 'auto' || !source.vpkBytes) return undefined;
+    let cancelled = false;
+    (async () => {
+      try {
+        const file = readVpk(source.vpkBytes).find((entry) => entry.path.replace(/\\/g, '/') === ABILITIES_PATH);
+        if (!file) return;
+        const gone = await keptHeroesWithBlankTrailIn(file.bytes, [...HERO_IDS]);
+        if (!cancelled) setTrailGone(new Set(gone));
+      } catch {
+        // An unreadable build is reported when it is built.
+      }
+    })();
+    return () => { cancelled = true; };
+  }, [source]);
+
   function toggle(id) {
     if (blocked[id]) return;
     setSelected((current) => {
@@ -315,7 +336,7 @@ export default function RemovalPage() {
       const next = new Set(current);
       if (next.has(id)) next.delete(id);
       else next.add(id);
-      saveKeptHeroes([...next]);
+      saveKeptHeroes([...next], HERO_IDS);
       return next;
     });
   }
@@ -324,7 +345,7 @@ export default function RemovalPage() {
   function setAllHeroes(keepAll) {
     const next = new Set(keepAll ? HEROES.map((hero) => hero.id) : []);
     setKeptHeroes(next);
-    saveKeptHeroes([...next]);
+    saveKeptHeroes([...next], HERO_IDS);
   }
 
   async function takeOwnDirectory(file) {
@@ -532,6 +553,7 @@ export default function RemovalPage() {
   const heroTotal = HEROES.length;
   const heroTicked = HEROES.filter((hero) => !keptHeroes.has(hero.id)).length;
   const heroDisabled = removalsOnlyBuild(source, autoMode);
+  const trailGoneNote = !heroDisabled && [...keptHeroes].some((id) => trailGone.has(id));
   const pickedCount = [...selected].filter((id) => !blocked[id]).length;
   const pickedEdits = REMOVAL_EDITS.filter((edit) => selected.has(edit.id) && !blocked[edit.id]);
 
@@ -635,22 +657,22 @@ export default function RemovalPage() {
                     class="rmHeroToggle"
                     data-testid="removal-hero-list-toggle"
                     aria-expanded={heroListOpen}
-                    aria-controls="rm-hero-list"
-                    disabled={heroDisabled}
+                    aria-controls="rm-hero-region"
                     onClick={() => setHeroListOpen((open) => !open)}
                   >
                     {heroListOpen ? 'Hide heroes' : 'Choose heroes'}
                   </button>
-                  {heroDisabled && <span class="rmHeroNote" data-testid="removal-hero-note">Bullet trails need a build with the passive filter.</span>}
+                  {heroDisabled && <span class="rmHeroNote" id="rm-hero-note" data-testid="removal-hero-note">Bullet trails need a build with the passive filter.</span>}
+                  {trailGoneNote && <span class="rmHeroNote" id="rm-hero-trail-note" data-testid="removal-hero-trail-note">{TRAIL_GONE_NOTE}</span>}
                 </div>
                 {heroListOpen && (
-                  <>
+                  <div id="rm-hero-region">
                   <div class="rmHeroHead">
-                    <span class="rmHeroHeadText" data-testid="removal-hero-head">{`BULLET TRAIL · ${heroTicked} OF ${heroTotal} HEROES`}</span>
-                    <button type="button" class="rmHeroPill" data-testid="removal-hero-all" disabled={heroDisabled} onClick={() => setAllHeroes(false)}>ALL</button>
-                    <button type="button" class="rmHeroPill" data-testid="removal-hero-none" disabled={heroDisabled} onClick={() => setAllHeroes(true)}>NONE</button>
+                    <span class="rmHeroHeadText" id="rm-hero-head" data-testid="removal-hero-head">{`BULLET TRAIL · ${heroTicked} OF ${heroTotal} HEROES`}</span>
+                    <button type="button" class="rmHeroPill" data-testid="removal-hero-all" aria-label="Remove every hero's Bullet trail" aria-describedby={heroDisabled ? 'rm-hero-note' : undefined} disabled={heroDisabled} onClick={() => setAllHeroes(false)}>ALL</button>
+                    <button type="button" class="rmHeroPill" data-testid="removal-hero-none" aria-label="Keep every hero's Bullet trail" aria-describedby={heroDisabled ? 'rm-hero-note' : undefined} disabled={heroDisabled} onClick={() => setAllHeroes(true)}>NONE</button>
                   </div>
-                  <ul class={`rmHeroList${heroDisabled ? ' is-disabled' : ''}`} id="rm-hero-list" data-testid="removal-hero-list">
+                  <ul class={`rmHeroList${heroDisabled ? ' is-disabled' : ''}`} role="group" aria-labelledby="rm-hero-head" aria-describedby={heroDisabled ? 'rm-hero-note' : trailGoneNote ? 'rm-hero-trail-note' : undefined} data-testid="removal-hero-list">
                     {HEROES.map((hero) => {
                       const kept = keptHeroes.has(hero.id);
                       return (
@@ -665,7 +687,7 @@ export default function RemovalPage() {
                       );
                     })}
                   </ul>
-                  </>
+                  </div>
                 )}
               </div>
             );
@@ -680,6 +702,7 @@ export default function RemovalPage() {
                 {pickedEdits.length > 1 && <h3 class="rmDetailsUnit">{edit.title}</h3>}
                 <ul>
                   {edit.changes.map((change) => <li key={change.label}><b>{change.label}.</b> {edit.id === 'hero-effects' && change.label === 'Bullet trail' ? bulletTrailText([...keptHeroes]) : change.text}</li>)}
+                  {edit.id === 'hero-effects' && trailGoneNote && <li data-testid="removal-trail-gone-note">{TRAIL_GONE_NOTE}</li>}
                 </ul>
                 <p class="rmDetailsNote">{edit.note}</p>
               </section>

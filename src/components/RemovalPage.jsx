@@ -7,8 +7,8 @@ import { sha256Hex } from '../lib/bytes.js';
 import { downloadBytes } from '../lib/download.js';
 import { blocksWithOwnGame, cardGameFiles, gameAvailabilityOnce, useDownloadFreshness, useGameAvailability } from '../lib/gameStatus.js';
 import { ABILITIES_TARGET, BUILD_INFO_PATH, buildInfoFile, downloadRecord, downloadTargets, freshnessText, parseBuildInfoTargets, readmeMember, saveLastDownload, withGameBuild } from '../lib/downloadInfo.js';
-import { abilitiesEditsFor, buildRemovalFiles, describeFilePaths, DORMANT_REMOVALS, dormantPicksText, mergeIntoCustomPassiveVpk, patchAbilitiesInFiles, REMOVAL_EDITS, REMOVAL_ID_ALIASES } from '../lib/removalEdits.js';
-import { loadRemovalSelection, saveRemovalSelection } from '../lib/removalSelection.js';
+import { abilitiesEditsFor, buildRemovalFiles, describeFilePaths, DORMANT_REMOVALS, dormantPicksText, mergeIntoCustomPassiveVpk, patchAbilitiesInFiles, releasedHeroes, REMOVAL_EDITS, REMOVAL_ID_ALIASES } from '../lib/removalEdits.js';
+import { loadKeptHeroes, loadRemovalSelection, saveKeptHeroes, saveRemovalSelection } from '../lib/removalSelection.js';
 import { readVpk } from '../lib/vpkReader.js';
 import PageSwitch from './PageSwitch.jsx';
 import CatalogSupportFooter from './SupportFooter.jsx';
@@ -20,6 +20,8 @@ import { WEB_VERSION, fetchDeployedWebVersion, formatBatch, isNewerWebVersion } 
 import { createTemplateGateFlow } from '../lib/templateGateFlow.js';
 
 const KNOWN_IDS = new Set(REMOVAL_EDITS.map((edit) => edit.id));
+const HEROES = releasedHeroes();
+const HERO_IDS = new Set(HEROES.map((hero) => hero.id));
 const CARD_IDS = [...KNOWN_IDS];
 const DORMANT_IDS = new Set(DORMANT_REMOVALS.map((card) => card.id));
 const NPC_UNITS_PATH = REMOVAL_EDITS.find((edit) => edit.target)?.target.vpkPath;
@@ -248,6 +250,9 @@ export default function RemovalPage() {
   const [source, setSource] = useState(null);
   const [lookedUp, setLookedUp] = useState(false);
   const [selected, setSelected] = useState(() => new Set());
+  // Kept heroes (unticked in the Hero list) keep their Bullet trail when the Hero effects card is picked.
+  const [keptHeroes, setKeptHeroes] = useState(() => new Set());
+  const [heroListOpen, setHeroListOpen] = useState(false);
   const [dormantPicks, setDormantPicks] = useState([]);
   const [status, setStatus] = useState({ tone: 'quiet', text: 'Your files stay in this browser.' });
   const [busy, setBusy] = useState(false);
@@ -281,6 +286,7 @@ export default function RemovalPage() {
   useEffect(() => {
     setSelected(new Set(loadRemovalSelection(KNOWN_IDS, REMOVAL_ID_ALIASES)));
     setDormantPicks(loadRemovalSelection(DORMANT_IDS, REMOVAL_ID_ALIASES));
+    setKeptHeroes(new Set(loadKeptHeroes(HERO_IDS)));
     let cancelled = false;
     loadLastBuild().then((record) => {
       if (cancelled) return;
@@ -299,6 +305,17 @@ export default function RemovalPage() {
       else next.add(id);
       // Picks of out-of-season cards stay saved for when the season returns.
       saveRemovalSelection([...next, ...dormantPicks]);
+      return next;
+    });
+  }
+
+  // A ticked hero is not kept: the card removes its effects. Unticking keeps its Bullet trail.
+  function toggleHero(id) {
+    setKeptHeroes((current) => {
+      const next = new Set(current);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      saveKeptHeroes([...next]);
       return next;
     });
   }
@@ -416,7 +433,7 @@ export default function RemovalPage() {
       const built = await buildRemovalFiles(picked, undefined, { ownNpcUnits: own });
       // Override particles are stock compiled files already; only npc_units.vdata_c needs compressing.
       const files = await Promise.all(built.map(async (file) => ({ path: file.path, bytes: file.compiled ? file.bytes : await compressSource2Resource(file.bytes) })));
-      const abilityEdits = abilitiesEditsFor(picked);
+      const abilityEdits = abilitiesEditsFor(picked, [...keptHeroes]);
       const pickedCards = REMOVAL_EDITS.filter((edit) => picked.includes(edit.id));
       if (source.origin === 'auto') {
         await buildAutomatic({ files, abilityEdits, pickedCards, writeVpk, writeSevenZipArchive });
@@ -570,7 +587,8 @@ export default function RemovalPage() {
           {REMOVAL_EDITS.map((edit) => {
             const off = blocked[edit.id];
             const isOn = selected.has(edit.id) && !off;
-            return (
+            const isHeroCard = edit.id === 'hero-effects';
+            const card = (
               <button
                 type="button"
                 key={edit.id}
@@ -593,6 +611,40 @@ export default function RemovalPage() {
                   {off && <span class="rmEditOff" data-testid={`removal-off-${edit.id}`}>{off}</span>}
                 </span>
               </button>
+            );
+            if (!isHeroCard) return card;
+            return (
+              <div class="rmEditGroup" key={edit.id}>
+                {card}
+                <div class="rmHeroBar">
+                  <button
+                    type="button"
+                    class="rmHeroToggle"
+                    data-testid="removal-hero-list-toggle"
+                    aria-expanded={heroListOpen}
+                    aria-controls="rm-hero-list"
+                    onClick={() => setHeroListOpen((open) => !open)}
+                  >
+                    {heroListOpen ? 'Hide heroes' : 'Choose heroes'}
+                  </button>
+                </div>
+                {heroListOpen && (
+                  <ul class="rmHeroList" id="rm-hero-list" data-testid="removal-hero-list">
+                    {HEROES.map((hero) => {
+                      const kept = keptHeroes.has(hero.id);
+                      return (
+                        <li key={hero.id}>
+                          <label class={`rmHero${kept ? ' is-kept' : ' is-on'}`} data-testid={`removal-hero-${hero.id}`}>
+                            <input type="checkbox" class="rmHeroBox" checked={!kept} onChange={() => toggleHero(hero.id)} />
+                            <span class="rmHeroName">{hero.name}</span>
+                            {kept && <span class="rmHeroKept">Kept</span>}
+                          </label>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                )}
+              </div>
             );
           })}
         </div>

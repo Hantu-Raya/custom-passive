@@ -313,6 +313,43 @@ test('a template verified on the Shop also opens Removal', async ({ page }) => {
   await expect(page.getByTestId('removal-edit-trooper-effects')).toBeVisible();
 });
 
+test('the Hero list opens without picking the card, and an unticked hero stays unticked after a reload', async ({ page }) => {
+  await seedVerification(page);
+  await page.goto('./removal/');
+  await expect(page.locator('astro-island[ssr]')).toHaveCount(0);
+  const card = page.getByTestId('removal-edit-hero-effects');
+  const toggle = page.getByTestId('removal-hero-list-toggle');
+  await expect(card).toHaveAttribute('aria-pressed', 'false');
+  await expect(toggle).toHaveText(/choose heroes/i);
+  await expect(toggle).toHaveAttribute('aria-expanded', 'false');
+  await toggle.click();
+  await expect(toggle).toHaveAttribute('aria-expanded', 'true');
+  await expect(toggle).toHaveText(/hide heroes/i);
+  await expect(card).toHaveAttribute('aria-pressed', 'false');
+  const list = page.getByTestId('removal-hero-list');
+  await expect(list).toBeVisible();
+  const row = page.getByTestId('removal-hero-hero_yamato');
+  const box = row.locator('input[type=checkbox]');
+  await expect(box).toBeChecked();
+  await expect(row).toContainText('Yamato');
+  await row.click();
+  await expect(box).not.toBeChecked();
+  await expect(row).toContainText('Kept');
+  await expect(card).toHaveAttribute('aria-pressed', 'false');
+  expect(await page.evaluate(() => localStorage.getItem('custom-passive:removal-kept-heroes:v1'))).toBe('["hero_yamato"]');
+  expect(await page.evaluate(() => localStorage.getItem('custom-passive:removal-edits:v1'))).toBeNull();
+  await page.reload();
+  await expect(page.locator('astro-island[ssr]')).toHaveCount(0);
+  await expect(page.getByTestId('removal-edit-hero-effects')).toHaveAttribute('aria-pressed', 'false');
+  await page.getByTestId('removal-hero-list-toggle').click();
+  await expect(page.getByTestId('removal-hero-hero_yamato').locator('input[type=checkbox]')).not.toBeChecked();
+  await expect(page.getByTestId('removal-hero-hero_atlas').locator('input[type=checkbox]')).toBeChecked();
+  // picking and unpicking the card leaves the Kept hero alone
+  await page.getByTestId('removal-edit-hero-effects').click();
+  await page.getByTestId('removal-edit-hero-effects').click();
+  await expect(page.getByTestId('removal-hero-hero_yamato').locator('input[type=checkbox]')).not.toBeChecked();
+});
+
 for (const viewport of [{ width: 1280, height: 720 }, { width: 1920, height: 1080 }, { width: 390, height: 844 }]) {
   test(`the SHOP · REMOVAL switch sits on the same pixels on both pages at ${viewport.width}x${viewport.height}`, async ({ page, context }) => {
     await startVerified(context);

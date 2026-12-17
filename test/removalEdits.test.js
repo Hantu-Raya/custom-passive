@@ -12,7 +12,7 @@ import { KV3_EMPTY_STRING_ID, KV3_TYPE, walkBinaryKv3Strings } from '../src/lib/
 import { decompressLz4Block } from '../src/lib/lz4Block.js';
 import { lz4LiteralBlock, readClipScales, zeroScaleClip } from '../src/lib/zeroScaleClip.js';
 import { compressSource2Resource, uncompressSource2ResourceZstd } from '../src/lib/source2ResourceCompression.js';
-import { abilitiesEditsFor, blankAbilitiesFields, loadRemovalUnits, buildRemovalFiles, buildTracerRemovalVdata, describeFilePaths, mergeIntoCustomPassiveVpk, patchAbilitiesInFiles, patchAbilitiesVdata, REMOVAL_EDITS, REMOVAL_ID_ALIASES } from '../src/lib/removalEdits.js';
+import { abilitiesEditsFor, blankAbilitiesFields, loadRemovalUnits, buildRemovalFiles, buildTracerRemovalVdata, describeFilePaths, mergeIntoCustomPassiveVpk, patchAbilitiesInFiles, patchAbilitiesVdata, releasedHeroes, REMOVAL_EDITS, REMOVAL_ID_ALIASES } from '../src/lib/removalEdits.js';
 import { loadRemovalSelection, pickRemovalsForYes, REMOVAL_SELECTION_KEY } from '../src/lib/removalSelection.js';
 import { patchKv3Doubles } from '../src/lib/patchKv3Doubles.js';
 import { readVpk } from '../src/lib/vpkReader.js';
@@ -485,6 +485,53 @@ test('the hero card blanks hero gun, melee and zipline effects in a Shop build o
     assert.equal(stringNodes(all).filter((node, index) => node.value !== beforeNodes[index].value).length, wanted.size + 18);
     const again = await uncompressSource2ResourceZstd(await patchAbilitiesVdata(patched, edits));
     assert.deepEqual(again, after);
+  }
+});
+
+test('Kept heroes keep their Bullet trail in a Shop build of every preset, every other hero and gun stays blanked', async () => {
+  const everything = abilitiesEditsFor(['hero-effects']);
+  assert.deepEqual(abilitiesEditsFor(['hero-effects'], []), everything);
+  const owners = NPC_REMOVAL.heroGunOwners;
+  const heroes = NPC_REMOVAL.heroList;
+  const ids = new Set(heroes.map((entry) => entry.id));
+  assert.deepEqual(releasedHeroes().map((entry) => entry.name), heroes.map((entry) => entry.name).sort((a, b) => a.localeCompare(b, 'en')));
+  const kept = ['hero_yamato', 'hero_werewolf', 'hero_atlas'];
+  for (const id of kept) assert.ok(ids.has(id), id);
+  assert.ok(heroes.find((entry) => entry.id === 'hero_yamato').guns.length > 1);
+  assert.ok(heroes.find((entry) => entry.id === 'hero_werewolf').guns.length > 1);
+  const trail = /\/m_sz(Self|Charged)?BulletTravelTracerParticle$/;
+  const keptGuns = new Set(heroes.filter((entry) => kept.includes(entry.id)).flatMap((entry) => entry.guns));
+  const edits = abilitiesEditsFor(['hero-effects'], kept);
+  const keys = (list) => new Set(list.flatMap((edit) => edit.fields.map((field) => `${edit.record}/${field}`)));
+  const survivors = [...keys(everything)].filter((key) => !keys(edits).has(key));
+  assert.equal(new Set(survivors.map((key) => key.split("/")[0])).size, keptGuns.size, JSON.stringify(survivors));
+  for (const key of survivors) {
+    assert.ok(trail.test(key) && keptGuns.has(key.split('/')[0]), key);
+  }
+  // every trail field of a kept hero's gun is among them, every other field of those guns is still edited
+  for (const edit of everything) {
+    const has = edit.fields.filter((field) => trail.test(field)).length;
+    const left = (edits.find((other) => other.record === edit.record)?.fields || []).filter((field) => trail.test(field)).length;
+    assert.equal(left, keptGuns.has(edit.record) ? 0 : has, edit.record);
+  }
+  assert.ok(everything.some((edit) => owners[edit.record] === null && edit.fields.some((field) => trail.test(field))), 'a gun with no hero');
+  assert.ok(edits.some((edit) => owners[edit.record] === null && edit.fields.some((field) => trail.test(field))), 'still blanked');
+  for (const templateUrl of PRESET_ABILITIES) {
+    const compiled = await shopAbilities(templateUrl);
+    const before = stringNodes(await uncompressSource2ResourceZstd(compiled));
+    const patched = await uncompressSource2ResourceZstd(await patchAbilitiesVdata(compiled, edits));
+    const full = await uncompressSource2ResourceZstd(await patchAbilitiesVdata(compiled, everything));
+    const after = stringNodes(patched);
+    const afterFull = stringNodes(full);
+    const changed = new Set(before.filter((node, index) => node.value !== after[index].value).map((node) => node.path.join('/')));
+    const changedFull = new Set(before.filter((node, index) => node.value !== afterFull[index].value).map((node) => node.path.join('/')));
+    assert.deepEqual([...changed].sort(), [...changedFull].filter((key) => !survivors.includes(key)).sort(), templateUrl.pathname);
+    before.forEach((node, index) => {
+      const key = node.path.join('/');
+      if (survivors.includes(key)) assert.equal(after[index].value, node.value, key);
+    });
+    assert.ok(survivors.some((key) => before.find((node) => node.path.join('/') === key)?.value !== ''), 'a surviving trail is a real effect');
+    assert.equal(patched.byteLength, full.byteLength);
   }
 });
 

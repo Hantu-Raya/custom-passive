@@ -178,6 +178,32 @@ button, input { font: inherit; color: inherit; }
 .rmEdit.is-off:hover::before { background: transparent; }
 .rmEdit.is-off .rmEditArt img { opacity: .35; }
 .rmEdit.is-off .rmEditTitle, .rmEdit.is-off .rmEditSummary { color: var(--w60); }
+/* Hero list: the pill sits under the card, outside its button; rows use the stock alternating bands. */
+.rmGrid:has(.rmHeroList) { align-items: start; }
+.rmEditGroup { display: flex; flex-direction: column; gap: 8px; }
+.rmEditGroup > .rmEdit { flex: none; }
+.rmHeroBar { display: flex; }
+.rmHeroToggle {
+  min-height: 32px; padding: 4px 16px; border: 1px solid var(--rm-panel-edge); border-radius: 16px; background: var(--w8); cursor: pointer;
+  font: 12px var(--reaver); letter-spacing: 1px; text-transform: uppercase; color: var(--w80); transition: background-color 0.2s, color 0.2s;
+}
+.rmHeroToggle:hover, .rmHeroToggle[aria-expanded='true'] { background: var(--w13); color: var(--offWhite); }
+.rmHeroToggle:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.rmHeroList {
+  margin: 0; padding: 0; list-style: none; max-height: 360px; overflow-y: auto; animation: rmHeroFade 0.2s ease-out;
+}
+@keyframes rmHeroFade { from { opacity: 0; } to { opacity: 1; } }
+.rmHeroList li { background: #000000AA; }
+.rmHeroList li:nth-child(even) { background: #00000055; }
+.rmHero { position: relative; display: flex; align-items: center; gap: 10px; min-height: 36px; padding: 4px 14px; cursor: pointer; transition: background-color 0.2s; }
+.rmHeroBox { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); clip-path: inset(50%); white-space: nowrap; border: 0; opacity: 0; }
+.rmHero.is-on { background: #5FE69E47; }
+.rmHero.is-on:hover { background: #5FE69E5C; }
+.rmHero:has(.rmHeroBox:focus-visible) { outline: 2px solid var(--accent); outline-offset: -2px; }
+.rmHeroName { flex: 1; min-width: 0; font: 600 16px var(--oracle); letter-spacing: 0.5px; text-transform: uppercase; color: var(--offWhite); }
+.rmHero.is-kept { opacity: 0.55; }
+.rmHero.is-kept:hover { background: var(--w8); }
+.rmHeroKept { flex: none; font: 12px var(--reaver); letter-spacing: 1px; text-transform: uppercase; color: var(--w80); }
 .rmNotice { margin: 0 0 12px; font-size: 14px; color: var(--w67); }
 
 .rmDetails { margin-top: 14px; font-size: 15px; color: var(--w80); }

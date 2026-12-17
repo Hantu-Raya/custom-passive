@@ -3,7 +3,7 @@ import { readFile } from 'node:fs/promises';
 import { createHash } from 'node:crypto';
 import { zstdDecompressSync } from 'node:zlib';
 import { NPC_REMOVAL } from '../src/data/npcRemoval.generated.js';
-import { REMOVAL_EDITS } from '../src/lib/removalEdits.js';
+import { releasedHeroes, REMOVAL_EDITS } from '../src/lib/removalEdits.js';
 import { extractArchiveMember } from '../src/lib/archiveExtractor.js';
 import { writeSevenZipArchive } from '../src/lib/archiveWriter.js';
 import { buildCompressedCustomPassivePackage, OUTPUT_VDATA_PATH } from '../src/lib/packageBuilder.js';
@@ -403,6 +403,67 @@ test('Build & Download asks about removals; No downloads as before', async ({ pa
   await expect(prompt).toHaveCount(0);
   await expect(page).not.toHaveURL(/\/removal\/$/);
   await expect(page.getByTestId('build-removal-link')).toBeVisible();
+});
+
+test('Hero list: ALL and NONE set every row and persist, the counts follow the ticks, What changes names the Kept heroes', async ({ page }) => {
+  await openRemoval(page);
+  const total = releasedHeroes().length;
+  const toggle = page.getByTestId('removal-hero-list-toggle');
+  const count = page.getByTestId('removal-hero-count');
+  const head = page.getByTestId('removal-hero-head');
+  const boxes = page.getByTestId('removal-hero-list').locator('input[type=checkbox]');
+  await expect(count).toHaveText(`Bullet trail: ${total} of ${total} heroes`);
+  await toggle.click();
+  await expect(head).toHaveText(`BULLET TRAIL · ${total} OF ${total} HEROES`);
+  // The header and its pills share one line.
+  const [headBox, allBox, noneBox] = await Promise.all(['removal-hero-head', 'removal-hero-all', 'removal-hero-none'].map((id) => page.getByTestId(id).boundingBox()));
+  expect(Math.abs(headBox.y - allBox.y)).toBeLessThan(headBox.height);
+  expect(Math.abs(allBox.y - noneBox.y)).toBeLessThan(4);
+
+  await page.getByTestId('removal-hero-none').click();
+  expect(await boxes.evaluateAll((all) => all.every((box) => !box.checked))).toBe(true);
+  await expect(head).toHaveText(`BULLET TRAIL · 0 OF ${total} HEROES`);
+  await expect(count).toHaveText(`Bullet trail: 0 of ${total} heroes`);
+  await page.reload();
+  await expect(page.locator('astro-island[ssr]')).toHaveCount(0);
+  await toggle.click();
+  expect(await boxes.evaluateAll((all) => all.every((box) => !box.checked))).toBe(true);
+
+  await page.getByTestId('removal-hero-all').click();
+  expect(await boxes.evaluateAll((all) => all.every((box) => box.checked))).toBe(true);
+  await page.reload();
+  await expect(page.locator('astro-island[ssr]')).toHaveCount(0);
+  await toggle.click();
+  expect(await boxes.evaluateAll((all) => all.every((box) => box.checked))).toBe(true);
+  expect(await page.evaluate(() => localStorage.getItem('custom-passive:removal-kept-heroes:v1'))).toBe('[]');
+
+  await page.getByTestId('removal-hero-hero_yamato').click();
+  await page.getByTestId('removal-hero-hero_atlas').click();
+  await expect(head).toHaveText(`BULLET TRAIL · ${total - 2} OF ${total} HEROES`);
+  await expect(count).toHaveText(`Bullet trail: ${total - 2} of ${total} heroes`);
+  await page.getByTestId('removal-edit-hero-effects').click();
+  await page.locator('.rmDetails summary').click();
+  await expect(page.getByTestId('removal-slots')).toContainText('your own shots included, except Abrams and Yamato.');
+  await page.getByTestId('removal-hero-list-toggle').scrollIntoViewIfNeeded();
+  await page.getByTestId('removal-edit-hero-effects').locator('xpath=..').screenshot({ path: 'test-results/removal-hero-guidance-card.png' });
+});
+
+test('with REMOVALS ONLY the Hero list is disabled and the note says Bullet trails need the passive filter', async ({ page }) => {
+  await openRemoval(page);
+  const toggle = page.getByTestId('removal-hero-list-toggle');
+  await toggle.click();
+  await expect(page.getByTestId('removal-hero-note')).toHaveCount(0);
+  await expect(page.getByTestId('removal-hero-all')).toBeEnabled();
+  await page.getByTestId('removal-auto-removals-only').click();
+  await expect(toggle).toBeDisabled();
+  await expect(page.getByTestId('removal-hero-all')).toBeDisabled();
+  await expect(page.getByTestId('removal-hero-none')).toBeDisabled();
+  await expect(page.getByTestId('removal-hero-hero_yamato').locator('input[type=checkbox]')).toBeDisabled();
+  await expect(page.getByTestId('removal-hero-note')).toContainText('Bullet trails need a build with the passive filter');
+  await page.getByTestId('removal-edit-hero-effects').locator('xpath=..').screenshot({ path: 'test-results/removal-hero-guidance-removals-only.png' });
+  await page.getByTestId('removal-auto-filter').click();
+  await expect(toggle).toBeEnabled();
+  await expect(page.getByTestId('removal-hero-note')).toHaveCount(0);
 });
 
 test('Yes carries the Shop build to Removal with every removal picked on a first visit', async ({ page, context }) => {

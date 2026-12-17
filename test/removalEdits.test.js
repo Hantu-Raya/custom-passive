@@ -12,7 +12,7 @@ import { KV3_EMPTY_STRING_ID, KV3_TYPE, walkBinaryKv3Strings } from '../src/lib/
 import { decompressLz4Block } from '../src/lib/lz4Block.js';
 import { lz4LiteralBlock, readClipScales, zeroScaleClip } from '../src/lib/zeroScaleClip.js';
 import { compressSource2Resource, uncompressSource2ResourceZstd } from '../src/lib/source2ResourceCompression.js';
-import { abilitiesEditsFor, blankAbilitiesFields, loadRemovalUnits, buildRemovalFiles, buildTracerRemovalVdata, describeFilePaths, mergeIntoCustomPassiveVpk, patchAbilitiesInFiles, patchAbilitiesVdata, releasedHeroes, REMOVAL_EDITS, REMOVAL_ID_ALIASES } from '../src/lib/removalEdits.js';
+import { abilitiesEditsFor, blankAbilitiesFields, bulletTrailText, loadRemovalUnits, buildRemovalFiles, buildTracerRemovalVdata, describeFilePaths, mergeIntoCustomPassiveVpk, patchAbilitiesInFiles, patchAbilitiesVdata, releasedHeroes, REMOVAL_EDITS, REMOVAL_ID_ALIASES } from '../src/lib/removalEdits.js';
 import { loadRemovalSelection, pickRemovalsForYes, REMOVAL_SELECTION_KEY } from '../src/lib/removalSelection.js';
 import { patchKv3Doubles } from '../src/lib/patchKv3Doubles.js';
 import { readVpk } from '../src/lib/vpkReader.js';
@@ -633,4 +633,24 @@ test('literal-only LZ4 blocks decode back to their input at every length boundar
 
 test('status lines count animation files too', () => {
   assert.equal(describeFilePaths([NPC_REMOVAL.vpkPath, OVERRIDES['walker-effects'][0], ...CLIPS.map((clip) => clip.path)]), `${NPC_REMOVAL.vpkPath}, 1 effect file and 5 animation files`);
+});
+
+test('the Bullet trail sentence names Kept heroes after "except", or the heroes that lose the trail once more than five are kept', () => {
+  const ids = ['h_a', 'h_b', 'h_c', 'h_d', 'h_e', 'h_f', 'h_g', 'h_h'];
+  const heroes = ids.map((id, index) => ({ id, name: `Hero ${'ABCDEFGH'[index]}` }));
+  const base = 'Hero shots leave no bullet trail, for every hero and their alternate fire, your own shots included';
+  assert.equal(bulletTrailText([], heroes), `${base}.`);
+  assert.equal(bulletTrailText(['h_c', 'h_a'], heroes), `${base}, except Hero A and Hero C.`);
+  assert.equal(bulletTrailText(['h_a', 'h_b', 'h_c', 'h_d', 'h_e'], heroes), `${base}, except Hero A, Hero B, Hero C, Hero D and Hero E.`);
+  assert.equal(
+    bulletTrailText(ids.slice(0, 6), heroes),
+    'Hero shots leave no bullet trail for Hero G and Hero H, with their alternate fire, your own shots included.'
+  );
+  assert.equal(
+    bulletTrailText(ids, heroes),
+    'No hero loses its bullet trail: every hero is kept, their alternate fire and your own shots included.'
+  );
+  // The real roster: sorted display names, and no Kept hero is the sentence as it was.
+  assert.equal(bulletTrailText([]), `${base}.`);
+  assert.equal(bulletTrailText(['hero_baba', 'hero_atlas']), `${base}, except Abrams and Baba.`);
 });

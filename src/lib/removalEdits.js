@@ -283,6 +283,25 @@ const ALL_REMOVAL_EDITS = Object.freeze([
   })
 ]);
 
+// The Hero effects card's Bullet trail sentence for the Kept heroes (ids): up to KEPT_NAMED_MAX Kept heroes are
+// named after "except"; more than that, the heroes that still lose their trail are named instead.
+const KEPT_NAMED_MAX = 5;
+function joinNames(names) {
+  return names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${names.at(-1)}` : names[0];
+}
+export function bulletTrailText(keptIds, heroes = releasedHeroes()) {
+  const kept = new Set(keptIds);
+  const byName = (a, b) => a.localeCompare(b, 'en');
+  const keptNames = heroes.filter((hero) => kept.has(hero.id)).map((hero) => hero.name).sort(byName);
+  const removedNames = heroes.filter((hero) => !kept.has(hero.id)).map((hero) => hero.name).sort(byName);
+  if (keptNames.length === 0) return 'Hero shots leave no bullet trail, for every hero and their alternate fire, your own shots included.';
+  if (keptNames.length <= KEPT_NAMED_MAX) {
+    return `Hero shots leave no bullet trail, for every hero and their alternate fire, your own shots included, except ${joinNames(keptNames)}.`;
+  }
+  if (removedNames.length === 0) return 'No hero loses its bullet trail: every hero is kept, their alternate fire and your own shots included.';
+  return `Hero shots leave no bullet trail for ${joinNames(removedNames)}, with their alternate fire, your own shots included.`;
+}
+
 // The line the Removal page shows when a saved pick names an out-of-season card.
 export function dormantPicksText(titles) {
   const names = titles.length > 1 ? `${titles.slice(0, -1).join(', ')} and ${titles.at(-1)}` : titles[0];

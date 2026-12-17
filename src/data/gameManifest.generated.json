@@ -2012,8 +2012,309 @@
         },
         {
           "kind": "pak",
+          "path": "panorama/images/heroes/archer_sm_psd.vtex_c",
+          "crc": "006b44a8ee",
+          "size": 67636,
+          "role": "asset"
+        },
+        {
+          "kind": "pak",
+          "path": "panorama/images/heroes/artist_sm_psd.vtex_c",
+          "crc": "0046949ed7",
+          "size": 67620,
+          "role": "asset"
+        },
+        {
+          "kind": "pak",
+          "path": "panorama/images/heroes/astro_sm_psd.vtex_c",
+          "crc": "00239c65c0",
+          "size": 67636,
+          "role": "asset"
+        },
+        {
+          "kind": "pak",
+          "path": "panorama/images/heroes/baba_sm_psd.vtex_c",
+          "crc": "00b060dbe8",
+          "size": 67620,
+          "role": "asset"
+        },
+        {
+          "kind": "pak",
+          "path": "panorama/images/heroes/bebop_sm_psd.vtex_c",
+          "crc": "0077f7049c",
+          "size": 67636,
+          "role": "asset"
+        },
+        {
+          "kind": "pak",
+          "path": "panorama/images/heroes/bookworm_sm_psd.vtex_c",
+          "crc": "00f58c2703",
+          "size": 67652,
+          "role": "asset"
+        },
+        {
+          "kind": "pak",
+          "path": "panorama/images/heroes/bull_sm_psd.vtex_c",
+          "crc": "00212c7156",
+          "size": 67652,
+          "role": "asset"
+        },
+        {
+          "kind": "pak",
+          "path": "panorama/images/heroes/chessmaster_sm_psd.vtex_c",
+          "crc": "00541a28e3",
+          "size": 67620,
+          "role": "asset"
+        },
+        {
+          "kind": "pak",
+          "path": "panorama/images/heroes/chrono_sm_psd.vtex_c",
+          "crc": "00b3a2eae1",
+          "size": 67636,
+          "role": "asset"
+        },
+        {
+          "kind": "pak",
+          "path": "panorama/images/heroes/deadpack_sm_psd.vtex_c",
+          "crc": "000c467d09",
+          "size": 67620,
+          "role": "asset"
+        },
+        {
+          "kind": "pak",
+          "path": "panorama/images/heroes/digger_sm_psd.vtex_c",
+          "crc": "0066bce98c",
+          "size": 67636,
+          "role": "asset"
+        },
+        {
+          "kind": "pak",
+          "path": "panorama/images/heroes/doorman_sm_psd.vtex_c",
+          "crc": "007fff1ace",
+          "size": 67652,
+          "role": "asset"
+        },
+        {
+          "kind": "pak",
+          "path": "panorama/images/heroes/drifter_sm_psd.vtex_c",
+          "crc": "006baaf642",
+          "size": 67652,
+          "role": "asset"
+        },
+        {
+          "kind": "pak",
+          "path": "panorama/images/heroes/engineer_sm_psd.vtex_c",
+          "crc": "00407eec27",
+          "size": 67652,
+          "role": "asset"
+        },
+        {
+          "kind": "pak",
+          "path": "panorama/images/heroes/familiar_sm_psd.vtex_c",
+          "crc": "00c97010a6",
+          "size": 67652,
+          "role": "asset"
+        },
+        {
+          "kind": "pak",
+          "path": "panorama/images/heroes/fencer_sm_psd.vtex_c",
+          "crc": "0005ef2c3c",
+          "size": 67652,
+          "role": "asset"
+        },
+        {
+          "kind": "pak",
+          "path": "panorama/images/heroes/frank_sm_psd.vtex_c",
+          "crc": "00a70b3ad4",
+          "size": 67636,
+          "role": "asset"
+        },
+        {
+          "kind": "pak",
+          "path": "panorama/images/heroes/gigawatt_sm_psd.vtex_c",
+          "crc": "00d86e1d62",
+          "size": 67652,
+          "role": "asset"
+        },
+        {
+          "kind": "pak",
           "path": "panorama/images/heroes/haze_sm_psd.vtex_c",
           "crc": "00cf24ae8a",
+          "size": 67636,
+          "role": "asset"
+        },
+        {
+          "kind": "pak",
+          "path": "panorama/images/heroes/hornet_sm_png.vtex_c",
+          "crc": "005e431d16",
+          "size": 38693,
+          "role": "asset"
+        },
+        {
+          "kind": "pak",
+          "path": "panorama/images/heroes/inferno_sm_psd.vtex_c",
+          "crc": "00355fdcd5",
+          "size": 67652,
+          "role": "asset"
+        },
+        {
+          "kind": "pak",
+          "path": "panorama/images/heroes/kali_sm_psd.vtex_c",
+          "crc": "00db6d8911",
+          "size": 67636,
+          "role": "asset"
+        },
+        {
+          "kind": "pak",
+          "path": "panorama/images/heroes/kelvin_sm_psd.vtex_c",
+          "crc": "00b5ce5442",
+          "size": 67636,
+          "role": "asset"
+        },
+        {
+          "kind": "pak",
+          "path": "panorama/images/heroes/lash_sm_psd.vtex_c",
+          "crc": "00b2d93101",
+          "size": 67636,
+          "role": "asset"
+        },
+        {
+          "kind": "pak",
+          "path": "panorama/images/heroes/magician_sm_psd.vtex_c",
+          "crc": "00e9d5c763",
+          "size": 67652,
+          "role": "asset"
+        },
+        {
+          "kind": "pak",
+          "path": "panorama/images/heroes/mirage_sm_psd.vtex_c",
+          "crc": "007f85d6d2",
+          "size": 67636,
+          "role": "asset"
+        },
+        {
+          "kind": "pak",
+          "path": "panorama/images/heroes/nano_sm_psd.vtex_c",
+          "crc": "009b6bdd7b",
+          "size": 67636,
+          "role": "asset"
+        },
+        {
+          "kind": "pak",
+          "path": "panorama/images/heroes/necro_sm_psd.vtex_c",
+          "crc": "004feee724",
+          "size": 67652,
+          "role": "asset"
+        },
+        {
+          "kind": "pak",
+          "path": "panorama/images/heroes/nurse_sm_psd.vtex_c",
+          "crc": "00b75e5bb3",
+          "size": 67620,
+          "role": "asset"
+        },
+        {
+          "kind": "pak",
+          "path": "panorama/images/heroes/priest_sm_psd.vtex_c",
+          "crc": "00e876d10b",
+          "size": 67652,
+          "role": "asset"
+        },
+        {
+          "kind": "pak",
+          "path": "panorama/images/heroes/punkgoat_sm_psd.vtex_c",
+          "crc": "000d25c718",
+          "size": 67652,
+          "role": "asset"
+        },
+        {
+          "kind": "pak",
+          "path": "panorama/images/heroes/ratking_sm_psd.vtex_c",
+          "crc": "00ed5eb78d",
+          "size": 67620,
+          "role": "asset"
+        },
+        {
+          "kind": "pak",
+          "path": "panorama/images/heroes/shiv_sm_psd.vtex_c",
+          "crc": "00177b26bc",
+          "size": 67636,
+          "role": "asset"
+        },
+        {
+          "kind": "pak",
+          "path": "panorama/images/heroes/spectre_sm_psd.vtex_c",
+          "crc": "00d4e29525",
+          "size": 67652,
+          "role": "asset"
+        },
+        {
+          "kind": "pak",
+          "path": "panorama/images/heroes/sumo_sm_psd.vtex_c",
+          "crc": "00d41bca00",
+          "size": 67636,
+          "role": "asset"
+        },
+        {
+          "kind": "pak",
+          "path": "panorama/images/heroes/synth_sm_psd.vtex_c",
+          "crc": "001029a9c1",
+          "size": 67636,
+          "role": "asset"
+        },
+        {
+          "kind": "pak",
+          "path": "panorama/images/heroes/tengu_sm_psd.vtex_c",
+          "crc": "00d411522f",
+          "size": 67636,
+          "role": "asset"
+        },
+        {
+          "kind": "pak",
+          "path": "panorama/images/heroes/unicorn_sm_psd.vtex_c",
+          "crc": "00e7ea3287",
+          "size": 67652,
+          "role": "asset"
+        },
+        {
+          "kind": "pak",
+          "path": "panorama/images/heroes/vampirebat_sm_psd.vtex_c",
+          "crc": "00dd6403af",
+          "size": 67652,
+          "role": "asset"
+        },
+        {
+          "kind": "pak",
+          "path": "panorama/images/heroes/viscous_sm_psd.vtex_c",
+          "crc": "00fe61cbf3",
+          "size": 67652,
+          "role": "asset"
+        },
+        {
+          "kind": "pak",
+          "path": "panorama/images/heroes/warden_sm_psd.vtex_c",
+          "crc": "00c3a2cde2",
+          "size": 67636,
+          "role": "asset"
+        },
+        {
+          "kind": "pak",
+          "path": "panorama/images/heroes/werewolf_sm_psd.vtex_c",
+          "crc": "00a7d92b7a",
+          "size": 67652,
+          "role": "asset"
+        },
+        {
+          "kind": "pak",
+          "path": "panorama/images/heroes/wraith_sm_psd.vtex_c",
+          "crc": "0085b15ed5",
+          "size": 67636,
+          "role": "asset"
+        },
+        {
+          "kind": "pak",
+          "path": "panorama/images/heroes/yamato_sm_psd.vtex_c",
+          "crc": "0022c52ffb",
           "size": 67636,
           "role": "asset"
         },

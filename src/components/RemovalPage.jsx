@@ -636,6 +636,7 @@ export default function RemovalPage() {
                         <li key={hero.id}>
                           <label class={`rmHero${kept ? ' is-kept' : ' is-on'}`} data-testid={`removal-hero-${hero.id}`}>
                             <input type="checkbox" class="rmHeroBox" checked={!kept} onChange={() => toggleHero(hero.id)} />
+                            <img class="rmHeroArt" src={`${import.meta.env.BASE_URL}${hero.portrait}`} alt="" width="48" height="48" loading="lazy" />
                             <span class="rmHeroName">{hero.name}</span>
                             {kept && <span class="rmHeroKept">Kept</span>}
                           </label>

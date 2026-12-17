@@ -389,10 +389,12 @@ export function heroesFrom(walk) {
   const bindings = new Map();
   const state = new Map();
   const disabled = new Map();
+  const icons = new Map();
   walk((node) => {
     const [hero, key] = node.path;
     if (!/^hero_/.test(hero) || hero === HERO_BASE) return;
     heroes.add(hero);
+    if (node.path.length === 2 && key === 'm_strIconImageSmall' && typeof node.value === 'string') icons.set(hero, node.value);
     if (key === 'm_mapBoundAbilities' && typeof node.value === 'string' && node.value) {
       if (!bindings.has(node.value)) bindings.set(node.value, new Set());
       bindings.get(node.value).add(hero);
@@ -406,8 +408,18 @@ export function heroesFrom(walk) {
     }
   });
   const released = [...heroes].filter((hero) => state.get(hero) === RELEASED && disabled.get(hero) !== true).sort((a, b) => a.localeCompare(b));
-  return { heroes: [...heroes], bindings, released };
+  return { heroes: [...heroes], bindings, released, icons };
 }
+
+// The pak01 member of a hero's small portrait from its heroes.vdata m_strIconImageSmall: `file://{images}/heroes/x_sm.psd`
+// -> `panorama/images/heroes/x_sm_psd.vtex_c` (a .png source keeps its extension the same way). null for anything else.
+export function portraitMemberFrom(icon) {
+  const match = /^file:\/\/\{images\}\/(heroes\/[a-z0-9_]+)\.([a-z]+)$/.exec(icon || '');
+  return match ? `panorama/images/${match[1]}_${match[2]}.vtex_c` : null;
+}
+
+// The site's copy of a pak01 portrait member (the same name the generator writes under public/).
+export const portraitSitePath = (member) => `assets/removal/images/${member.replace(/^panorama\/images\//, '').replace(/\.vtex_c$/, '.webp')}`;
 
 // The owner of each Hero gun record (the records of `heroes.gun`): { record: hero record, or null for a gun with
 // no hero (base templates, unused leftovers) }, sorted by record. A binding wins; the hand table covers the rest.
@@ -440,17 +452,18 @@ export function heroNamesFrom(text) {
 const BULLET_TRAIL = /(^|\/)m_sz(Self|Charged)?BulletTravelTracerParticle$/;
 export const hasBulletTrail = (fields) => fields.some((field) => BULLET_TRAIL.test(field));
 
-// The Hero list: one { id, name, guns } per Released hero, sorted by id, `guns` its owned Hero guns. A hero none of
+// The Hero list: one { id, name, portrait, guns } per Released hero, sorted by id, `guns` its owned Hero guns. A hero none of
 // whose guns has a Bullet trail field in stock is left out. `gunEdits` is the `heroes.gun` list of
-// { record, fields }. Throws for a listed hero without an English name.
-export function heroListFrom({ released, owners, gunEdits, names }) {
+// { record, fields }. Throws for a Released hero without an English name or a small portrait (`icons`: hero -> m_strIconImageSmall).
+export function heroListFrom({ released, owners, gunEdits, names, icons }) {
   const trail = new Map(gunEdits.map((edit) => [edit.record, hasBulletTrail(edit.fields)]));
   const list = [];
   for (const id of released) {
+    if (!names.has(id)) throw new Error(`${id} is a Released hero with no English name (${id}:n) in the hero-name localization`);
+    if (!portraitMemberFrom(icons.get(id))) throw new Error(`${id} is a Released hero with no usable small portrait (m_strIconImageSmall is ${JSON.stringify(icons.get(id))}) in heroes.vdata`);
     const guns = Object.keys(owners).filter((record) => owners[record] === id);
     if (!guns.some((record) => trail.get(record))) continue;
-    if (!names.has(id)) throw new Error(`${id} is a Released hero with no English name (${id}:n) in the hero-name localization`);
-    list.push({ id, name: names.get(id), guns });
+    list.push({ id, name: names.get(id), portrait: portraitSitePath(portraitMemberFrom(icons.get(id))), guns });
   }
   return list;
 }

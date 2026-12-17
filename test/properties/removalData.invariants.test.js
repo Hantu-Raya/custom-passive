@@ -1,7 +1,7 @@
 // Class (a) invariants over ALL shipped removal data, plus BIN-12 / APP-7 as properties over its slots.
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import test from 'node:test';
 import { NPC_REMOVAL } from '../../src/data/npcRemoval.generated.js';
 import { blankStringSlots, buildRemovalFiles, loadRemovalUnits, REMOVAL_EDITS, REMOVAL_ID_ALIASES } from '../../src/lib/removalEdits.js';
@@ -148,6 +148,16 @@ test('removal data: every Hero gun has exactly one owner or is marked as having 
   for (const record of ['weapon_base', 'hero_weapon_base', 'hero_shotgun_base']) assert.equal(OWNERS[record], null, record);
   // Owners are pinned.
   assert.deepEqual(PINS['heroes.owners'], OWNERS);
+});
+
+test('removal data: every Hero list entry has a portrait that ships with the site', () => {
+  for (const entry of HERO_LIST) {
+    assert.match(entry.portrait, /^assets\/removal\/images\/heroes\/[a-z0-9_]+\.webp$/, `${entry.id} portrait path`);
+    assert.ok(existsSync(`public/${entry.portrait}`), `${entry.id}: public/${entry.portrait} is missing`);
+    // A WebP file: RIFF....WEBP
+    const head = readFileSync(`public/${entry.portrait}`).subarray(0, 12);
+    assert.equal(head.toString('latin1', 0, 4) + head.toString('latin1', 8, 12), 'RIFFWEBP', `${entry.id} portrait is not a WebP`);
+  }
 });
 
 test('removal data: only Released heroes have Hero list entries, each with an id, a name and an owned gun with a Bullet trail field', () => {

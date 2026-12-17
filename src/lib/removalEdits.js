@@ -424,7 +424,7 @@ export function abilitiesEditsFor(selectedIds, keptHeroIds = []) {
 // Released heroes for the Hero list, sorted by display name: [{ id, name }].
 export function releasedHeroes() {
   return (NPC_REMOVAL.heroList || [])
-    .map(({ id, name }) => ({ id, name }))
+    .map(({ id, name, portrait }) => ({ id, name, portrait }))
     .sort((a, b) => a.name.localeCompare(b.name, 'en') || a.id.localeCompare(b.id));
 }
 

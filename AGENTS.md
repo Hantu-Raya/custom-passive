@@ -215,7 +215,7 @@ Prefer real generated data, real template bytes, real VPK round trips and real b
   Node's libzstd/zlib verify zstd frames and CRCs.
 - **Proven for all inputs generated** (bounds = the arbitraries: trees depth <= 3, <= 5 members, arrays <= 6, blobs <= 40 B, 100-1000 runs each):
   walker nodes/offsets/strings, passive-flag scan/patch round trip, LZ4 round trip and truncation, VPK round trip/ordering/duplicates/data-section,
-  CRC-32, compress/uncompress size fields and zstd checksum, GameBanana classifier/URL/retry/fallback state machine, storage loaders, time labels.
+  CRC-32, compress/uncompress size fields and zstd checksum, decompress + walk of a real resource at any byteOffset (BIN-9: Uint8Array and Buffer views equal a plain copy), GameBanana classifier/URL/retry/fallback state machine, storage loaders, time labels.
 - **Template gate (APP-2), under fast-check's scheduler:** `src/lib/templateGateFlow.js` (Removal's gate) runs up to 6 uploads/Refreshes whose
   starts, hashes and version checks complete in any order, following the UI rules (no action while the gate is closed; Refresh ignored during a
   check). The last upload decides the status, and a superseded upload never starts a version check. The Shop's handlers stay in

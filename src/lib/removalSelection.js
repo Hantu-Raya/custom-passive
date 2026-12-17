@@ -13,7 +13,7 @@ export function loadRemovalSelection(knownIds, aliases = {}) {
   }
 }
 
-// Kept heroes: Released heroes whose Bullet trail the Hero effects card leaves alone. Saved apart from the card picks.
+// Kept heroes (load: only ids in `knownIds`, distinct and sorted): Released heroes whose Bullet trail the Hero effects card leaves alone. Saved apart from the card picks.
 export const KEPT_HEROES_KEY = 'custom-passive:removal-kept-heroes:v1';
 
 export function loadKeptHeroes(knownIds) {
@@ -26,9 +26,20 @@ export function loadKeptHeroes(knownIds) {
   }
 }
 
-export function saveKeptHeroes(ids) {
+// Ids the Hero list does not know (a hero disabled for a patch) stay in storage when `knownIds` is given, so the hero
+// comes back Kept; only the in-memory set loses them.
+export function saveKeptHeroes(ids, knownIds = null) {
   try {
-    globalThis.localStorage?.setItem(KEPT_HEROES_KEY, JSON.stringify([...new Set(ids)].sort()));
+    let unknown = [];
+    if (knownIds) {
+      try {
+        const saved = JSON.parse(globalThis.localStorage?.getItem(KEPT_HEROES_KEY) || '[]');
+        if (Array.isArray(saved)) unknown = saved.filter((id) => typeof id === 'string' && !knownIds.has(id));
+      } catch {
+        // A broken stored value has nothing to keep.
+      }
+    }
+    globalThis.localStorage?.setItem(KEPT_HEROES_KEY, JSON.stringify([...new Set([...ids, ...unknown])].sort()));
   } catch {
     // Kept heroes still work for this visit.
   }

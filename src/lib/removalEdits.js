@@ -8,6 +8,7 @@ import { NPC_REMOVAL_META as NPC_REMOVAL } from '../data/npcRemovalMeta.generate
 import { KV3_EMPTY_STRING_ID, walkBinaryKv3Strings } from './source2Kv3Walker.js';
 import { sha256Hex, toUint8Array } from './bytes.js';
 import { readVpk } from './vpkReader.js';
+import { BULLET_TRAIL_FIELD } from './removalRules.js';
 
 export const ABILITIES_PATH = 'scripts/abilities.vdata_c';
 
@@ -294,10 +295,9 @@ export function bulletTrailText(keptIds, heroes = releasedHeroes()) {
   const byName = (a, b) => a.localeCompare(b, 'en');
   const keptNames = heroes.filter((hero) => kept.has(hero.id)).map((hero) => hero.name).sort(byName);
   const removedNames = heroes.filter((hero) => !kept.has(hero.id)).map((hero) => hero.name).sort(byName);
-  if (keptNames.length === 0) return 'Hero shots leave no bullet trail, for every hero and their alternate fire, your own shots included.';
-  if (keptNames.length <= KEPT_NAMED_MAX) {
-    return `Hero shots leave no bullet trail, for every hero and their alternate fire, your own shots included, except ${joinNames(keptNames)}.`;
-  }
+  const cardText = ALL_REMOVAL_EDITS.find((edit) => edit.id === 'hero-effects').changes.find((change) => change.label === 'Bullet trail').text;
+  if (keptNames.length === 0) return cardText;
+  if (keptNames.length <= KEPT_NAMED_MAX) return `${cardText.replace(/\.$/, '')}, except ${joinNames(keptNames)}.`;
   if (removedNames.length === 0) return 'No hero loses its bullet trail: every hero is kept, their alternate fire and your own shots included.';
   return `Hero shots leave no bullet trail for ${joinNames(removedNames)}, with their alternate fire, your own shots included.`;
 }
@@ -425,11 +425,10 @@ export async function buildRemovalFiles(selectedIds, loadTemplate = loadRemovalT
 
 // The abilities.vdata_c edits of the selected removals, as [{ record, fields }]; empty when none.
 // Kept heroes (ids from heroList) keep their Bullet trail: those fields drop out of the edits of the guns they own.
-export const BULLET_TRAIL_FIELD = /\/m_sz(Self|Charged)?BulletTravelTracerParticle$/;
-
 export function abilitiesEditsFor(selectedIds, keptHeroIds = []) {
   const edits = REMOVAL_EDITS.filter((edit) => selectedIds.includes(edit.id)).flatMap((edit) => edit.abilities);
-  const kept = new Set(keptHeroIds);
+  const listed = new Set((NPC_REMOVAL.heroList || []).map((hero) => hero.id));
+  const kept = new Set(keptHeroIds.filter((id) => listed.has(id)));
   if (kept.size === 0) return edits;
   const owners = NPC_REMOVAL.heroGunOwners || {};
   return edits.flatMap((edit) => {
@@ -440,11 +439,36 @@ export function abilitiesEditsFor(selectedIds, keptHeroIds = []) {
   });
 }
 
-// Released heroes for the Hero list, sorted by display name: [{ id, name }].
+// Released heroes for the Hero list, sorted by display name: [{ id, name, guns, portrait }].
 export function releasedHeroes() {
   return (NPC_REMOVAL.heroList || [])
     .map(({ id, name, portrait }) => ({ id, name, portrait }))
     .sort((a, b) => a.name.localeCompare(b.name, 'en') || a.id.localeCompare(b.id));
+}
+
+// Kept heroes (ids) whose Bullet trail is already blank in this build's abilities.vdata_c: the build went through
+// Hero effects before, so a Kept hero cannot get its trail back from it. Reads the field values of the heroes' guns
+// in the uncompressed bytes; a hero counts when it has Bullet trail fields and every one is blank.
+export function keptHeroesWithBlankTrail(bytes, keptHeroIds) {
+  const heroes = (NPC_REMOVAL.heroList || []).filter((hero) => keptHeroIds.includes(hero.id));
+  if (heroes.length === 0) return [];
+  const guns = new Set(heroes.flatMap((hero) => hero.guns));
+  const values = new Map();
+  walkBinaryKv3Strings(bytes, (node) => {
+    if (guns.has(node.path[0]) && BULLET_TRAIL_FIELD.test(node.path.join('/'))) values.set(node.path.join('/'), node.value);
+  });
+  return heroes
+    .filter((hero) => {
+      const own = [...values].filter(([key]) => hero.guns.includes(key.split('/')[0]));
+      return own.length > 0 && own.every(([, value]) => value === '');
+    })
+    .map((hero) => hero.id);
+}
+
+// Same, for a compiled (zstd) abilities.vdata_c.
+export async function keptHeroesWithBlankTrailIn(compiledBytes, keptHeroIds) {
+  const { uncompressSource2ResourceZstd } = await import('./source2ResourceCompression.js');
+  return keptHeroesWithBlankTrail(await uncompressSource2ResourceZstd(compiledBytes), keptHeroIds);
 }
 
 // Blanks each { record, fields } string in an uncompressed abilities.vdata_c, in place, found by walking it, so any

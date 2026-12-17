@@ -445,7 +445,6 @@ test('Hero list: ALL and NONE set every row and persist, the counts follow the t
   await page.locator('.rmDetails summary').click();
   await expect(page.getByTestId('removal-slots')).toContainText('your own shots included, except Abrams and Yamato.');
   await page.getByTestId('removal-hero-list-toggle').scrollIntoViewIfNeeded();
-  await page.getByTestId('removal-edit-hero-effects').locator('xpath=..').screenshot({ path: 'test-results/removal-hero-guidance-card.png' });
 });
 
 test('with REMOVALS ONLY the Hero list is disabled and the note says Bullet trails need the passive filter', async ({ page }) => {
@@ -460,7 +459,6 @@ test('with REMOVALS ONLY the Hero list is disabled and the note says Bullet trai
   await expect(page.getByTestId('removal-hero-none')).toBeDisabled();
   await expect(page.getByTestId('removal-hero-hero_yamato').locator('input[type=checkbox]')).toBeDisabled();
   await expect(page.getByTestId('removal-hero-note')).toContainText('Bullet trails need a build with the passive filter');
-  await page.getByTestId('removal-edit-hero-effects').locator('xpath=..').screenshot({ path: 'test-results/removal-hero-guidance-removals-only.png' });
   await page.getByTestId('removal-auto-filter').click();
   await expect(toggle).toBeEnabled();
   await expect(page.getByTestId('removal-hero-note')).toHaveCount(0);

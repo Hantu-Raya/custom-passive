@@ -12,6 +12,7 @@ const freezeList = (list, indent) => [
 
 // meta: { vpkPath, templatePath, templateSha256, stockSha256, emptyParticle, emptyParticleTemplatePath,
 //         emptyParticleSha256, particleOverrides, clipOverrides, fileOverrides, abilities, heroGunOwners, heroList }
+//   heroGunOwners: { gun record: hero record, or null for a gun with no hero }; heroList: [{ id, name, guns, portrait }]
 export function npcRemovalMetaSource(meta) {
   return [
     HEADER,

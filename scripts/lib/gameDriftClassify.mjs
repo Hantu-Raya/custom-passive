@@ -26,6 +26,7 @@ export const TRIAGE_TEXTS = Object.freeze({
 
 const NPC_UNITS = 'scripts/npc_units.vdata_c';
 const ABILITIES = 'scripts/abilities.vdata_c';
+const HEROES = 'scripts/heroes.vdata_c';
 const isUnitKey = (key) => key.startsWith('units.');
 
 // What the rules give on GameTracking text: { pins, unitFields: ['record field'], bound,
@@ -49,7 +50,7 @@ export function predictRemoval(texts) {
     visit(node);
     if (node.type === 'boolean') onNode({ path: node.path, type: node.value ? KV3_TYPE.BOOLEAN_TRUE : KV3_TYPE.BOOLEAN_FALSE });
   }));
-  const owners = gunOwnersFrom(abilityFields['heroes.gun'].map((edit) => edit.record), heroes.bindings, heroes.heroes);
+  const owners = gunOwnersFrom(abilityFields['heroes.gun'].map((edit) => edit.record), heroes.bindings, heroes.heroes, heroes.released);
   const particles = {};
   for (const [name, { pak }] of Object.entries(TRIAGE_TEXTS)) {
     particles[pak] = new Set();
@@ -91,7 +92,8 @@ function classifyChange(change, { unitDiff, abilityDiff, textError }) {
     return ['review', change.change === 'removed' ? 'the file is gone from the game' : 'a file the site expects to be absent now exists'];
   }
   if (change.path === NPC_UNITS) return ruled(unitDiff, unitDiff.fieldsMoved);
-  if (change.path === ABILITIES) return ruled(abilityDiff, false);
+  // heroes.vdata decides the owners and Released pins, which sit with the abilities diff (`heroes.*`).
+  if (change.path === ABILITIES || change.path === HEROES) return ruled(abilityDiff, false);
   if (roles.size === 1 && roles.has('asset')) return ['regen', 'an image or font'];
   if (change.path.endsWith('.vnmclip_c')) return ['review', 'an animation clip the site patches; in-game check'];
   if (change.path.endsWith('.vmat_c')) return ['review', 'a material the site patches; in-game check'];

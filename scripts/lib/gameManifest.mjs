@@ -83,7 +83,7 @@ export function gameTargets(manifest) {
     for (const input of inputs) {
       if (input.kind !== 'pak') continue;
       const filter = section === 'presets' && input.path === 'scripts/abilities.vdata_c';
-      const removal = section === 'removal' && input.role !== 'asset';
+      const removal = section === 'removal' && input.role !== 'asset' && input.role !== 'read';
       if (!filter && !removal) continue;
       const target = targets[input.path] || (targets[input.path] = { crc: input.crc });
       if (filter) target.filter = true;

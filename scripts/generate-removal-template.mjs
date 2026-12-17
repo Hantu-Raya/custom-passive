@@ -474,7 +474,7 @@ async function collectHeroes(abilityFields) {
   let owners;
   let list;
   try {
-    owners = gunOwnersFrom(gunEdits.map((edit) => edit.record), read.bindings, read.heroes);
+    owners = gunOwnersFrom(gunEdits.map((edit) => edit.record), read.bindings, read.heroes, read.released);
     list = heroListFrom({ released: read.released, owners, gunEdits, names: read.names, icons: read.icons });
   } catch (error) {
     return fail(error.message);
@@ -503,7 +503,10 @@ async function checkPins(abilityFields, unitPins, heroes) {
       ...Object.entries(removed).map(([record, count]) => `- ${record}: ${JSON.stringify(count)}`),
       ...Object.entries(changed).map(([record, [was, now]]) => `~ ${record}: ${JSON.stringify(was)} -> ${JSON.stringify(now)}`)
     ];
-    const why = key.startsWith('units.') ? 'a record matching the unit\'s pattern, shaped like the pinned ones' : 'every new record is a hero\'s bound weapon';
+    const why = key.startsWith('units.') ? 'a record matching the unit\'s pattern, shaped like the pinned ones'
+      : key === 'heroes.owners' ? 'every new gun has an owner'
+      : key === 'heroes.released' ? 'every newly Released hero is a hero heroes.vdata has'
+      : 'every new record is a hero\'s bound weapon';
     console.error(`${key} (${explained ? `explained: ${why}` : 'needs the owner'}):\n  ${lines.join('\n  ')}`);
   }
   console.error(`Pins differ from ${PINS_PATH}. Review, then rerun with --accept-pins. Details: ${PINS_DIFF_PATH}`);
@@ -584,6 +587,7 @@ function removalManifestSection(clipOverrides, fileOverrides, seasons, portraitM
   const pak = [
     { path: VPK_MEMBER, role: 'patched-from', units: UNITS.map((unit) => unit.id) },
     { path: EMPTY_PARTICLE, role: 'ships-whole' },
+    { path: 'scripts/heroes.vdata_c', role: 'read' },
     ...unitsOf(PARTICLE_OVERRIDES, (entry) => entry).map((entry) => ({ ...entry, role: 'overridden' })),
     ...unitsOf(clipOverrides, (clip) => clip.path).map((entry) => ({ ...entry, role: 'patched-from' })),
     ...unitsOf(fileOverrides, (file) => file.path).map((entry) => ({ ...entry, role: entry.path === SNOW_CARVERS ? 'overridden' : 'patched-from' })),
@@ -594,7 +598,7 @@ function removalManifestSection(clipOverrides, fileOverrides, seasons, portraitM
   ];
   return {
     clientVersion: readClientVersion(CITADEL),
-    inputs: collectInputs({ citadel: CITADEL, pak, loose: GAME_FONTS.map((font) => ({ path: `panorama/fonts/${font}`, role: 'asset' })), without: WITHOUT })
+    inputs: collectInputs({ citadel: CITADEL, pak, loose: [{ path: HERO_NAMES_PATH, role: 'read' }, ...GAME_FONTS.map((font) => ({ path: `panorama/fonts/${font}`, role: 'asset' }))], without: WITHOUT })
   };
 }
 

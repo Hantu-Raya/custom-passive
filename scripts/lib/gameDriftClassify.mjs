@@ -10,7 +10,8 @@
 // later, seasonal states. Classes are kept only where the action differs.
 import { pinsDiff } from './removalPins.mjs';
 import { parseKv3Text, walkKv3Text } from './kv3Text.mjs';
-import { BINDABLE_PIN_KEYS, PATTERN_PIN_KEYS, SEASONAL, abilityFieldsFrom, abilityPins, boundRecordsFrom, collectUnitSlotsFrom, convarDefault } from '../../src/lib/removalRules.js';
+import { KV3_TYPE } from '../../src/lib/source2Kv3Walker.js';
+import { ADDITIVE_PIN_KEYS, BINDABLE_PIN_KEYS, HERO_GUN_OWNER_TABLE, PATTERN_PIN_KEYS, SEASONAL, abilityFieldsFrom, abilityPins, collectUnitSlotsFrom, convarDefault, gunOwnersFrom, heroPins, heroesFrom } from '../../src/lib/removalRules.js';
 
 export const CLASSES = Object.freeze(['regen', 'review', 'stop']);
 const RANK = Object.fromEntries(CLASSES.map((name, index) => [name, index]));
@@ -42,6 +43,13 @@ export function predictRemoval(texts) {
   }
   const walker = (name) => (visit) => walkKv3Text(trees[name], visit);
   const units = collectUnitSlotsFrom(walker('npcUnits'));
+  const abilityFields = abilityFieldsFrom(walker('abilities'));
+  // heroes.vdata as the generator reads it: strings through `visit`, booleans through `onNode` (as binary KV3 types).
+  const heroes = heroesFrom((visit, { onNode }) => walkKv3Text(trees.heroes, (node) => {
+    visit(node);
+    if (node.type === 'boolean') onNode({ path: node.path, type: node.value ? KV3_TYPE.BOOLEAN_TRUE : KV3_TYPE.BOOLEAN_FALSE });
+  }));
+  const owners = gunOwnersFrom(abilityFields['heroes.gun'].map((edit) => edit.record), heroes.bindings, heroes.heroes);
   const particles = {};
   for (const [name, { pak }] of Object.entries(TRIAGE_TEXTS)) {
     particles[pak] = new Set();
@@ -50,9 +58,9 @@ export function predictRemoval(texts) {
     });
   }
   return {
-    pins: { ...abilityPins(abilityFieldsFrom(walker('abilities'))), ...units.pins },
+    pins: { ...abilityPins(abilityFields), ...units.pins, ...heroPins(owners, heroes.released) },
     unitFields: unitFieldsOf(units.slots),
-    bound: boundRecordsFrom(walker('heroes')),
+    bound: new Set([...heroes.bindings.keys(), ...Object.keys(HERO_GUN_OWNER_TABLE)]),
     particles
   };
 }
@@ -102,7 +110,7 @@ function classifyChange(change, { unitDiff, abilityDiff, textError }) {
 // `stop` lists an overridden particle named by a vdata that is not one of its reviewed referrers.
 export function classifyDrift({ changes, before, after, overridden = {}, candidates = [] }) {
   const textError = after?.error || (after ? null : 'not read') || (before?.error ? `and not at the build compared with: ${before.error}` : null);
-  const pins = textError ? {} : pinsDiff(before.pins, after.pins, after.bound ?? null, BINDABLE_PIN_KEYS, { patternKeys: PATTERN_PIN_KEYS });
+  const pins = textError ? {} : pinsDiff(before.pins, after.pins, after.bound ?? null, BINDABLE_PIN_KEYS, { patternKeys: PATTERN_PIN_KEYS, additiveKeys: ADDITIVE_PIN_KEYS });
   const unitDiff = Object.keys(pins).filter(isUnitKey);
   unitDiff.fieldsMoved = !textError && JSON.stringify(before.unitFields) !== JSON.stringify(after.unitFields);
   const abilityDiff = Object.keys(pins).filter((key) => !isUnitKey(key));

@@ -125,3 +125,44 @@ test('removal data: paths are lowercase with "/", particle and clip paths never 
   assert.equal(new Set(ids).size, ids.length);
   for (const [alias, target] of Object.entries(REMOVAL_ID_ALIASES)) assert.ok(ids.includes(target) && !ids.includes(alias), alias);
 });
+
+// Hero gun owners and the Hero list (ADR 0001, CONTEXT.md).
+const OWNERS = NPC_REMOVAL.heroGunOwners;
+const HERO_LIST = NPC_REMOVAL.heroList;
+const GUN_EDITS = NPC_REMOVAL.abilities.heroes.gun;
+const TRAIL = /(^|\/)m_sz(Self|Charged)?BulletTravelTracerParticle$/;
+const PINS = JSON.parse(readFileSync('scripts/removalPins.json', 'utf8'));
+
+test('removal data: every Hero gun has exactly one owner or is marked as having no hero; hero_base owns nothing', () => {
+  assert.deepEqual(Object.keys(OWNERS).sort(), GUN_EDITS.map((edit) => edit.record).sort());
+  for (const [record, owner] of Object.entries(OWNERS)) {
+    assert.ok(owner === null || /^hero_/.test(owner), `${record} -> ${owner}`);
+    assert.notEqual(owner, 'hero_base', record);
+  }
+  // The four guns the game swaps in during play are in the hand-kept table.
+  assert.equal(OWNERS.citadel_weapon_werewolf_claws, 'hero_werewolf');
+  assert.equal(OWNERS.citadel_weapon_nurse_healing_needles, 'hero_nurse');
+  assert.equal(OWNERS.citadel_weapon_priest_crossbow, 'hero_priest');
+  assert.equal(OWNERS.ability_familiar_alt_weapon, 'hero_familiar');
+  // Base templates have no hero.
+  for (const record of ['weapon_base', 'hero_weapon_base', 'hero_shotgun_base']) assert.equal(OWNERS[record], null, record);
+  // Owners are pinned.
+  assert.deepEqual(PINS['heroes.owners'], OWNERS);
+});
+
+test('removal data: only Released heroes have Hero list entries, each with an id, a name and an owned gun with a Bullet trail field', () => {
+  const released = Object.keys(PINS['heroes.released']);
+  assert.ok(HERO_LIST.length > 0);
+  assert.equal(new Set(HERO_LIST.map((entry) => entry.id)).size, HERO_LIST.length, 'ids are unique');
+  for (const entry of HERO_LIST) {
+    assert.ok(released.includes(entry.id), `${entry.id} is not Released`);
+    assert.notEqual(entry.id, 'hero_base');
+    assert.ok(typeof entry.name === 'string' && entry.name.length > 0, `${entry.id} has no name`);
+    assert.ok(entry.guns.length >= 1, entry.id);
+    for (const gun of entry.guns) assert.equal(OWNERS[gun], entry.id, `${gun} listed under ${entry.id}`);
+    assert.deepEqual(entry.guns, Object.keys(OWNERS).filter((gun) => OWNERS[gun] === entry.id), `${entry.id} lists every gun it owns`);
+    assert.ok(entry.guns.some((gun) => GUN_EDITS.find((edit) => edit.record === gun).fields.some((field) => TRAIL.test(field))), `${entry.id} has no Bullet trail field`);
+  }
+  // Disabled, debug and testing heroes are not Released.
+  for (const hero of ['hero_base', 'hero_targetdummy', 'hero_testhero']) assert.ok(!released.includes(hero), hero);
+});

@@ -11,7 +11,7 @@ const freezeList = (list, indent) => [
 ].join('\n');
 
 // meta: { vpkPath, templatePath, templateSha256, stockSha256, emptyParticle, emptyParticleTemplatePath,
-//         emptyParticleSha256, particleOverrides, clipOverrides, fileOverrides, abilities }
+//         emptyParticleSha256, particleOverrides, clipOverrides, fileOverrides, abilities, heroGunOwners, heroList }
 export function npcRemovalMetaSource(meta) {
   return [
     HEADER,
@@ -31,6 +31,10 @@ export function npcRemovalMetaSource(meta) {
     `  fileOverrides: ${JSON.stringify(meta.fileOverrides)},`,
     // scripts/abilities.vdata_c strings blanked in the user's build: [unit][effect] = [{ record, fields }].
     `  abilities: ${JSON.stringify(meta.abilities)},`,
+    // Hero guns' owners (ADR 0001): { record: hero record, or null for a gun with no hero }, and the Hero list: one
+    // { id, name, guns } per Released hero whose guns draw a Bullet trail in stock.
+    `  heroGunOwners: ${JSON.stringify(meta.heroGunOwners)},`,
+    `  heroList: ${JSON.stringify(meta.heroList)},`,
     // Seasonal cards (SEASONAL in src/lib/removalRules.js): { unit: { id, state: 'active' | 'dormant', missing } }.
     `  seasonal: ${JSON.stringify(meta.seasonal || {})}`,
     '});',

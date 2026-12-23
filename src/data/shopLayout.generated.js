@@ -3,11 +3,11 @@ export const SHOP_LAYOUT = Object.freeze({
     "files": [
       {
         "path": "panorama/styles/citadel_hud_hero_shop.vcss_c",
-        "crc": "00234b2ea7"
+        "crc": "00f280e501"
       },
       {
         "path": "panorama/styles/citadel_shop_mods_filtered.vcss_c",
-        "crc": "00e68a6480"
+        "crc": "00afbaa968"
       },
       {
         "path": "panorama/styles/citadel_shop_mods_recommended.vcss_c",
@@ -19,11 +19,11 @@ export const SHOP_LAYOUT = Object.freeze({
       },
       {
         "path": "panorama/styles/citadel_shop_mod_view.vcss_c",
-        "crc": "0003e0b6b1"
+        "crc": "009a3dd07b"
       },
       {
         "path": "panorama/layout/citadel_hud_hero_shop.vxml_c",
-        "crc": "00c791e1fe"
+        "crc": "0098633da3"
       }
     ]
   },
@@ -193,6 +193,7 @@ export const SHOP_LAYOUT = Object.freeze({
     "FilteredNav",
     "WeaponNav",
     "TechNav",
-    "ArmorNav"
+    "ArmorNav",
+    "ChristmasBrokerNav"
   ]
 });

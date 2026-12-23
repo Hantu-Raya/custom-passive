@@ -2,8 +2,8 @@
 export const NPC_REMOVAL_META = Object.freeze({
   vpkPath: "scripts/npc_units.vdata_c",
   templatePath: "templates/removal/scripts/npc_units.vdata_c.template",
-  templateSha256: "656cf67c02ca14fd07bcdc1b3ad89b4c6e83487a576e0edb8a9fd50d7a0bc6de",
-  stockSha256: "d30314b4a7b06638341a66291e5e59b2a53b74dab39a0df690057de4d1457b0b",
+  templateSha256: "2023ca0195ff6479c46701d4a932d221871d7fe539bcb584b3e78fa03f3f3fd8",
+  stockSha256: "d85439ea48c8fa117e036a80799bde7a63081e707db5149d70680d6efc25f182",
   emptyParticle: "particles/generic/null.vpcf_c",
   emptyParticleTemplatePath: "templates/removal/particles/null.vpcf_c.template",
   emptyParticleSha256: "8803c78be0bd5e59d4e6b1405d727a5a75717b07eb5d88655c20a6578ac0324e",

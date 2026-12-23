@@ -67,7 +67,7 @@ test('stock layout preserves panel size, flow, margins, and navigation order', (
   assert.equal(SHOP_LAYOUT.passiveModsFlow, 'right-wrap');
   assert.deepEqual(SHOP_LAYOUT.modTiersMargin, { top: 0, right: 12, bottom: 0, left: 12 });
   assert.deepEqual(SHOP_LAYOUT.emptyTier, { opacity: 0.2, height: 40 });
-  assert.deepEqual(SHOP_LAYOUT.navOrder, ['FavoritesNav', 'RecommendedNav', 'FilteredNav', 'WeaponNav', 'TechNav', 'ArmorNav']);
+  assert.deepEqual(SHOP_LAYOUT.navOrder, ['FavoritesNav', 'RecommendedNav', 'FilteredNav', 'WeaponNav', 'TechNav', 'ArmorNav', 'ChristmasBrokerNav']);
   for (const category of ['weapon', 'spirit', 'vitality']) {
     assert.deepEqual(SHOP_LAYOUT.categoryTiers[category][1].costLabel, { fontSize: 24, marginLeft: -20, marginTop: 0, marginBottom: 0 });
     assert.deepEqual(SHOP_LAYOUT.categoryTiers[category][2].costLabel, { fontSize: 26, marginLeft: -20, marginTop: -20, marginBottom: 20 });

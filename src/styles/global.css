@@ -688,9 +688,11 @@ a:focus-visible {
 .shop-tab-weapon { --tab-color: #e4b20c; }
 .shop-tab-spirit { --tab-color: #b866de; }
 .shop-tab-vitality { --tab-color: #a5ce3c; }
+.shop-tab-christmas { --tab-color: #c43a3a; }
 .shop-tab-weapon,
 .shop-tab-spirit,
-.shop-tab-vitality { width: calc(var(--shop-rail-width) * 60 / 70); }
+.shop-tab-vitality,
+.shop-tab-christmas { width: calc(var(--shop-rail-width) * 60 / 70); }
 .shop-tab img {
   position: relative;
   z-index: 1;
@@ -700,6 +702,8 @@ a:focus-visible {
   opacity: 0.95;
   pointer-events: none;
 }
+/* #ChristmasBrokerNav .ShopNavigationTabIcon: background-size 46px 36px. */
+.shop-tab-christmas img { width: calc(var(--shop-rail-width) * 46 / 75); }
 .shop-tab span { font-size: 2rem; line-height: 1; pointer-events: none; }
 .shop-tab em {
   position: absolute;
@@ -861,7 +865,7 @@ a:focus-visible {
   padding-inline: 0;
   overflow-clip-margin: calc(var(--shop-card-width) * 1.5);
   scrollbar-width: thin;
-  /* Resolve the common width once, before it reaches the 156 card subtrees. */
+  /* Resolve the common width once, before it reaches the card subtrees. */
   --tier-card-width: var(--shop-card-width);
   scroll-padding-block: calc(8.5cqw + var(--tier-board-edge)) var(--tier-board-edge);
 }
@@ -953,7 +957,7 @@ a:focus-visible {
   padding: 0;
 }
 .catalog-list-board .item-card {
-  /* Promote only animated hover cards, not all 156 idle cards and their names. */
+  /* Promote only animated hover cards, not every idle card and their names. */
   transform: none;
   container-type: normal;
   --item-cqw: calc(var(--tier-card-width) / 100);
@@ -1596,7 +1600,7 @@ a:focus-visible {
     font-weight: 900;
     text-transform: capitalize;
   }
-  .shop-tabs { position: relative; left: auto; top: auto; grid-template-columns: repeat(3, minmax(0, 1fr)); margin-top: 0; margin-bottom: 8px; }
+  .shop-tabs { position: relative; left: auto; top: auto; grid-template-columns: repeat(4, minmax(0, 1fr)); margin-top: 0; margin-bottom: 8px; }
   .shop-tab { width: 100%; height: 54px; min-height: 54px; border-radius: 12px 12px 0 0; }
   .shop-tab img { width: 32px; height: 32px; }
   .shop-tab span { font-size: 1.6rem; }

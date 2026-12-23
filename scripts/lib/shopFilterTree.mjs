@@ -80,7 +80,8 @@ export function parseShopFilterTree(xml, rules, localization, items, oracle) {
   }
   for (const entry of entries.filter((node) => node.id.includes('/'))) {
     const leaves = new Set([entry, ...descendantsOfFilter(entry)].filter((node) => !node.children).map((node) => node.id));
-    const actual = items.filter((item) => item.shopFilters.some((id) => leaves.has(id))).map((item) => item.id).sort();
+    // The oracle was captured on the stock shop, without the seasonal items.
+    const actual = items.filter((item) => !item.season && item.shopFilters.some((id) => leaves.has(id))).map((item) => item.id).sort();
     const expected = [...oracle.filters[entry.id]].sort();
     if (JSON.stringify(actual) !== JSON.stringify(expected)) throw new Error(`Stock filter membership differs from oracle: ${entry.id}`);
   }

@@ -6,6 +6,9 @@ import { DEADLOCK_ITEMS } from '../src/data/deadlockItems.generated.js';
 import { CATEGORY_TIER_COLUMNS } from '../src/lib/tierBoard.js';
 import { murmurHash2 } from '../scripts/lib/murmurhash2.mjs';
 
+// Captured from the stock shop, which keeps the Christmas items on a tab of their own.
+const STOCK_ITEMS = DEADLOCK_ITEMS.filter((item) => !item.season);
+
 const API_ITEM_IDS = JSON.parse(readFileSync(new URL('./fixtures/deadlock-api-item-ids.json', import.meta.url), 'utf8'));
 const REQUIRED_SURFACES = [
   'card_backer_png',
@@ -121,10 +124,10 @@ test('every required shop surface has an optimized WebP asset', () => {
 test('catalog stats ids match the recorded API and are unique unsigned 32-bit integers', () => {
   assert.equal(API_ITEM_IDS.source, 'https://api.deadlock-api.com/v1/assets/items/by-type/upgrade');
   assert.ok(Number.isFinite(Date.parse(API_ITEM_IDS.retrievedAt)));
-  assert.equal(DEADLOCK_ITEMS.length, 156);
-  assert.deepEqual(Object.keys(API_ITEM_IDS.items).sort(), DEADLOCK_ITEMS.map((item) => item.id).sort());
+  assert.equal(STOCK_ITEMS.length, 156);
+  assert.deepEqual(Object.keys(API_ITEM_IDS.items).sort(), STOCK_ITEMS.map((item) => item.id).sort());
   const statsIds = new Set();
-  for (const item of DEADLOCK_ITEMS) {
+  for (const item of STOCK_ITEMS) {
     assert.ok(Number.isInteger(item.statsId) && item.statsId >= 0 && item.statsId <= 0xffffffff, item.id);
     assert.equal(item.statsId, API_ITEM_IDS.items[item.id], item.id);
     assert.equal(murmurHash2(item.id.toLowerCase()), API_ITEM_IDS.items[item.id], item.id);
@@ -138,7 +141,7 @@ test('verified category columns match reference first rows and wrap every catalo
   for (const [category, tiers] of Object.entries(CATEGORY_TIER_COLUMNS)) {
     const capture = anchors.captures[`tab_${category}`];
     for (const tier of [1, 2, 3, 4]) {
-      const items = DEADLOCK_ITEMS.filter((item) => item.category === category && item.tier === tier);
+      const items = STOCK_ITEMS.filter((item) => item.category === category && item.tier === tier);
       const itemIds = new Set(items.map((item) => item.id));
       const firstRow = capture.cards.filter((card) => itemIds.has(card.id)
         && Math.abs(card.y - capture.tiers[tier].firstCard.y) <= 20);

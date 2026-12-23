@@ -6,6 +6,9 @@ import { deriveShopFilters, parseShopFilterRecord } from '../scripts/lib/shopFil
 import { SHOP_FILTER_TREE, SHOP_FILTER_UI } from '../src/data/shopFilters.generated.js';
 import { SHOP_LAYOUT } from '../src/data/shopLayout.generated.js';
 import { filterItems, flattenFilters } from '../src/lib/shopFilterSelection.js';
+
+// Captured from the stock shop, which keeps the Christmas items on a tab of their own.
+const STOCK_ITEMS = DEADLOCK_ITEMS.filter((item) => !item.season);
 const GAME_MANIFEST = JSON.parse(readFileSync(new URL('../src/data/gameManifest.generated.json', import.meta.url), 'utf8'));
 
 const oracle = JSON.parse(readFileSync(new URL('./fixtures/shop-filter-oracle.json', import.meta.url), 'utf8'));
@@ -22,7 +25,7 @@ const GROUP_CHILDREN = Object.freeze({
 });
 
 function idsMatching(keys) {
-  return DEADLOCK_ITEMS.filter((item) => keys.some((key) => item.shopFilters.includes(key))).map((item) => item.id).sort();
+  return STOCK_ITEMS.filter((item) => keys.some((key) => item.shopFilters.includes(key))).map((item) => item.id).sort();
 }
 
 test('filter metadata contains only unique, sorted oracle leaves', () => {
@@ -72,39 +75,39 @@ test('generated stock filter tree preserves category, group and leaf order with 
   }
   for (const item of DEADLOCK_ITEMS) for (const id of item.shopFilters) assert.ok(leaves.has(id), `${item.id}: ${id}`);
   for (const [id, expected] of Object.entries(oracle.filters)) {
-    assert.deepEqual(filterItems(DEADLOCK_ITEMS, [id], '').map((item) => item.id).sort(), [...expected].sort(), id);
+    assert.deepEqual(filterItems(STOCK_ITEMS, [id], '').map((item) => item.id).sort(), [...expected].sort(), id);
   }
 });
 
 test('filterItems selects literal Physical/Ammo ids and preserves input order', () => {
   const expected = ['upgrade_active_reload', 'upgrade_clip_size', 'upgrade_critshot', 'upgrade_enchanted_holsters', 'upgrade_ethereal_bullets', 'upgrade_intensifying_clip', 'upgrade_kinetic_sash', 'upgrade_quick_silver', 'upgrade_rechargingbullets', 'upgrade_reinforcing_casings', 'upgrade_titan_round'];
-  const result = filterItems(DEADLOCK_ITEMS, ['Physical/Ammo'], '');
+  const result = filterItems(STOCK_ITEMS, ['Physical/Ammo'], '');
   assert.deepEqual(result.map((item) => item.id).sort(), expected);
-  assert.deepEqual(result, DEADLOCK_ITEMS.filter((item) => expected.includes(item.id)));
-  const reversed = [...DEADLOCK_ITEMS].reverse();
+  assert.deepEqual(result, STOCK_ITEMS.filter((item) => expected.includes(item.id)));
+  const reversed = [...STOCK_ITEMS].reverse();
   assert.deepEqual(filterItems(reversed, new Set(['Physical/Ammo']), ''), [...result].reverse());
 });
 
 test('filterItems expands the literal Gun Improvements group into its leaf union', () => {
   const expected = ['upgrade_active_reload', 'upgrade_aprounds', 'upgrade_berserker', 'upgrade_blitz_bullets', 'upgrade_blood_tribute', 'upgrade_bullet_resist_shredder', 'upgrade_bulletshredimbue', 'upgrade_burst_fire', 'upgrade_capacitor', 'upgrade_clip_size', 'upgrade_cloaking_device_active', 'upgrade_close_quarter_combat', 'upgrade_close_range', 'upgrade_colossus', 'upgrade_critshot', 'upgrade_damage_recycler', 'upgrade_dps_aura', 'upgrade_enchanted_holsters', 'upgrade_ethereal_bullets', 'upgrade_express_shot', 'upgrade_fervor', 'upgrade_fleetfoot_boots', 'upgrade_focus_lens', 'upgrade_fury_trance', 'upgrade_glass_cannon', 'upgrade_headhunter', 'upgrade_healbuff', 'upgrade_high_velocity_mag', 'upgrade_hollow_point_rounds', 'upgrade_inhibitor', 'upgrade_intensifying_clip', 'upgrade_kinetic_sash', 'upgrade_long_range', 'upgrade_magic_storm', 'upgrade_medic_bullets', 'upgrade_non_player_bonus', 'upgrade_non_player_bonus_sacrifice', 'upgrade_phantom_strike', 'upgrade_pristine_emblem', 'upgrade_quick_silver', 'upgrade_rapid_rounds', 'upgrade_rechargingbullets', 'upgrade_regenerating_bullet_shield', 'upgrade_reinforcing_casings', 'upgrade_ricochet', 'upgrade_sharpshooter', 'upgrade_siphon_bullets', 'upgrade_split_shot', 'upgrade_surging_power', 'upgrade_tech_overflow', 'upgrade_titan_round', 'upgrade_vampire', 'upgrade_weighted_shots'];
-  assert.deepEqual(filterItems(DEADLOCK_ITEMS, ['Physical/Gun Improvements'], '').map((item) => item.id).sort(), expected);
-  const categoryResult = filterItems(DEADLOCK_ITEMS, ['Physical'], '');
-  assert.deepEqual(categoryResult, DEADLOCK_ITEMS.filter((item) => item.shopFilters.some((id) => id.startsWith('Physical/'))));
+  assert.deepEqual(filterItems(STOCK_ITEMS, ['Physical/Gun Improvements'], '').map((item) => item.id).sort(), expected);
+  const categoryResult = filterItems(STOCK_ITEMS, ['Physical'], '');
+  assert.deepEqual(categoryResult, STOCK_ITEMS.filter((item) => item.shopFilters.some((id) => id.startsWith('Physical/'))));
 });
 
 test('filterItems ORs Weapon Damage and HP into the literal 72-id oracle union', () => {
   const expected = ['upgrade_aprounds', 'upgrade_banshee_slugs', 'upgrade_berserker', 'upgrade_boundless_spirit', 'upgrade_boxing_glove', 'upgrade_bullet_armor_reduction_aura', 'upgrade_bullet_resist_shredder', 'upgrade_bulletshredimbue', 'upgrade_cheat_death', 'upgrade_chonky', 'upgrade_clip_size', 'upgrade_cloaking_device_active', 'upgrade_close_quarter_combat', 'upgrade_close_range', 'upgrade_colossus', 'upgrade_counterspell', 'upgrade_damage_recycler', 'upgrade_debuff_reducer', 'upgrade_deflecting_armor', 'upgrade_discord', 'upgrade_express_shot', 'upgrade_fervor', 'upgrade_fleetfoot_boots', 'upgrade_fury_trance', 'upgrade_glass_cannon', 'upgrade_greater_withering_whip', 'upgrade_headhunter', 'upgrade_headshot_booster', 'upgrade_headshot_booster2', 'upgrade_health', 'upgrade_health_stealing_magic', 'upgrade_high_velocity_mag', 'upgrade_hollow_point_rounds', 'upgrade_infuser', 'upgrade_inhibitor', 'upgrade_intensifying_clip', 'upgrade_long_range', 'upgrade_magic_carpet', 'upgrade_magic_shock', 'upgrade_magic_slow', 'upgrade_medic_bullets', 'upgrade_melee_rebuttal', 'upgrade_mystic_regeneration', 'upgrade_non_player_bonus', 'upgrade_non_player_bonus_sacrifice', 'upgrade_phantom_strike', 'upgrade_pristine_emblem', 'upgrade_rechargingbullets', 'upgrade_regenerating_bullet_shield', 'upgrade_reinforcing_casings', 'upgrade_resonant_healing', 'upgrade_rupture', 'upgrade_sharpshooter', 'upgrade_siphon_bullets', 'upgrade_spellbreaker', 'upgrade_spellslinger_headshots', 'upgrade_spirit_sap', 'upgrade_spirit_snatch', 'upgrade_split_shot', 'upgrade_surging_power', 'upgrade_target_stun', 'upgrade_targeted_silence', 'upgrade_tech_damage_pulse', 'upgrade_tech_overflow', 'upgrade_titan_round', 'upgrade_ultimate_burst', 'upgrade_unstoppable', 'upgrade_vampire', 'upgrade_veil_walker', 'upgrade_weapon_backstabber', 'upgrade_weighted_shots', 'upgrade_withering_whip'];
   assert.equal(expected.length, 72);
-  assert.deepEqual(filterItems(DEADLOCK_ITEMS, ['Physical/Weapon Damage', 'Defense/HP'], '').map((item) => item.id).sort(), expected);
-  assert.deepEqual(filterItems(DEADLOCK_ITEMS, ['Defense/HP', 'Physical/Weapon Damage', 'Defense/HP'], '').map((item) => item.id).sort(), expected);
+  assert.deepEqual(filterItems(STOCK_ITEMS, ['Physical/Weapon Damage', 'Defense/HP'], '').map((item) => item.id).sort(), expected);
+  assert.deepEqual(filterItems(STOCK_ITEMS, ['Defense/HP', 'Physical/Weapon Damage', 'Defense/HP'], '').map((item) => item.id).sort(), expected);
 });
 
 test('filterItems intersects the existing search predicate and handles empty and unknown filters', () => {
-  assert.deepEqual(filterItems(DEADLOCK_ITEMS, ['Physical/Weapon Damage'], '  LIFESTEAL ').map((item) => item.id), ['upgrade_vampire']);
-  const searchResult = filterItems(DEADLOCK_ITEMS, [], 'lifesteal');
-  assert.deepEqual(searchResult, DEADLOCK_ITEMS.filter((item) => `${item.id} ${item.label} ${item.description} ${item.category} tier ${item.tier}`.toLowerCase().includes('lifesteal')));
-  assert.deepEqual(filterItems(DEADLOCK_ITEMS, [], ''), DEADLOCK_ITEMS);
-  assert.deepEqual(filterItems(DEADLOCK_ITEMS, ['not-a-stock-filter'], ''), []);
+  assert.deepEqual(filterItems(STOCK_ITEMS, ['Physical/Weapon Damage'], '  LIFESTEAL ').map((item) => item.id), ['upgrade_vampire']);
+  const searchResult = filterItems(STOCK_ITEMS, [], 'lifesteal');
+  assert.deepEqual(searchResult, STOCK_ITEMS.filter((item) => `${item.id} ${item.label} ${item.description} ${item.category} tier ${item.tier}`.toLowerCase().includes('lifesteal')));
+  assert.deepEqual(filterItems(STOCK_ITEMS, [], ''), STOCK_ITEMS);
+  assert.deepEqual(filterItems(STOCK_ITEMS, ['not-a-stock-filter'], ''), []);
 });
 
 test('VData inheritance merges property metadata, replaces arrays, and applies exclusions last', () => {

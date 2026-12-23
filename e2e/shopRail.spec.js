@@ -19,7 +19,7 @@ const REQUIRED_TEMPLATE_UPLOAD = requiredTemplateArchive();
 const STORAGE_KEY = 'custom-passive:selected-items:v2';
 const RAIL = [
   ['selected', 'Selected'], ['popular', 'Popular'], ['all', 'All Items'],
-  ['weapon', 'Weapon'], ['spirit', 'Spirit'], ['vitality', 'Vitality']
+  ['weapon', 'Weapon'], ['spirit', 'Spirit'], ['vitality', 'Vitality'], ['christmas', 'Christmas']
 ];
 const SILVER_IDS = getPopularItems(validatePopularRows(STATS.silver, DEADLOCK_ITEMS), DEADLOCK_ITEMS).map((item) => item.id).sort();
 
@@ -70,26 +70,26 @@ async function expectFocusRing(locator) {
   expect(ring.width).toBeGreaterThanOrEqual(2);
 }
 
-test('rail has six stock-order labelled icons, full-length active shape and no startup API traffic', async ({ page }, testInfo) => {
+test('rail has seven stock-order labelled icons, full-length active shape and no startup API traffic', async ({ page }, testInfo) => {
   const apiRequests = [];
   page.on('request', (request) => { if (request.url().startsWith('https://api.deadlock-api.com/')) apiRequests.push(request.url()); });
   await openShop(page);
   expect(apiRequests).toEqual([]);
   const buttons = page.locator('.shop-tabs button');
-  await expect(buttons).toHaveCount(6);
+  await expect(buttons).toHaveCount(7);
   expect(await buttons.evaluateAll((tabs) => tabs.map((tab) => [tab.dataset.testid.replace('tab-', ''), tab.getAttribute('aria-label')]))).toEqual(RAIL);
   for (const [id, label] of RAIL) {
     const tab = page.getByTestId(`tab-${id}`);
     await expect(tab).toHaveAccessibleName(label);
     await expect(tab).toHaveAttribute('title', label);
     const source = await tab.locator('img').getAttribute('src');
-    expect(source).toContain('/custom-passive/assets/deadlock/panorama/images/shop/catalog/catalog_shop_tab_icon_');
+    expect(source).toContain(id === 'christmas' ? '/custom-passive/assets/deadlock/panorama/images/seasonal/2026/xmas_broker_icon_blk_psd.webp' : '/custom-passive/assets/deadlock/panorama/images/shop/catalog/catalog_shop_tab_icon_');
   }
   const heights = await buttons.evaluateAll((tabs) => tabs.map((tab) => tab.getBoundingClientRect().height));
   expect(heights[0] / heights[1]).toBeCloseTo(200 / 75, 2);
   await page.getByTestId('tab-all').click();
   expect(await page.getByTestId('tab-all').evaluate((tab) => getComputedStyle(tab, '::before').maskImage)).toContain('catalog_shop_tab_shape_psd.webp');
-  await expect(page.locator('.catalog-list-board-all .item-card')).toHaveCount(156);
+  await expect(page.locator('.catalog-list-board-all .item-card')).toHaveCount(225);
   await capture(page, testInfo, 'rail.png');
 });
 
@@ -104,6 +104,9 @@ test('keyboard traverses every rail tab, Enter activates and Space toggles a foc
     await expect(tab).toHaveAttribute('aria-pressed', 'true');
     if (index < RAIL.length - 1) await page.keyboard.press('Tab');
   }
+  // The Christmas list scrolls, so its scroller takes focus before the first card.
+  await page.keyboard.press('Tab');
+  await expect(page.locator('.tier-board-scroller')).toBeFocused();
   await page.keyboard.press('Tab');
   const firstCard = page.locator('.item-card').first();
   await expectFocusRing(firstCard);
@@ -113,7 +116,7 @@ test('keyboard traverses every rail tab, Enter activates and Space toggles a foc
   await capture(page, testInfo, 'keyboard.png');
 });
 
-test('All Items clears its search when leaving and restores all 156 cards on return', async ({ page }, testInfo) => {
+test('All Items clears its search when leaving and restores all 225 cards on return', async ({ page }, testInfo) => {
   await openShop(page);
   await page.getByTestId('tab-all').click();
   await expect(page.getByTestId('clear-search')).toHaveCount(0);
@@ -125,12 +128,12 @@ test('All Items clears its search when leaving and restores all 156 cards on ret
   expect(clearBounds.x + clearBounds.width).toBeLessThanOrEqual(inputBounds.x + inputBounds.width);
   expect(clearBounds.y).toBeGreaterThanOrEqual(inputBounds.y);
   expect(clearBounds.y + clearBounds.height).toBeLessThanOrEqual(inputBounds.y + inputBounds.height);
-  expect(await page.locator('.item-card').count()).toBeLessThan(156);
+  expect(await page.locator('.item-card').count()).toBeLessThan(225);
   await page.getByTestId('tab-weapon').click();
   await expect(page.getByTestId('search-input')).toHaveCount(0);
   await page.getByTestId('tab-all').click();
   await expect(page.getByTestId('search-input')).toHaveValue('');
-  await expect(page.locator('.catalog-list-board .item-card')).toHaveCount(156);
+  await expect(page.locator('.catalog-list-board .item-card')).toHaveCount(225);
   await capture(page, testInfo, 'search-cycle.png');
 });
 
@@ -148,7 +151,7 @@ test('no matches disables bulk selection and Clear restores cards without changi
   await page.getByTestId('clear-search').click();
   await expect(page.getByTestId('search-input')).toHaveValue('');
   await expect(page.getByTestId('clear-search')).toHaveCount(0);
-  await expect(page.locator('.item-card')).toHaveCount(156);
+  await expect(page.locator('.item-card')).toHaveCount(225);
   await expect(page.getByTestId('selected-count')).toHaveText('2');
   await capture(page, testInfo, 'no-match-clear.png');
 });
@@ -225,4 +228,33 @@ test('sorted selections persist across reload independently of Popular requests'
   await expect.poll(() => renderedIds(page)).toEqual(ids);
   for (const id of ids) await expect(page.getByTestId(`item-card-${id}`)).toHaveAttribute('aria-pressed', 'true');
   await capture(page, testInfo, 'persist.png');
+});
+
+test('the Christmas tab shows the Broker items, All Items finds them, and a build carries them', async ({ page }, testInfo) => {
+  const christmas = DEADLOCK_ITEMS.filter((item) => item.season === 'christmas');
+  await openShop(page);
+  await page.getByTestId('clear-selection').click();
+  await page.getByTestId('tab-christmas').click();
+  const cards = page.locator('.catalog-list-board-christmas .item-card');
+  await expect(cards).toHaveCount(christmas.length);
+  expect(await cards.evaluateAll((all) => all.map((card) => card.dataset.itemId).sort())).toEqual(christmas.map((item) => item.id).sort());
+  await expect.poll(() => cards.locator('.item-icon img').evaluateAll((icons) => icons.every((icon) => icon.complete && icon.naturalWidth > 0))).toBe(true);
+  await page.getByTestId('item-card-upgrade_sleigh_bell').click();
+  await capture(page, testInfo, 'christmas.png');
+
+  await page.getByTestId('tab-weapon').click();
+  await expect(page.getByTestId('item-card-upgrade_sleigh_bell')).toHaveCount(0);
+  await page.getByTestId('tab-all').click();
+  await page.getByTestId('search-input').fill('nutcracker');
+  await page.getByTestId('item-card-upgrade_nutcracker').click();
+
+  const downloadPromise = page.waitForEvent('download');
+  await page.getByTestId('build-download').click();
+  await page.getByTestId('build-prompt-no').click();
+  const download = await downloadPromise;
+  const bytes = new Uint8Array(await readFile(await download.path()));
+  const vpk = await extractArchiveMember(bytes, 'download.7z', getPresetTemplate(PRESET_TEMPLATE_IDS.PASSIVE_ONLY).outputFileName);
+  const files = withoutBuildInfo(readVpk(vpk), { list: true });
+  const data = uncompressSource2Resource(files[0].bytes, { decompressZstd: zstdDecompressSync });
+  expect([...readPassiveFlagTemplate(data, DEADLOCK_ITEMS.map((item) => item.id)).selectedItemIds].sort()).toEqual(['upgrade_nutcracker', 'upgrade_sleigh_bell']);
 });

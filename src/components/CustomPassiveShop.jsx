@@ -38,7 +38,8 @@ const TAB_ICONS = Object.freeze({
   all: `${SHOP_ASSET_BASE}catalog_shop_tab_icon_all_psd.webp`,
   weapon: `${SHOP_ASSET_BASE}catalog_shop_tab_icon_weapon_psd.webp`,
   spirit: `${SHOP_ASSET_BASE}catalog_shop_tab_icon_spirit_psd.webp`,
-  vitality: `${SHOP_ASSET_BASE}catalog_shop_tab_icon_vitality_psd.webp`
+  vitality: `${SHOP_ASSET_BASE}catalog_shop_tab_icon_vitality_psd.webp`,
+  christmas: `${import.meta.env.BASE_URL}assets/deadlock/panorama/images/seasonal/2026/xmas_broker_icon_blk_psd.webp`
 });
 const SHOP_BG_TABS = new Set(['weapon', 'vitality', 'spirit']);
 const SHOP_BACKGROUNDS = Object.freeze({
@@ -49,12 +50,15 @@ const SHOP_BACKGROUNDS = Object.freeze({
   spirit: `${SHOP_ASSET_BASE}catalog_shop_bg_spirit_psd.webp`
 });
 const SHOP_ICON_URLS = Object.freeze([...new Set(DEADLOCK_ITEMS.map((item) => item.iconUrl).filter(Boolean))].map((path) => `${import.meta.env.BASE_URL}${path}`));
+// The stock boards mirror the game's shop, which keeps seasonal items on a tab of their own.
+const onStockBoard = (item, category) => item.category === category && !item.season;
 const iconUrlsFor = (items) => Object.freeze([...new Set(items.map((item) => item.iconUrl).filter(Boolean))].map((path) => `${import.meta.env.BASE_URL}${path}`));
-// Icons are fetched when their tab is about to open (hover, focus or press on the tab), not all 156 at first paint.
+// Icons are fetched when their tab is about to open (hover, focus or press on the tab), not all of them at first paint.
 const TAB_ICON_URLS = Object.freeze({
-  weapon: iconUrlsFor(DEADLOCK_ITEMS.filter((item) => item.category === 'weapon')),
-  vitality: iconUrlsFor(DEADLOCK_ITEMS.filter((item) => item.category === 'vitality')),
-  spirit: iconUrlsFor(DEADLOCK_ITEMS.filter((item) => item.category === 'spirit')),
+  weapon: iconUrlsFor(DEADLOCK_ITEMS.filter((item) => onStockBoard(item, 'weapon'))),
+  vitality: iconUrlsFor(DEADLOCK_ITEMS.filter((item) => onStockBoard(item, 'vitality'))),
+  spirit: iconUrlsFor(DEADLOCK_ITEMS.filter((item) => onStockBoard(item, 'spirit'))),
+  christmas: iconUrlsFor(DEADLOCK_ITEMS.filter((item) => item.season === 'christmas')),
   all: SHOP_ICON_URLS
 });
 const warmedIcons = new Map();
@@ -77,17 +81,19 @@ const TABS = Object.freeze([
   { id: 'all', label: 'All Items' },
   { id: 'weapon', label: 'Weapon' },
   { id: 'spirit', label: 'Spirit' },
-  { id: 'vitality', label: 'Vitality' }
+  { id: 'vitality', label: 'Vitality' },
+  // Gone by itself once the game's data has no Christmas items.
+  ...(DEADLOCK_ITEMS.some((item) => item.season === 'christmas') ? [{ id: 'christmas', label: 'Christmas' }] : [])
 ]);
 const CATEGORY_GLYPHS = Object.freeze({ weapon: '✦', vitality: '✚', spirit: '⬡' });
 const SHOP_CATEGORIES = Object.freeze(['weapon', 'vitality', 'spirit']);
 const SHOP_ITEM_IDS_BY_CATEGORY = Object.freeze(Object.fromEntries(
   SHOP_CATEGORIES.map((category) => [
     category,
-    Object.freeze(DEADLOCK_ITEMS.filter((item) => item.category === category).map((item) => item.id))
+    Object.freeze(DEADLOCK_ITEMS.filter((item) => onStockBoard(item, category)).map((item) => item.id))
   ])
 ));
-const CATEGORY_LABELS = Object.freeze({ selected: 'Selected', popular: 'Popular', all: 'All Items', weapon: 'Weapon', vitality: 'Vitality', spirit: 'Spirit' });
+const CATEGORY_LABELS = Object.freeze({ selected: 'Selected', popular: 'Popular', all: 'All Items', weapon: 'Weapon', vitality: 'Vitality', spirit: 'Spirit', christmas: 'Christmas' });
 // Stock citadel_hud_hero_shop.css (#ShopModsContainer/.ShopNavigationTab)
 // and citadel_shop_mods_filtered.css (.ModList/.CostLabel). Category art
 // already contains the blank sticker shapes; only the teal prices are drawn.
@@ -1225,7 +1231,8 @@ export default function CustomPassiveShop() {
     const tabItems = DEADLOCK_ITEMS.filter((item) => {
       if (!supportedItemIds.has(item.id)) return false;
       if (activeTab === 'selected' && !selectedIds.has(item.id)) return false;
-      if ((activeTab === 'weapon' || activeTab === 'vitality' || activeTab === 'spirit') && item.category !== activeTab) return false;
+      if ((activeTab === 'weapon' || activeTab === 'vitality' || activeTab === 'spirit') && !onStockBoard(item, activeTab)) return false;
+      if (activeTab === 'christmas' && item.season !== 'christmas') return false;
       return true;
     });
     return filterItems(tabItems, activeTab === 'all' ? activeFilterIds : [], query);
@@ -1234,7 +1241,7 @@ export default function CustomPassiveShop() {
   const itemsByTier = useMemo(() => {
     const groups = createTierMap();
     const visibleIds = new Set(visibleItems.map((item) => item.id));
-    for (const item of sortShopItems(DEADLOCK_ITEMS.filter((candidate) => candidate.category === activeTab))) {
+    for (const item of sortShopItems(DEADLOCK_ITEMS.filter((candidate) => onStockBoard(candidate, activeTab)))) {
       groups.get(item.tier).push(visibleIds.has(item.id) ? item : null);
     }
     return groups;

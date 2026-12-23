@@ -2,12 +2,12 @@
   "format": 1,
   "sections": {
     "data": {
-      "clientVersion": 6942,
+      "clientVersion": 6947,
       "inputs": [
         {
           "kind": "external",
           "path": "Deadlock-mods-collection/abilities/scripts/abilities.vdata",
-          "sha256": "dbbe86be2693afda0ef2c8b02fdbf1af70d33a983721344b80d12e27796f8f07",
+          "sha256": "c13fcfcb55c4bd286a9aa5daf0058f27d176480fc31422af3ebdffbaef0cb7b6",
           "role": "read"
         },
         {
@@ -45,6 +45,12 @@
           "path": "panorama/fonts/valvepulp-bold.ttf",
           "sha256": "60b904cb9353c2a8a8c7b9e6b052c9c368a8ea1e941dd4d4005a185822d205b9",
           "role": "asset"
+        },
+        {
+          "kind": "loose",
+          "path": "resource/localization/citadel_christmas_items/citadel_christmas_items_english.txt",
+          "sha256": "78c938cba358079f6d9e20441c90a156bbe01a197bc78004c41686026aed5ac0",
+          "role": "read"
         },
         {
           "kind": "loose",
@@ -336,6 +342,475 @@
           "path": "panorama/images/icons/properties/visibility.vsvg_c",
           "crc": "003f0307b9",
           "size": 4087,
+          "role": "asset"
+        },
+        {
+          "kind": "pak",
+          "path": "panorama/images/items/seasonal/christmas/advent_calendar_psd.vtex_c",
+          "crc": "0086180777",
+          "size": 42116,
+          "role": "asset"
+        },
+        {
+          "kind": "pak",
+          "path": "panorama/images/items/seasonal/christmas/boxing_day_psd.vtex_c",
+          "crc": "002986a5e2",
+          "size": 42100,
+          "role": "asset"
+        },
+        {
+          "kind": "pak",
+          "path": "panorama/images/items/seasonal/christmas/candy_cane_hook_psd.vtex_c",
+          "crc": "005ede26ad",
+          "size": 42116,
+          "role": "asset"
+        },
+        {
+          "kind": "pak",
+          "path": "panorama/images/items/seasonal/christmas/charity_kettle_psd.vtex_c",
+          "crc": "005388256a",
+          "size": 42116,
+          "role": "asset"
+        },
+        {
+          "kind": "pak",
+          "path": "panorama/images/items/seasonal/christmas/christmas_cracker_psd.vtex_c",
+          "crc": "00c1e88830",
+          "size": 42116,
+          "role": "asset"
+        },
+        {
+          "kind": "pak",
+          "path": "panorama/images/items/seasonal/christmas/christmas_miracle_psd.vtex_c",
+          "crc": "00f8797b60",
+          "size": 42116,
+          "role": "asset"
+        },
+        {
+          "kind": "pak",
+          "path": "panorama/images/items/seasonal/christmas/christmas_morning_psd.vtex_c",
+          "crc": "00518abcb1",
+          "size": 42116,
+          "role": "asset"
+        },
+        {
+          "kind": "pak",
+          "path": "panorama/images/items/seasonal/christmas/christmas_snare_psd.vtex_c",
+          "crc": "005c54829b",
+          "size": 42100,
+          "role": "asset"
+        },
+        {
+          "kind": "pak",
+          "path": "panorama/images/items/seasonal/christmas/christmas_truce_psd.vtex_c",
+          "crc": "00bdfebb01",
+          "size": 42100,
+          "role": "asset"
+        },
+        {
+          "kind": "pak",
+          "path": "panorama/images/items/seasonal/christmas/dash_away_all_psd.vtex_c",
+          "crc": "00bb6a62cb",
+          "size": 42116,
+          "role": "asset"
+        },
+        {
+          "kind": "pak",
+          "path": "panorama/images/items/seasonal/christmas/deep_freeze_rounds_psd.vtex_c",
+          "crc": "006e7b316e",
+          "size": 42116,
+          "role": "asset"
+        },
+        {
+          "kind": "pak",
+          "path": "panorama/images/items/seasonal/christmas/eight_maids_a_milking_psd.vtex_c",
+          "crc": "008cea8e8f",
+          "size": 42116,
+          "role": "asset"
+        },
+        {
+          "kind": "pak",
+          "path": "panorama/images/items/seasonal/christmas/ghost_of_christmas_past_psd.vtex_c",
+          "crc": "00957e1e02",
+          "size": 42116,
+          "role": "asset"
+        },
+        {
+          "kind": "pak",
+          "path": "panorama/images/items/seasonal/christmas/ghost_of_christmas_present_psd.vtex_c",
+          "crc": "00e3fe44db",
+          "size": 42116,
+          "role": "asset"
+        },
+        {
+          "kind": "pak",
+          "path": "panorama/images/items/seasonal/christmas/ghost_of_christmas_yet_to_come_psd.vtex_c",
+          "crc": "00a3a089a3",
+          "size": 42116,
+          "role": "asset"
+        },
+        {
+          "kind": "pak",
+          "path": "panorama/images/items/seasonal/christmas/gift_exchange_psd.vtex_c",
+          "crc": "0008d03443",
+          "size": 42116,
+          "role": "asset"
+        },
+        {
+          "kind": "pak",
+          "path": "panorama/images/items/seasonal/christmas/gift_of_the_magi_psd.vtex_c",
+          "crc": "00f481e70a",
+          "size": 42116,
+          "role": "asset"
+        },
+        {
+          "kind": "pak",
+          "path": "panorama/images/items/seasonal/christmas/gingerbread_man_psd.vtex_c",
+          "crc": "00b09284df",
+          "size": 42116,
+          "role": "asset"
+        },
+        {
+          "kind": "pak",
+          "path": "panorama/images/items/seasonal/christmas/hand_warmers_psd.vtex_c",
+          "crc": "00e13ec3b2",
+          "size": 42116,
+          "role": "asset"
+        },
+        {
+          "kind": "pak",
+          "path": "panorama/images/items/seasonal/christmas/home_for_christmas_psd.vtex_c",
+          "crc": "000b06604c",
+          "size": 42116,
+          "role": "asset"
+        },
+        {
+          "kind": "pak",
+          "path": "panorama/images/items/seasonal/christmas/icicle_drop_psd.vtex_c",
+          "crc": "0055b2b63f",
+          "size": 42116,
+          "role": "asset"
+        },
+        {
+          "kind": "pak",
+          "path": "panorama/images/items/seasonal/christmas/icicle_rounds_psd.vtex_c",
+          "crc": "00c53db69b",
+          "size": 42116,
+          "role": "asset"
+        },
+        {
+          "kind": "pak",
+          "path": "panorama/images/items/seasonal/christmas/jack_in_the_box_psd.vtex_c",
+          "crc": "0043fdca42",
+          "size": 42116,
+          "role": "asset"
+        },
+        {
+          "kind": "pak",
+          "path": "panorama/images/items/seasonal/christmas/jolly_old_elf_psd.vtex_c",
+          "crc": "008715a4f3",
+          "size": 42116,
+          "role": "asset"
+        },
+        {
+          "kind": "pak",
+          "path": "panorama/images/items/seasonal/christmas/krampusnacht_psd.vtex_c",
+          "crc": "00227b3e7f",
+          "size": 42116,
+          "role": "asset"
+        },
+        {
+          "kind": "pak",
+          "path": "panorama/images/items/seasonal/christmas/letter_to_santa_psd.vtex_c",
+          "crc": "00719fc9f9",
+          "size": 42116,
+          "role": "asset"
+        },
+        {
+          "kind": "pak",
+          "path": "panorama/images/items/seasonal/christmas/long_winters_nap_psd.vtex_c",
+          "crc": "00c46a6b84",
+          "size": 42116,
+          "role": "asset"
+        },
+        {
+          "kind": "pak",
+          "path": "panorama/images/items/seasonal/christmas/lump_of_coal_psd.vtex_c",
+          "crc": "003b75916a",
+          "size": 42116,
+          "role": "asset"
+        },
+        {
+          "kind": "pak",
+          "path": "panorama/images/items/seasonal/christmas/mistletoe_psd.vtex_c",
+          "crc": "00c26c22fa",
+          "size": 42100,
+          "role": "asset"
+        },
+        {
+          "kind": "pak",
+          "path": "panorama/images/items/seasonal/christmas/naughty_list_psd.vtex_c",
+          "crc": "008f650f79",
+          "size": 42116,
+          "role": "asset"
+        },
+        {
+          "kind": "pak",
+          "path": "panorama/images/items/seasonal/christmas/new_years_countdown_psd.vtex_c",
+          "crc": "003e2cfeda",
+          "size": 42116,
+          "role": "asset"
+        },
+        {
+          "kind": "pak",
+          "path": "panorama/images/items/seasonal/christmas/no_peeking_psd.vtex_c",
+          "crc": "00558ed183",
+          "size": 42100,
+          "role": "asset"
+        },
+        {
+          "kind": "pak",
+          "path": "panorama/images/items/seasonal/christmas/north_wind_psd.vtex_c",
+          "crc": "00f435a457",
+          "size": 42100,
+          "role": "asset"
+        },
+        {
+          "kind": "pak",
+          "path": "panorama/images/items/seasonal/christmas/not_a_snowman_psd.vtex_c",
+          "crc": "00747cd2e3",
+          "size": 42116,
+          "role": "asset"
+        },
+        {
+          "kind": "pak",
+          "path": "panorama/images/items/seasonal/christmas/nutcracker_psd.vtex_c",
+          "crc": "00ec75953a",
+          "size": 42100,
+          "role": "asset"
+        },
+        {
+          "kind": "pak",
+          "path": "panorama/images/items/seasonal/christmas/peppermint_psd.vtex_c",
+          "crc": "0010174923",
+          "size": 42100,
+          "role": "asset"
+        },
+        {
+          "kind": "pak",
+          "path": "panorama/images/items/seasonal/christmas/popgun_psd.vtex_c",
+          "crc": "003e7e96ff",
+          "size": 42100,
+          "role": "asset"
+        },
+        {
+          "kind": "pak",
+          "path": "panorama/images/items/seasonal/christmas/return_to_sender_psd.vtex_c",
+          "crc": "00ea5a58cb",
+          "size": 42116,
+          "role": "asset"
+        },
+        {
+          "kind": "pak",
+          "path": "panorama/images/items/seasonal/christmas/rolling_snowball_psd.vtex_c",
+          "crc": "00a09c10e4",
+          "size": 42116,
+          "role": "asset"
+        },
+        {
+          "kind": "pak",
+          "path": "panorama/images/items/seasonal/christmas/santas_sleigh_psd.vtex_c",
+          "crc": "0041628e05",
+          "size": 42116,
+          "role": "asset"
+        },
+        {
+          "kind": "pak",
+          "path": "panorama/images/items/seasonal/christmas/santas_suit_psd.vtex_c",
+          "crc": "000f86871a",
+          "size": 42116,
+          "role": "asset"
+        },
+        {
+          "kind": "pak",
+          "path": "panorama/images/items/seasonal/christmas/santas_workshop_psd.vtex_c",
+          "crc": "00568af5ef",
+          "size": 42116,
+          "role": "asset"
+        },
+        {
+          "kind": "pak",
+          "path": "panorama/images/items/seasonal/christmas/scrooges_ledger_psd.vtex_c",
+          "crc": "005039417e",
+          "size": 42116,
+          "role": "asset"
+        },
+        {
+          "kind": "pak",
+          "path": "panorama/images/items/seasonal/christmas/second_helpings_psd.vtex_c",
+          "crc": "008a034474",
+          "size": 42116,
+          "role": "asset"
+        },
+        {
+          "kind": "pak",
+          "path": "panorama/images/items/seasonal/christmas/secret_santa_psd.vtex_c",
+          "crc": "0012d4a6ed",
+          "size": 42100,
+          "role": "asset"
+        },
+        {
+          "kind": "pak",
+          "path": "panorama/images/items/seasonal/christmas/shake_the_globe_psd.vtex_c",
+          "crc": "006f7c8494",
+          "size": 42116,
+          "role": "asset"
+        },
+        {
+          "kind": "pak",
+          "path": "panorama/images/items/seasonal/christmas/six_geese_a_laying_psd.vtex_c",
+          "crc": "00566cedcf",
+          "size": 42116,
+          "role": "asset"
+        },
+        {
+          "kind": "pak",
+          "path": "panorama/images/items/seasonal/christmas/sleigh_bell_psd.vtex_c",
+          "crc": "0071f6a7bc",
+          "size": 42116,
+          "role": "asset"
+        },
+        {
+          "kind": "pak",
+          "path": "panorama/images/items/seasonal/christmas/snow_angel_psd.vtex_c",
+          "crc": "000abe006f",
+          "size": 42100,
+          "role": "asset"
+        },
+        {
+          "kind": "pak",
+          "path": "panorama/images/items/seasonal/christmas/snow_boots_psd.vtex_c",
+          "crc": "00ce5f6daf",
+          "size": 42100,
+          "role": "asset"
+        },
+        {
+          "kind": "pak",
+          "path": "panorama/images/items/seasonal/christmas/snow_day_psd.vtex_c",
+          "crc": "00c3889c8b",
+          "size": 42100,
+          "role": "asset"
+        },
+        {
+          "kind": "pak",
+          "path": "panorama/images/items/seasonal/christmas/snow_shovel_psd.vtex_c",
+          "crc": "005104b3f8",
+          "size": 42116,
+          "role": "asset"
+        },
+        {
+          "kind": "pak",
+          "path": "panorama/images/items/seasonal/christmas/snowblind_psd.vtex_c",
+          "crc": "00dbc429b5",
+          "size": 42100,
+          "role": "asset"
+        },
+        {
+          "kind": "pak",
+          "path": "panorama/images/items/seasonal/christmas/spiked_eggnog_psd.vtex_c",
+          "crc": "006ef7632e",
+          "size": 42116,
+          "role": "asset"
+        },
+        {
+          "kind": "pak",
+          "path": "panorama/images/items/seasonal/christmas/star_of_wonder_psd.vtex_c",
+          "crc": "00a29cc04d",
+          "size": 42116,
+          "role": "asset"
+        },
+        {
+          "kind": "pak",
+          "path": "panorama/images/items/seasonal/christmas/static_sweater_psd.vtex_c",
+          "crc": "007e528dfa",
+          "size": 42116,
+          "role": "asset"
+        },
+        {
+          "kind": "pak",
+          "path": "panorama/images/items/seasonal/christmas/stocking_stuffer_psd.vtex_c",
+          "crc": "00fcd27182",
+          "size": 42116,
+          "role": "asset"
+        },
+        {
+          "kind": "pak",
+          "path": "panorama/images/items/seasonal/christmas/stroke_of_midnight_psd.vtex_c",
+          "crc": "00ff825869",
+          "size": 42116,
+          "role": "asset"
+        },
+        {
+          "kind": "pak",
+          "path": "panorama/images/items/seasonal/christmas/sugar_cookie_psd.vtex_c",
+          "crc": "002bb857db",
+          "size": 42100,
+          "role": "asset"
+        },
+        {
+          "kind": "pak",
+          "path": "panorama/images/items/seasonal/christmas/to_all_a_good_night_psd.vtex_c",
+          "crc": "00ba7390fc",
+          "size": 42116,
+          "role": "asset"
+        },
+        {
+          "kind": "pak",
+          "path": "panorama/images/items/seasonal/christmas/two_turtle_doves_psd.vtex_c",
+          "crc": "0090bf0f49",
+          "size": 42116,
+          "role": "asset"
+        },
+        {
+          "kind": "pak",
+          "path": "panorama/images/items/seasonal/christmas/ugly_sweater_psd.vtex_c",
+          "crc": "006517f418",
+          "size": 42116,
+          "role": "asset"
+        },
+        {
+          "kind": "pak",
+          "path": "panorama/images/items/seasonal/christmas/warm_mittens_psd.vtex_c",
+          "crc": "002f823c01",
+          "size": 42116,
+          "role": "asset"
+        },
+        {
+          "kind": "pak",
+          "path": "panorama/images/items/seasonal/christmas/white_elephant_psd.vtex_c",
+          "crc": "0080bfa08e",
+          "size": 42116,
+          "role": "asset"
+        },
+        {
+          "kind": "pak",
+          "path": "panorama/images/items/seasonal/christmas/wind_up_toy_psd.vtex_c",
+          "crc": "00bcf52470",
+          "size": 42116,
+          "role": "asset"
+        },
+        {
+          "kind": "pak",
+          "path": "panorama/images/items/seasonal/christmas/wish_you_were_here_psd.vtex_c",
+          "crc": "00c9b06679",
+          "size": 42116,
+          "role": "asset"
+        },
+        {
+          "kind": "pak",
+          "path": "panorama/images/items/seasonal/christmas/yule_log_psd.vtex_c",
+          "crc": "0036cd341a",
+          "size": 42100,
           "role": "asset"
         },
         {
@@ -1432,6 +1907,13 @@
         },
         {
           "kind": "pak",
+          "path": "panorama/images/seasonal/2026/xmas_broker_icon_blk_psd.vtex_c",
+          "crc": "00417e26f8",
+          "size": 85300,
+          "role": "asset"
+        },
+        {
+          "kind": "pak",
           "path": "panorama/images/shop/card_backer_png.vtex_c",
           "crc": "00b57a785c",
           "size": 37384,
@@ -1853,18 +2335,18 @@
       ]
     },
     "presets": {
-      "clientVersion": 6942,
+      "clientVersion": 6947,
       "inputs": [
         {
           "kind": "external",
           "path": "Deadlock-mods-collection/abilities/scripts/abilities.vdata",
-          "sha256": "dbbe86be2693afda0ef2c8b02fdbf1af70d33a983721344b80d12e27796f8f07",
+          "sha256": "c13fcfcb55c4bd286a9aa5daf0058f27d176480fc31422af3ebdffbaef0cb7b6",
           "role": "read"
         },
         {
           "kind": "external",
           "path": "Deadlock-mods-collection/abilities/scripts/abilities2.vdata",
-          "sha256": "dbbe86be2693afda0ef2c8b02fdbf1af70d33a983721344b80d12e27796f8f07",
+          "sha256": "c13fcfcb55c4bd286a9aa5daf0058f27d176480fc31422af3ebdffbaef0cb7b6",
           "role": "read"
         },
         {
@@ -1888,14 +2370,14 @@
         {
           "kind": "pak",
           "path": "scripts/abilities.vdata_c",
-          "crc": "00f49d40b6",
-          "size": 610177,
+          "crc": "00a20c7655",
+          "size": 610193,
           "role": "read"
         }
       ]
     },
     "removal": {
-      "clientVersion": 6942,
+      "clientVersion": 6947,
       "inputs": [
         {
           "kind": "loose",

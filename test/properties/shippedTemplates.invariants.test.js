@@ -28,15 +28,15 @@ test('SYNC-8: every preset template matches its pinned sha-256, which equals the
   assert.match(REQUIRED_GAMEBANANA_TEMPLATE.sha256, /^[0-9a-f]{64}$/);
 });
 
-test('V4/V6 (class a): in every preset template all 156 flags are located, unique, in range, 13/14 with the 0x80 bit clear, and complete', () => {
-  assert.equal(IDS.length, 156);
+test('V4/V6 (class a): in every preset template all 225 flags are located, unique, in range, 13/14 with the 0x80 bit clear, and complete', () => {
+  assert.equal(IDS.length, 225);
   for (const preset of PRESET_TEMPLATES) {
     const bytes = load(preset);
     const { offsets, selectedItemIds } = readPassiveFlagTemplate(bytes, IDS);
     assertCompletePassiveFlagOffsets(offsets, IDS);
     const where = Object.values(offsets);
-    assert.equal(where.length, 156);
-    assert.equal(new Set(where).size, 156, `${preset.id}: offsets collide`);
+    assert.equal(where.length, 225);
+    assert.equal(new Set(where).size, 225, `${preset.id}: offsets collide`);
     for (const [id, offset] of Object.entries(offsets)) {
       assert.ok(Number.isInteger(offset) && offset >= 0 && offset < bytes.length, `${preset.id} ${id}`);
       assert.ok(bytes[offset] === 13 || bytes[offset] === 14, `${preset.id} ${id}: byte ${bytes[offset]}`);

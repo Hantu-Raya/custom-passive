@@ -319,7 +319,7 @@ export const SHOP_FILTER_UI = Object.freeze({"activeLabel": "Active Filters:",
 "provenance": Object.freeze({"files": Object.freeze([Object.freeze({"path": "panorama/layout/citadel_ui_shop_filters.vxml_c",
 "crc": "003a80907d"}),
 Object.freeze({"path": "panorama/styles/citadel_ui_shop_filters.vcss_c",
-"crc": "00990d7a5b"}),
+"crc": "00e7bb10c6"}),
 Object.freeze({"path": "panorama/styles/ability_property_icons.vcss_c",
 "crc": "0066442d76"})]),
 "localization": "resource/localization/citadel_main/citadel_main_english.txt"})});

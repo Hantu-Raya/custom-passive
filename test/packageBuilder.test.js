@@ -34,6 +34,6 @@ test('compressed package writes Source 2 zstd size fields consistently', async (
   assert.equal(view.getUint32(20, true), 2);
   assert.equal(view.getInt32(52, true), compressedTotalSize);
   assert.equal(data.byteLength, 120 + compressedTotalSize);
-  assert.ok(result.vdataBytes.byteLength < 500_000, `expected compressed resource, got ${result.vdataBytes.byteLength} bytes`);
+  assert.ok(result.vdataBytes.byteLength < 600_000, `expected compressed resource, got ${result.vdataBytes.byteLength} bytes`);
   assert.ok(result.uncompressedVdataBytes.byteLength > 2_000_000, `expected original uncompressed bytes, got ${result.uncompressedVdataBytes.byteLength}`);
 });

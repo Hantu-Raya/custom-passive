@@ -1,7 +1,7 @@
 // Generated from gameManifest.generated.json by scripts/lib/gameManifest.mjs. Do not edit.
 // GAME_BUILDS: the game build each generator ran against. GAME_TARGETS: pak01 files a download carries copies of
 // or is patched from -> { crc, filter?, units? } (units: the Removal units that ship it, [] for every card).
-export const GAME_BUILDS = Object.freeze({"data":6913,"presets":6913,"removal":6913});
+export const GAME_BUILDS = Object.freeze({"data":6942,"presets":6942,"removal":6942});
 
 export const GAME_TARGETS = Object.freeze({
   "materials/dev/citadel_snow.vmat_c": Object.freeze({"crc":"00860ab86c","units":["snow"]}),
@@ -54,7 +54,7 @@ export const GAME_TARGETS = Object.freeze({
   "particles/weapon_fx/necro/necro_weapon_reload_burst_sparks.vpcf_c": Object.freeze({"crc":"00cf40b512","units":["heroes"]}),
   "particles/weapon_fx/nurse/nurse_reload.vpcf_c": Object.freeze({"crc":"003c0c2774","units":["heroes"]}),
   "particles/weapon_fx/nurse/nurse_reload_healing.vpcf_c": Object.freeze({"crc":"00007c35ed","units":["heroes"]}),
-  "scripts/abilities.vdata_c": Object.freeze({"crc":"002ef57f37","filter":true}),
-  "scripts/npc_units.vdata_c": Object.freeze({"crc":"0044eda81f","units":["guardians","jungle","midBoss","patrons","shrines","troopers","walkers"]}),
-  "scripts/snow_carvers.vdata_c": Object.freeze({"crc":"003ef85f8c","units":["snow"]})
+  "scripts/abilities.vdata_c": Object.freeze({"crc":"00f49d40b6","filter":true}),
+  "scripts/npc_units.vdata_c": Object.freeze({"crc":"00aa3b41a7","units":["guardians","jungle","midBoss","patrons","shrines","troopers","walkers"]}),
+  "scripts/snow_carvers.vdata_c": Object.freeze({"crc":"0077af4d48","units":["snow"]})
 });

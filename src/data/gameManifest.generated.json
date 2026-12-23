@@ -2,12 +2,12 @@
   "format": 1,
   "sections": {
     "data": {
-      "clientVersion": 6913,
+      "clientVersion": 6942,
       "inputs": [
         {
           "kind": "external",
           "path": "Deadlock-mods-collection/abilities/scripts/abilities.vdata",
-          "sha256": "eaed4549265165bb18260c10a39afe3b254b8b313b6b70c98c2a58a6e150a638",
+          "sha256": "dbbe86be2693afda0ef2c8b02fdbf1af70d33a983721344b80d12e27796f8f07",
           "role": "read"
         },
         {
@@ -55,7 +55,7 @@
         {
           "kind": "loose",
           "path": "resource/localization/citadel_main/citadel_main_english.txt",
-          "sha256": "b026d0f8e976faf58284bbeea38275fee1af280fff1c40601b6a19a5a2237637",
+          "sha256": "19b245cafc2dedd6e734440ffb828a0a823c95a6fbb299b148101e4ee6fdd823",
           "role": "read"
         },
         {
@@ -1790,8 +1790,8 @@
         {
           "kind": "pak",
           "path": "panorama/layout/citadel_hud_hero_shop.vxml_c",
-          "crc": "00c791e1fe",
-          "size": 4645,
+          "crc": "0098633da3",
+          "size": 4909,
           "role": "read"
         },
         {
@@ -1811,22 +1811,22 @@
         {
           "kind": "pak",
           "path": "panorama/styles/citadel_hud_hero_shop.vcss_c",
-          "crc": "00234b2ea7",
-          "size": 89963,
+          "crc": "00f280e501",
+          "size": 96002,
           "role": "read"
         },
         {
           "kind": "pak",
           "path": "panorama/styles/citadel_shop_mod_view.vcss_c",
-          "crc": "0003e0b6b1",
-          "size": 88137,
+          "crc": "009a3dd07b",
+          "size": 88463,
           "role": "read"
         },
         {
           "kind": "pak",
           "path": "panorama/styles/citadel_shop_mods_filtered.vcss_c",
-          "crc": "00e68a6480",
-          "size": 19852,
+          "crc": "00afbaa968",
+          "size": 20325,
           "role": "read"
         },
         {
@@ -1846,25 +1846,25 @@
         {
           "kind": "pak",
           "path": "panorama/styles/citadel_ui_shop_filters.vcss_c",
-          "crc": "00990d7a5b",
-          "size": 40464,
+          "crc": "00e7bb10c6",
+          "size": 40614,
           "role": "read"
         }
       ]
     },
     "presets": {
-      "clientVersion": 6913,
+      "clientVersion": 6942,
       "inputs": [
         {
           "kind": "external",
           "path": "Deadlock-mods-collection/abilities/scripts/abilities.vdata",
-          "sha256": "eaed4549265165bb18260c10a39afe3b254b8b313b6b70c98c2a58a6e150a638",
+          "sha256": "dbbe86be2693afda0ef2c8b02fdbf1af70d33a983721344b80d12e27796f8f07",
           "role": "read"
         },
         {
           "kind": "external",
           "path": "Deadlock-mods-collection/abilities/scripts/abilities2.vdata",
-          "sha256": "eaed4549265165bb18260c10a39afe3b254b8b313b6b70c98c2a58a6e150a638",
+          "sha256": "dbbe86be2693afda0ef2c8b02fdbf1af70d33a983721344b80d12e27796f8f07",
           "role": "read"
         },
         {
@@ -1888,14 +1888,14 @@
         {
           "kind": "pak",
           "path": "scripts/abilities.vdata_c",
-          "crc": "002ef57f37",
-          "size": 564230,
+          "crc": "00f49d40b6",
+          "size": 610177,
           "role": "read"
         }
       ]
     },
     "removal": {
-      "clientVersion": 6913,
+      "clientVersion": 6942,
       "inputs": [
         {
           "kind": "loose",
@@ -2831,15 +2831,15 @@
         {
           "kind": "pak",
           "path": "scripts/heroes.vdata_c",
-          "crc": "009e7589bb",
+          "crc": "00654338d6",
           "size": 142645,
           "role": "read"
         },
         {
           "kind": "pak",
           "path": "scripts/npc_units.vdata_c",
-          "crc": "0044eda81f",
-          "size": 44921,
+          "crc": "00aa3b41a7",
+          "size": 45052,
           "role": "patched-from",
           "units": [
             "guardians",
@@ -2854,8 +2854,8 @@
         {
           "kind": "pak",
           "path": "scripts/snow_carvers.vdata_c",
-          "crc": "003ef85f8c",
-          "size": 5541,
+          "crc": "0077af4d48",
+          "size": 5821,
           "role": "overridden",
           "units": [
             "snow"

@@ -2,9 +2,9 @@ export const GAMEBANANA_MOD_SOURCE = Object.freeze({
   apiUrl: "https://api.gamebanana.com/Core/Item/Data?itemtype=Mod&itemid=601444&fields=name,udate,mdate,Files().aFiles(),Updates().aLatestUpdates(),Url().sProfileUrl()&return_keys=1&format=json_min",
   batchDateTag: "12_23",
   id: 601444,
-  mdate: 1797999371,
+  mdate: 1798004509,
   name: "Always Show Passive Items and Actives Icons",
-  syncedAt: "2026-12-23T05:15:27.931Z",
+  syncedAt: "2026-12-23T05:42:20.042Z",
   udate: 1797999463,
   url: "https://gamebanana.com/mods/601444"
 });
@@ -12,26 +12,26 @@ export const GAMEBANANA_MOD_SOURCE = Object.freeze({
 export const REQUIRED_GAMEBANANA_TEMPLATE_SOURCE = Object.freeze({
   archiveMember: "pak02_dir.vpk",
   dateTag: "12_23",
-  downloadUrl: "https://gamebanana.com/dl/1949486",
-  fileId: "1949486",
-  fileName: "templete_12_23.7z",
-  md5: "f1436460a62d54942c561fa0538cf2c4",
+  downloadUrl: "https://gamebanana.com/dl/1949594",
+  fileId: "1949594",
+  fileName: "templete_12_23_3ba1e.7z",
+  md5: "e94e435b499f4870162863f817d71c4d",
   role: "required-template",
-  sha256: "964a1923d0a649f71fddd72a3240deb27a598ae80601fe951138f4b52f4eceba",
-  size: 452967
+  sha256: "432e4ac29f9993d3a1b8d344f734392029debba9e6f9738788e62237e7ed3d73",
+  size: 452970
 });
 
 export const GAMEBANANA_PRESET_SOURCES = Object.freeze({
   passiveOnly: Object.freeze({
     archiveMember: "pak04_dir.vpk",
-    archiveOutputFileName: "filter_for_passive_items_12_23.7z",
+    archiveOutputFileName: "filter_for_passive_items_12_23_e0993.7z",
     dateTag: "12_23",
-    downloadUrl: "https://gamebanana.com/dl/1949483",
-    fileId: "1949483",
-    fileName: "filter_for_passive_items_12_23.7z",
+    downloadUrl: "https://gamebanana.com/dl/1949590",
+    fileId: "1949590",
+    fileName: "filter_for_passive_items_12_23_e0993.7z",
     id: "passive-only",
     label: "Passive Only",
-    md5: "bc5578f4d7ad456ee499d8df88f3c343",
+    md5: "fb9327d2eb14a1ddbb5ff8e5948c5198",
     outputFileName: "pak04_dir.vpk",
     presetItemIds: Object.freeze([
       "upgrade_acolytes_glove",
@@ -81,21 +81,21 @@ export const GAMEBANANA_PRESET_SOURCES = Object.freeze({
       "upgrade_wish_you_were_here"
     ]),
     role: "passive-only",
-    sha256: "2bec0fb4dacc2aabc1d042ce4ab89cce0787a0458afd4ae82b4750cc7fcb8c09",
-    size: 452928,
+    sha256: "b9178c3d5fe01cae301df8dd58f4ca610d539860d53174c5ff5d8382adff2fcf",
+    size: 452952,
     templatePath: "templates/gamebanana/passive-only/scripts/abilities.vdata_c.template",
     templateSha256: "82b5ed6ac472e3ae4b2fbc144e541bbe0534725b2417257c64156973ed31ccc3"
   }),
   passiveAndActive: Object.freeze({
     archiveMember: "pak03_dir.vpk",
-    archiveOutputFileName: "filter_for_passive_and_active_items_yesbehaviour_12_23.7z",
+    archiveOutputFileName: "filter_for_passive_and_active_items_yesbehaviour_12_23_01a87.7z",
     dateTag: "12_23",
-    downloadUrl: "https://gamebanana.com/dl/1949485",
-    fileId: "1949485",
-    fileName: "filter_for_passive_and_active_items_yesbehaviour_12_23.7z",
+    downloadUrl: "https://gamebanana.com/dl/1949593",
+    fileId: "1949593",
+    fileName: "filter_for_passive_and_active_items_yesbehaviour_12_23_01a87.7z",
     id: "passive-and-active",
     label: "Passive + Actives",
-    md5: "90def98ca2a9f0d203a5b1347f09bf31",
+    md5: "ae082330c1fd9c3dc9f47b6f25cfc471",
     outputFileName: "pak03_dir.vpk",
     presetItemIds: Object.freeze([
       "upgrade_ability_power_shard",
@@ -217,21 +217,21 @@ export const GAMEBANANA_PRESET_SOURCES = Object.freeze({
       "upgrade_yule_log"
     ]),
     role: "passive-and-active",
-    sha256: "17cd46a47a7e81609e4eb5e71785b67859828e817395e79b6a45292e01a7c1cf",
-    size: 453455,
+    sha256: "f278462a45f26789d13d973191ef2b089b7948e7e14cf269416494922dd84cc1",
+    size: 453469,
     templatePath: "templates/gamebanana/passive-and-active/scripts/abilities.vdata_c.template",
     templateSha256: "1704abf06039fa9197fb159851e0d75448fd9b792de79aa5c5d052e82b436d09"
   }),
   passiveAndActiveNoBehavior: Object.freeze({
     archiveMember: "pak05_dir.vpk",
-    archiveOutputFileName: "filter_for_passive_and_active_items_12_23.7z",
+    archiveOutputFileName: "filter_for_passive_and_active_items_12_23_f548a.7z",
     dateTag: "12_23",
-    downloadUrl: "https://gamebanana.com/dl/1949484",
-    fileId: "1949484",
-    fileName: "filter_for_passive_and_active_items_12_23.7z",
+    downloadUrl: "https://gamebanana.com/dl/1949592",
+    fileId: "1949592",
+    fileName: "filter_for_passive_and_active_items_12_23_f548a.7z",
     id: "passive-and-active-no-behavior",
     label: "Passive + Actives (No Behavior)",
-    md5: "e25cfa14aea27e2bf07c0ecccfbc43f7",
+    md5: "a3a0dcd5824f380fce11bb2d4ae828c7",
     outputFileName: "pak05_dir.vpk",
     presetItemIds: Object.freeze([
       "upgrade_ability_power_shard",
@@ -353,8 +353,8 @@ export const GAMEBANANA_PRESET_SOURCES = Object.freeze({
       "upgrade_yule_log"
     ]),
     role: "passive-and-active-no-behavior",
-    sha256: "426ebd5975836972c61c260ed0e6a709703a2c2f44dc33156354e57ac50982c2",
-    size: 453345,
+    sha256: "c44a2124cdb504c5bea0a1aafe3a2afcc5286486cd44cec0716b102cccd16883",
+    size: 453351,
     templatePath: "templates/gamebanana/passive-and-active-no-behavior/scripts/abilities.vdata_c.template",
     templateSha256: "94bbf6656268a0c86d565928550aa85ac5705809872d223d4127a024a4ec98b0"
   })

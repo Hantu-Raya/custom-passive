@@ -54,6 +54,27 @@ export const DEADLOCK_ITEMS = Object.freeze([
     "iconUrl": "assets/deadlock/panorama/images/items/spirit/goose_egg_psd.webp"
   },
   {
+    "id": "upgrade_jack_in_the_box",
+    "statsId": 3071536463,
+    "category": "spirit",
+    "season": "christmas",
+    "tier": 1,
+    "cost": 800,
+    "defaultSelected": false,
+    "legacyRemoveWarning": false,
+    "activationBadge": "active",
+    "shopFilters": [
+      "Disruption/Spirit Vulnerability",
+      "Misc/Active Items",
+      "Spirit/Spirit Damage",
+      "Spirit/Spirit Power"
+    ],
+    "label": "Jack-in-the-Box",
+    "description": "Toss out a trapped gift that arms after a short delay. When an enemy hero <span class=\"highlight\">comes close</span> it winds up and springs, dealing {g:citadel_inline_attribute:'SpiritDamage'}, <span class=\"highlight\">knocking them into the air</span> and <span class=\"highlight\">Revealing</span> them. While revealed they have reduced {g:citadel_inline_attribute:'SpiritResist'}.",
+    "imagePath": "items/seasonal/christmas/jack_in_the_box.png",
+    "iconUrl": "assets/deadlock/panorama/images/items/seasonal/christmas/jack_in_the_box_psd.webp"
+  },
+  {
     "id": "upgrade_magic_burst",
     "statsId": 1998374645,
     "category": "spirit",
@@ -108,6 +129,24 @@ export const DEADLOCK_ITEMS = Object.freeze([
     "iconUrl": "assets/deadlock/panorama/images/items/spirit/mystic_regen_psd.webp"
   },
   {
+    "id": "upgrade_peppermint",
+    "statsId": 3165371247,
+    "category": "spirit",
+    "season": "christmas",
+    "tier": 1,
+    "cost": 800,
+    "defaultSelected": true,
+    "legacyRemoveWarning": false,
+    "activationBadge": "",
+    "shopFilters": [
+      "Mobility/Stamina"
+    ],
+    "label": "Peppermint",
+    "description": "Damaging an enemy hero with an ability <span class=\"highlight\">steals a Stamina use</span> from them and <span class=\"highlight\">replenishes</span> for you.<br><br><span class=\"diminish\">Best paired with hot cocoa.</span>",
+    "imagePath": "items/seasonal/christmas/peppermint.png",
+    "iconUrl": "assets/deadlock/panorama/images/items/seasonal/christmas/peppermint_psd.webp"
+  },
+  {
     "id": "upgrade_withering_whip",
     "statsId": 2922054143,
     "category": "spirit",
@@ -129,6 +168,27 @@ export const DEADLOCK_ITEMS = Object.freeze([
     "iconUrl": "assets/deadlock/panorama/images/items/spirit/rusted_barrel_psd.webp"
   },
   {
+    "id": "upgrade_snow_day",
+    "statsId": 2506409938,
+    "category": "spirit",
+    "season": "christmas",
+    "tier": 1,
+    "cost": 800,
+    "defaultSelected": false,
+    "legacyRemoveWarning": false,
+    "activationBadge": "active",
+    "shopFilters": [
+      "Defense/Physical Resistance",
+      "Disruption/Physical Vulnerability",
+      "Misc/Active Items",
+      "Spirit/Duration"
+    ],
+    "label": "Snow Day",
+    "description": "Every <span class=\"highlight\">structure</span> is <span class=\"highlight\">frozen solid</span>: it cannot act and its <span class=\"highlight\">resistances</span> are modified.<br><br><span class=\"diminish\">Patrons are not affected.</span>",
+    "imagePath": "items/seasonal/christmas/snow_day.png",
+    "iconUrl": "assets/deadlock/panorama/images/items/seasonal/christmas/snow_day_psd.webp"
+  },
+  {
     "id": "upgrade_acolytes_glove",
     "statsId": 465043967,
     "category": "spirit",
@@ -146,6 +206,89 @@ export const DEADLOCK_ITEMS = Object.freeze([
     "description": "When you perform a <span class=\"highlight\">Light or Heavy Melee</span> attack against a hero, deal extra {g:citadel_inline_attribute:'SpiritDamage'} with the attack and reduce the target's <span class=\"highlight\">Spirit Resist</span>.<span class=\"diminish\"><br><br>Cooldown is {s:LightMeleeCooldownMult}x longer for Light Melee hits.</span>",
     "imagePath": "items/spirit/spirit_strike.png",
     "iconUrl": "assets/deadlock/panorama/images/items/spirit/spirit_strike_psd.webp"
+  },
+  {
+    "id": "upgrade_sugar_cookie",
+    "statsId": 1883017096,
+    "category": "spirit",
+    "season": "christmas",
+    "tier": 1,
+    "cost": 800,
+    "defaultSelected": false,
+    "legacyRemoveWarning": false,
+    "activationBadge": "active",
+    "shopFilters": [
+      "Defense/Regen",
+      "Misc/Active Items",
+      "Mobility/Stamina",
+      "Spirit/Spirit Power"
+    ],
+    "label": "Sugar Cookie",
+    "description": "Eat the cookie for a <span class=\"highlight\">Sugar Rush</span>, gaining {g:citadel_inline_attribute:'Regen'}, {g:citadel_inline_attribute:'Spirit'} and <span class=\"highlight\">Stamina Recovery</span>. When the rush wears off you <span class=\"highlight\">Sugar Crash</span> and lose some of your {g:citadel_inline_attribute:'Spirit'} for a short time.",
+    "imagePath": "items/seasonal/christmas/sugar_cookie.png",
+    "iconUrl": "assets/deadlock/panorama/images/items/seasonal/christmas/sugar_cookie_psd.webp"
+  },
+  {
+    "id": "upgrade_white_elephant_gift",
+    "statsId": 4022609210,
+    "category": "spirit",
+    "season": "christmas",
+    "tier": 1,
+    "cost": 800,
+    "defaultSelected": false,
+    "legacyRemoveWarning": false,
+    "activationBadge": "active",
+    "shopFilters": [
+      "Misc/Active Items",
+      "Spirit/Spirit Power"
+    ],
+    "label": "White Elephant (Gift)",
+    "description": "Your active item has been temporarily stolen by the enemy's <span class=\"highlight\">White Elephant</span>. Your item will be returned to you at the end of the White Elephant duration.<br><br><b>Active:</b> Gain a sliver of {g:citadel_inline_attribute:'Spirit'}.",
+    "imagePath": "items/seasonal/christmas/white_elephant.png",
+    "iconUrl": "assets/deadlock/panorama/images/items/seasonal/christmas/white_elephant_psd.webp"
+  },
+  {
+    "id": "upgrade_wind_up_toy",
+    "statsId": 2581589262,
+    "category": "spirit",
+    "season": "christmas",
+    "tier": 1,
+    "cost": 800,
+    "defaultSelected": true,
+    "legacyRemoveWarning": false,
+    "activationBadge": "",
+    "shopFilters": [
+      "Defense/HP",
+      "Mobility/Sprint",
+      "Spirit/Duration",
+      "Spirit/Range",
+      "Spirit/Spirit Power"
+    ],
+    "label": "Wind-Up Toy",
+    "description": "The toy's spring winds itself tighter the longer you go without casting an ability. Once it is <span class=\"highlight\">Wound Up</span>, the <span class=\"highlight\">next ability you cast</span> has bonus {g:citadel_inline_attribute:'Spirit'}, <span class=\"highlight\">Ability Range</span> and <span class=\"highlight\">Ability Duration</span>.",
+    "imagePath": "items/seasonal/christmas/wind_up_toy.png",
+    "iconUrl": "assets/deadlock/panorama/images/items/seasonal/christmas/wind_up_toy_psd.webp"
+  },
+  {
+    "id": "upgrade_advent_calendar",
+    "statsId": 3339604099,
+    "category": "spirit",
+    "season": "christmas",
+    "tier": 2,
+    "cost": 1600,
+    "defaultSelected": true,
+    "legacyRemoveWarning": false,
+    "activationBadge": "imbue",
+    "shopFilters": [
+      "Defense/Spirit Resistance",
+      "Misc/Imbue Items",
+      "Spirit/Duration",
+      "Spirit/Spirit Damage"
+    ],
+    "label": "Advent Calendar",
+    "description": "Imbue an ability. Each time it damages an <span class=\"highlight\">enemy hero</span> it opens a door on the calendar, granting that ability <span class=\"highlight\">permanent {g:citadel_inline_attribute:'Spirit'}</span>. Once all <span class=\"highlight\">{s:MaxStacks} doors</span> are open the ability gains <span class=\"highlight\">permanent Cooldown Reduction</span>.<br><br><span class=\"diminish\">Opens one door per cooldown and up to {s:MaxDoorsPerCast} per ability cast.</span>",
+    "imagePath": "items/seasonal/christmas/advent_calendar.png",
+    "iconUrl": "assets/deadlock/panorama/images/items/seasonal/christmas/advent_calendar_psd.webp"
   },
   {
     "id": "upgrade_arcane_surge",
@@ -244,6 +387,29 @@ export const DEADLOCK_ITEMS = Object.freeze([
     "iconUrl": "assets/deadlock/panorama/images/items/spirit/duration_extender_psd.webp"
   },
   {
+    "id": "upgrade_icicle_drop",
+    "statsId": 528063619,
+    "category": "spirit",
+    "season": "christmas",
+    "tier": 2,
+    "cost": 1600,
+    "defaultSelected": false,
+    "legacyRemoveWarning": false,
+    "activationBadge": "active",
+    "shopFilters": [
+      "Defense/HP",
+      "Disruption/Immobilize",
+      "Disruption/Slow",
+      "Misc/Active Items",
+      "Spirit/Spirit Damage",
+      "Spirit/Spirit Power"
+    ],
+    "label": "Icicle Drop",
+    "description": "After a short delay, an icicle falls on the target area, dealing {g:citadel_inline_attribute:'SpiritDamage'} and <span class=\"highlight\">Slowing</span> enemies. Enemies in the center are also <span class=\"highlight\">Immobilized</span>. It leaves behind a <span class=\"highlight\">sheet of ice</span> that enemy heroes slip on.",
+    "imagePath": "items/seasonal/christmas/icicle_drop.png",
+    "iconUrl": "assets/deadlock/panorama/images/items/seasonal/christmas/icicle_drop_psd.webp"
+  },
+  {
     "id": "upgrade_soaring_spirit",
     "statsId": 7409189,
     "category": "spirit",
@@ -319,6 +485,64 @@ export const DEADLOCK_ITEMS = Object.freeze([
     "iconUrl": "assets/deadlock/panorama/images/items/spirit/quicksilver_reload_psd.webp"
   },
   {
+    "id": "upgrade_santas_workshop",
+    "statsId": 4236831017,
+    "category": "spirit",
+    "season": "christmas",
+    "tier": 2,
+    "cost": 1600,
+    "defaultSelected": false,
+    "legacyRemoveWarning": false,
+    "activationBadge": "",
+    "shopFilters": [
+      "Spirit/Cooldown & Charges",
+      "Spirit/Spirit Damage"
+    ],
+    "label": "Santa's Workshop",
+    "description": "Using an <span class=\"highlight\">active item</span> puts the elves to work, granting you bonus {g:citadel_inline_attribute:'Spirit'} for a short time. The bonus grows with the <span class=\"highlight\">tier</span> of the item used.",
+    "imagePath": "items/seasonal/christmas/santas_workshop.png",
+    "iconUrl": "assets/deadlock/panorama/images/items/seasonal/christmas/santas_workshop_psd.webp"
+  },
+  {
+    "id": "upgrade_six_geese_a_laying",
+    "statsId": 1708849286,
+    "category": "spirit",
+    "season": "christmas",
+    "tier": 2,
+    "cost": 1600,
+    "defaultSelected": false,
+    "legacyRemoveWarning": false,
+    "activationBadge": "active",
+    "shopFilters": [
+      "Defense/Out of Combat Regen",
+      "Misc/Active Items",
+      "Mobility/Sprint"
+    ],
+    "label": "Six Geese A-Laying",
+    "description": "You carry a <span class=\"highlight\">Golden Goose Egg</span> for every hero on your team. Each egg fills with souls over time.<br><br>Hatch them all at once to give every teammate the <span class=\"highlight\">souls</span> in their egg and a <span class=\"highlight\">permanent buff</span> for every {s:SoulsPerBuff} souls it held.<br><br><span class=\"highlight\">While you carry the eggs, your footsteps make a very loud goose sound every few seconds.</span>",
+    "imagePath": "items/seasonal/christmas/six_geese_a_laying.png",
+    "iconUrl": "assets/deadlock/panorama/images/items/seasonal/christmas/six_geese_a_laying_psd.webp"
+  },
+  {
+    "id": "upgrade_six_geese_a_laying_hatched",
+    "statsId": 3644184391,
+    "category": "spirit",
+    "season": "christmas",
+    "tier": 2,
+    "cost": 1600,
+    "defaultSelected": false,
+    "legacyRemoveWarning": false,
+    "activationBadge": "",
+    "shopFilters": [
+      "Defense/Out of Combat Regen",
+      "Mobility/Sprint"
+    ],
+    "label": "Six Geese A-Laying (Hatched)",
+    "description": "These eggs have already been hatched. Nothing is left inside.",
+    "imagePath": "items/seasonal/christmas/six_geese_a_laying.png",
+    "iconUrl": "assets/deadlock/panorama/images/items/seasonal/christmas/six_geese_a_laying_psd.webp"
+  },
+  {
     "id": "upgrade_containment",
     "statsId": 1813726886,
     "category": "spirit",
@@ -375,6 +599,49 @@ export const DEADLOCK_ITEMS = Object.freeze([
     "description": "When you deal {g:citadel_inline_attribute:'SpiritDamage'} to enemies, you also reduce their <span class=\"highlight\">Fire Rate</span>.",
     "imagePath": "items/spirit/suppressor.png",
     "iconUrl": "assets/deadlock/panorama/images/items/spirit/suppressor_psd.webp"
+  },
+  {
+    "id": "upgrade_wish_you_were_here",
+    "statsId": 401807582,
+    "category": "spirit",
+    "season": "christmas",
+    "tier": 2,
+    "cost": 1600,
+    "defaultSelected": true,
+    "legacyRemoveWarning": false,
+    "activationBadge": "",
+    "shopFilters": [
+      "Defense/Out of Combat Regen",
+      "Disruption/Fire Rate Reduction",
+      "Disruption/Slow",
+      "Mobility/Move Speed",
+      "Spirit/Spirit Damage"
+    ],
+    "label": "Wish You Were Here",
+    "description": "If an enemy is far away, you deal amplified {g:citadel_inline_attribute:'SpiritDamage'} to them.<br><br>Your amped damage also <span class=\"highlight\">Frosts</span> them, briefly slowing their movement and {g:citadel_inline_attribute:'FireRate'}.",
+    "imagePath": "items/seasonal/christmas/wish_you_were_here.png",
+    "iconUrl": "assets/deadlock/panorama/images/items/seasonal/christmas/wish_you_were_here_psd.webp"
+  },
+  {
+    "id": "upgrade_christmas_snare",
+    "statsId": 1897522810,
+    "category": "spirit",
+    "season": "christmas",
+    "tier": 3,
+    "cost": 3200,
+    "defaultSelected": false,
+    "legacyRemoveWarning": false,
+    "activationBadge": "active",
+    "shopFilters": [
+      "Disruption/Slow",
+      "Misc/Active Items",
+      "Spirit/Range",
+      "Spirit/Spirit Damage"
+    ],
+    "label": "Christmas Snare",
+    "description": "Throw a tangle of Christmas lights in the direction you are aiming. The first enemy hero hit takes <span class=\"highlight\">Spirit Damage</span>, is <span class=\"highlight\">tangled</span> and <span class=\"highlight\">cannot move far</span> from where they were hit. <br><br>If another enemy hero is nearby, both take the damage, and the two are <span class=\"highlight\">tangled together</span> and cannot move far from each other.<br><br>Tangled heroes have <span class=\"highlight\">increased gravity</span> and their <span class=\"highlight\">movement-based items and abilities</span> are <span class=\"highlight\">Silenced</span>.",
+    "imagePath": "items/seasonal/christmas/christmas_snare.png",
+    "iconUrl": "assets/deadlock/panorama/images/items/seasonal/christmas/christmas_snare_psd.webp"
   },
   {
     "id": "upgrade_rupture",
@@ -457,6 +724,49 @@ export const DEADLOCK_ITEMS = Object.freeze([
     "iconUrl": "assets/deadlock/panorama/images/items/spirit/knockdown_psd.webp"
   },
   {
+    "id": "upgrade_north_wind",
+    "statsId": 984486224,
+    "category": "spirit",
+    "season": "christmas",
+    "tier": 3,
+    "cost": 3200,
+    "defaultSelected": false,
+    "legacyRemoveWarning": false,
+    "activationBadge": "active",
+    "shopFilters": [
+      "Defense/HP",
+      "Disruption/Slow",
+      "Misc/Active Items",
+      "Mobility/Move Speed",
+      "Spirit/Duration"
+    ],
+    "label": "North Wind",
+    "description": "Blow a steady stream of freezing wind in a cone in front of you. Everyone, friend or foe, is <span class=\"highlight\">Slower</span> while moving into the wind and <span class=\"highlight\">Faster</span> while moving along with it.<br><br>Enemy <span class=\"highlight\">bullets</span> caught in the wind have a chance to be blown away.",
+    "imagePath": "items/seasonal/christmas/north_wind.png",
+    "iconUrl": "assets/deadlock/panorama/images/items/seasonal/christmas/north_wind_psd.webp"
+  },
+  {
+    "id": "upgrade_not_a_snowman",
+    "statsId": 71008798,
+    "category": "spirit",
+    "season": "christmas",
+    "tier": 3,
+    "cost": 3200,
+    "defaultSelected": false,
+    "legacyRemoveWarning": false,
+    "activationBadge": "active",
+    "shopFilters": [
+      "Defense/Debuff Resistance",
+      "Misc/Active Items",
+      "Spirit/Cooldown & Charges",
+      "Spirit/Spirit Damage"
+    ],
+    "label": "Not A Snowman",
+    "description": "Build <span class=\"highlight\">three snowmen</span> and hide inside one at random. Snowmen can only be broken by <span class=\"highlight\">Melee</span>. Any action pops you out.<br>Gain {g:citadel_inline_attribute:'Spirit'} and {g:citadel_inline_attribute:'SpiritResist'} for each second spent inside, and keep them for a short time after you come out.",
+    "imagePath": "items/seasonal/christmas/not_a_snowman.png",
+    "iconUrl": "assets/deadlock/panorama/images/items/seasonal/christmas/not_a_snowman_psd.webp"
+  },
+  {
     "id": "upgrade_resonant_healing",
     "statsId": 2947183272,
     "category": "spirit",
@@ -493,6 +803,27 @@ export const DEADLOCK_ITEMS = Object.freeze([
     "description": "",
     "imagePath": "items/spirit/rapid_recharge.png",
     "iconUrl": "assets/deadlock/panorama/images/items/spirit/rapid_recharge_psd.webp"
+  },
+  {
+    "id": "upgrade_rolling_snowball",
+    "statsId": 2731697713,
+    "category": "spirit",
+    "season": "christmas",
+    "tier": 3,
+    "cost": 3200,
+    "defaultSelected": false,
+    "legacyRemoveWarning": false,
+    "activationBadge": "active",
+    "shopFilters": [
+      "Defense/Spirit Resistance",
+      "Disruption/Slow",
+      "Misc/Active Items",
+      "Spirit/Spirit Damage"
+    ],
+    "label": "Rolling Snowball",
+    "description": "Roll a snowball along the ground in the direction you are aiming. It <span class=\"highlight\">grows as it rolls</span> and grows faster if it hits targets. Each enemy it rolls over is <span class=\"highlight\">Slowed</span>, takes {g:citadel_inline_attribute:'SpiritDamage'},  and is <span class=\"highlight\">knocked away</span>.",
+    "imagePath": "items/seasonal/christmas/rolling_snowball.png",
+    "iconUrl": "assets/deadlock/panorama/images/items/seasonal/christmas/rolling_snowball_psd.webp"
   },
   {
     "id": "upgrade_targeted_silence",
@@ -536,6 +867,25 @@ export const DEADLOCK_ITEMS = Object.freeze([
     "description": "When you perform a <span class=\"highlight\">Light or Heavy Melee</span> attack against a hero, the attack deals extra {g:citadel_inline_attribute:'SpiritDamage'} and steals <span class=\"highlight\">Spirit Resist</span> and <span class=\"highlight\">Spirit Power</span>.<span class=\"diminish\"><br><br>Effects are reduced by {s:LightMeleeReduction}% for Light Melee hits.</span>",
     "imagePath": "items/spirit/spirit_snatch.png",
     "iconUrl": "assets/deadlock/panorama/images/items/spirit/spirit_snatch_psd.webp"
+  },
+  {
+    "id": "upgrade_stroke_of_midnight",
+    "statsId": 143512191,
+    "category": "spirit",
+    "season": "christmas",
+    "tier": 3,
+    "cost": 3200,
+    "defaultSelected": false,
+    "legacyRemoveWarning": false,
+    "activationBadge": "",
+    "shopFilters": [
+      "Defense/Healing",
+      "Spirit/Range"
+    ],
+    "label": "Stroke of Midnight",
+    "description": "The clock chimes at a <span class=\"highlight\">set interval on the match clock</span>. On every chime, each <span class=\"highlight\">ability and item cooldown</span> you have is reset and you {g:citadel_inline_attribute:'Heal'} for a portion of your max health.<br><br><span class=\"diminish\">You hear the clock ticking shortly before each chime.</span>",
+    "imagePath": "items/seasonal/christmas/stroke_of_midnight.png",
+    "iconUrl": "assets/deadlock/panorama/images/items/seasonal/christmas/stroke_of_midnight_psd.webp"
   },
   {
     "id": "upgrade_cooldown_reduction",
@@ -630,6 +980,24 @@ export const DEADLOCK_ITEMS = Object.freeze([
     "description": "Periodically deals {g:citadel_inline_attribute:'SpiritDamage'} to the closest two enemies nearby.",
     "imagePath": "items/spirit/torment_pulse.png",
     "iconUrl": "assets/deadlock/panorama/images/items/spirit/torment_pulse_psd.webp"
+  },
+  {
+    "id": "upgrade_white_elephant",
+    "statsId": 155791679,
+    "category": "spirit",
+    "season": "christmas",
+    "tier": 3,
+    "cost": 3200,
+    "defaultSelected": false,
+    "legacyRemoveWarning": false,
+    "activationBadge": "active",
+    "shopFilters": [
+      "Misc/Active Items"
+    ],
+    "label": "White Elephant",
+    "description": "Swap gifts with an <span class=\"highlight\">enemy hero</span>. You take their <span class=\"highlight\">most expensive active item</span>, ready to use, and hold it in place of this one. They are left holding a <span class=\"highlight\">White Elephant</span> of their own, good for a sliver of {g:citadel_inline_attribute:'Spirit'}. Both items are handed back when the swap ends, or as soon as you die.<br><br><span class=\"diminish\">Christmas items cannot be taken.</span>",
+    "imagePath": "items/seasonal/christmas/white_elephant.png",
+    "iconUrl": "assets/deadlock/panorama/images/items/seasonal/christmas/white_elephant_psd.webp"
   },
   {
     "id": "upgrade_arctic_blast",
@@ -773,6 +1141,63 @@ export const DEADLOCK_ITEMS = Object.freeze([
     "iconUrl": "assets/deadlock/panorama/images/items/spirit/focus_lens_psd.webp"
   },
   {
+    "id": "upgrade_ghost_of_christmas_present",
+    "statsId": 2547577593,
+    "category": "spirit",
+    "season": "christmas",
+    "tier": 4,
+    "cost": 6400,
+    "defaultSelected": true,
+    "legacyRemoveWarning": false,
+    "activationBadge": "imbue",
+    "shopFilters": [
+      "Defense/HP",
+      "Misc/Imbue Items"
+    ],
+    "label": "Ghost of Christmas Present",
+    "description": "Imbue a non-ultimate ability. When you cast it, a <span class=\"highlight\">ghost of you</span> appears beside you. Shortly after, the ghost casts it again at a <span class=\"highlight\">different target</span>, or at a spot beside where you are aiming at that moment.<br><br><span class=\"diminish\">The ghost's cast has {s:GhostRangePercent}% bigger range and radius and does not use the ability's cooldown or charges.</span>",
+    "imagePath": "items/seasonal/christmas/ghost_of_christmas_present.png",
+    "iconUrl": "assets/deadlock/panorama/images/items/seasonal/christmas/ghost_of_christmas_present_psd.webp"
+  },
+  {
+    "id": "upgrade_krampusnacht",
+    "statsId": 4054195768,
+    "category": "spirit",
+    "season": "christmas",
+    "tier": 4,
+    "cost": 6400,
+    "defaultSelected": false,
+    "legacyRemoveWarning": false,
+    "activationBadge": "active",
+    "shopFilters": [
+      "Defense/Debuff Resistance",
+      "Defense/Healing",
+      "Disruption/Physical Vulnerability",
+      "Disruption/Spirit Vulnerability",
+      "Misc/Active Items"
+    ],
+    "label": "Krampusnacht",
+    "description": "Rattle the chains. Nearby enemies are <span class=\"highlight\">Feared</span>, running away from you, and have reduced {g:citadel_inline_attribute:'BulletResist'} and {g:citadel_inline_attribute:'SpiritResist'} for a while after. While their resistances are reduced, you <span class=\"highlight\">steal</span> a portion of the {g:citadel_inline_attribute:'Healing'} they receive.",
+    "imagePath": "items/seasonal/christmas/krampusnacht.png",
+    "iconUrl": "assets/deadlock/panorama/images/items/seasonal/christmas/krampusnacht_psd.webp"
+  },
+  {
+    "id": "upgrade_letter_to_santa",
+    "statsId": 2873104323,
+    "category": "spirit",
+    "season": "christmas",
+    "tier": 4,
+    "cost": 6400,
+    "defaultSelected": false,
+    "legacyRemoveWarning": false,
+    "activationBadge": "",
+    "shopFilters": [],
+    "label": "Letter to Santa",
+    "description": "Write a wish to Santa for any <span class=\"highlight\">Legendary item</span>. Some time after your letter is sent, it is <span class=\"highlight\">replaced by the item you wished for</span>.",
+    "imagePath": "items/seasonal/christmas/letter_to_santa.png",
+    "iconUrl": "assets/deadlock/panorama/images/items/seasonal/christmas/letter_to_santa_psd.webp"
+  },
+  {
     "id": "upgrade_ultimate_burst",
     "statsId": 493591231,
     "category": "spirit",
@@ -895,6 +1320,49 @@ export const DEADLOCK_ITEMS = Object.freeze([
     "iconUrl": "assets/deadlock/panorama/images/items/spirit/scourge_psd.webp"
   },
   {
+    "id": "upgrade_second_helpings",
+    "statsId": 829663967,
+    "category": "spirit",
+    "season": "christmas",
+    "tier": 4,
+    "cost": 6400,
+    "defaultSelected": false,
+    "legacyRemoveWarning": false,
+    "activationBadge": "",
+    "shopFilters": [
+      "Defense/Healing",
+      "Spirit/Spirit Damage"
+    ],
+    "label": "Second Helpings",
+    "description": "<span class=\"highlight\">Killing an enemy hero</span>, or damaging one moments before they die, seats you <span class=\"highlight\">At the Table</span> for a short time.<br><br>Do it again while you are At the Table and you get a <span class=\"highlight\">second helping</span>: your <span class=\"highlight\">ultimate's cooldown</span> is cut, you gain <span class=\"highlight\">permanent {g:citadel_inline_attribute:'Spirit'}</span> and you are <span class=\"highlight\">healed for a portion of your max health</span>. You then leave the table and Second Helpings goes on cooldown.",
+    "imagePath": "items/seasonal/christmas/second_helpings.png",
+    "iconUrl": "assets/deadlock/panorama/images/items/seasonal/christmas/second_helpings_psd.webp"
+  },
+  {
+    "id": "upgrade_shake_the_globe",
+    "statsId": 2090559952,
+    "category": "spirit",
+    "season": "christmas",
+    "tier": 4,
+    "cost": 6400,
+    "defaultSelected": false,
+    "legacyRemoveWarning": false,
+    "activationBadge": "active",
+    "shopFilters": [
+      "Defense/Debuff Resistance",
+      "Defense/Healing",
+      "Disruption/Slow",
+      "Misc/Active Items",
+      "Mobility/Move Speed",
+      "Spirit/Range",
+      "Spirit/Spirit Damage"
+    ],
+    "label": "Shake The Globe",
+    "description": "Shake the snow globe. <span class=\"highlight\">Every hero on the map</span>, friend and foe and you included, is <span class=\"highlight\">tossed into the air</span> and comes down somewhere nearby.<br><br>Enemies take {g:citadel_inline_attribute:'SpiritDamage'} when they land and have their {g:citadel_inline_attribute:'MoveSpeed'} and dashes <span class=\"highlight\">Slowed</span>.",
+    "imagePath": "items/seasonal/christmas/shake_the_globe.png",
+    "iconUrl": "assets/deadlock/panorama/images/items/seasonal/christmas/shake_the_globe_psd.webp"
+  },
+  {
     "id": "upgrade_spirit_burn",
     "statsId": 343572757,
     "category": "spirit",
@@ -912,6 +1380,28 @@ export const DEADLOCK_ITEMS = Object.freeze([
     "description": "Dealing significant {g:citadel_inline_attribute:'SpiritDamage'} to an enemy within {s:DamageThresholdDuration}s causes an explosion dealing damage and a burn to that enemy. While burning, enemies take damage over time and receive reduced healing.<br><span class=\"diminish\">The cooldown is per enemy, so each target can only be burned once per cooldown. Deals half-damage on non-heroes.</span>",
     "imagePath": "items/spirit/spirit_burn.png",
     "iconUrl": "assets/deadlock/panorama/images/items/spirit/spirit_burn_psd.webp"
+  },
+  {
+    "id": "upgrade_star_of_wonder",
+    "statsId": 3923763717,
+    "category": "spirit",
+    "season": "christmas",
+    "tier": 4,
+    "cost": 6400,
+    "defaultSelected": false,
+    "legacyRemoveWarning": false,
+    "activationBadge": "active",
+    "shopFilters": [
+      "Defense/Spirit Resistance",
+      "Misc/Active Items",
+      "Mobility/Move Speed",
+      "Spirit/Spirit Damage",
+      "Spirit/Spirit Power"
+    ],
+    "label": "Star of Wonder",
+    "description": "Call down a <span class=\"highlight\">pillar of starlight</span> on an enemy hero. It <span class=\"highlight\">follows them</span>, dealing {g:citadel_inline_attribute:'SpiritDamage'} to enemies inside it and <span class=\"highlight\">Revealing</span> them.<br><br>If they die, the star <span class=\"highlight\">moves on</span> to the nearest enemy hero.",
+    "imagePath": "items/seasonal/christmas/star_of_wonder.png",
+    "iconUrl": "assets/deadlock/panorama/images/items/seasonal/christmas/star_of_wonder_psd.webp"
   },
   {
     "id": "upgrade_transcendent_cooldown",
@@ -951,6 +1441,25 @@ export const DEADLOCK_ITEMS = Object.freeze([
     "description": "",
     "imagePath": "items/spirit/vortex_web.png",
     "iconUrl": "assets/deadlock/panorama/images/items/spirit/vortex_web_psd.webp"
+  },
+  {
+    "id": "upgrade_charity_kettle",
+    "statsId": 1868703531,
+    "category": "vitality",
+    "season": "christmas",
+    "tier": 1,
+    "cost": 800,
+    "defaultSelected": false,
+    "legacyRemoveWarning": false,
+    "activationBadge": "",
+    "shopFilters": [
+      "Defense/HP",
+      "Defense/Regen"
+    ],
+    "label": "Charity Kettle",
+    "description": "<span class=\"highlight\">Some of the souls</span> you earn from troopers and haunts instead go into the kettle. The kettle matches your donation.<br>When your charity hits the max amount it is donated to your <span class=\"highlight\">lowest net worth teammate</span>, and you gain <span class=\"highlight\">permanent {g:citadel_inline_attribute:'MaxHealth'}</span>.<br><br><span class=\"diminish\">You can select from the three lowest net worth teammates.</span>{s:ability_status}",
+    "imagePath": "items/seasonal/christmas/charity_kettle.png",
+    "iconUrl": "assets/deadlock/panorama/images/items/seasonal/christmas/charity_kettle_psd.webp"
   },
   {
     "id": "upgrade_health",
@@ -1003,6 +1512,26 @@ export const DEADLOCK_ITEMS = Object.freeze([
     "description": "",
     "imagePath": "items/vitality/extra_stamina.png",
     "iconUrl": "assets/deadlock/panorama/images/items/vitality/extra_stamina_psd.webp"
+  },
+  {
+    "id": "upgrade_gingerbread_man",
+    "statsId": 2238059955,
+    "category": "vitality",
+    "season": "christmas",
+    "tier": 1,
+    "cost": 800,
+    "defaultSelected": false,
+    "legacyRemoveWarning": false,
+    "activationBadge": "",
+    "shopFilters": [
+      "Defense/Debuff Resistance",
+      "Mobility/Move Speed",
+      "Mobility/Stamina"
+    ],
+    "label": "Gingerbread Man",
+    "description": "Run, run, as fast as you can! Whenever an enemy hero damages you, you gain {g:citadel_inline_attribute:'MoveSpeed'} and <span class=\"highlight\">Stamina Recovery</span> for a short time.",
+    "imagePath": "items/seasonal/christmas/gingerbread_man.png",
+    "iconUrl": "assets/deadlock/panorama/images/items/seasonal/christmas/gingerbread_man_psd.webp"
   },
   {
     "id": "upgrade_grit",
@@ -1062,6 +1591,25 @@ export const DEADLOCK_ITEMS = Object.freeze([
     "iconUrl": "assets/deadlock/panorama/images/items/vitality/melee_lifesteal_psd.webp"
   },
   {
+    "id": "upgrade_no_peeking",
+    "statsId": 2102154635,
+    "category": "vitality",
+    "season": "christmas",
+    "tier": 1,
+    "cost": 800,
+    "defaultSelected": true,
+    "legacyRemoveWarning": false,
+    "activationBadge": "",
+    "shopFilters": [
+      "Defense/Out of Combat Regen",
+      "Mobility/Sprint"
+    ],
+    "label": "No Peeking",
+    "description": "When this item comes off cooldown, a random <span class=\"highlight\">Hiding Spot</span> is highlighted on your minimap. Go to that location and <span class=\"highlight\">crouch</span> to hide a <span class=\"highlight\">present</span> holding <span class=\"highlight\">{s:PresentBuffCopies} of every permanent buff</span>.<br>If no enemy breaks it open during its lifetime, the present is automatically claimed for you.<br>Presents cannot be hidden inside the tunnels.<br><br><span class=\"highlight\">Hover this item in your inventory to see the Hiding Spot again.</span>",
+    "imagePath": "items/seasonal/christmas/no_peeking.png",
+    "iconUrl": "assets/deadlock/panorama/images/items/seasonal/christmas/no_peeking_psd.webp"
+  },
+  {
     "id": "upgrade_melee_rebuttal",
     "statsId": 4204808176,
     "category": "vitality",
@@ -1079,6 +1627,27 @@ export const DEADLOCK_ITEMS = Object.freeze([
     "description": "On a successful <span class=\"highlight\">Parry</span> against an enemy Hero, <span class=\"highlight\">Heal</span> yourself for the damage parried and returns that damage to the target, and temporarily gain increased <span class=\"highlight\">damage.</span>",
     "imagePath": "items/vitality/rebuttal.png",
     "iconUrl": "assets/deadlock/panorama/images/items/vitality/rebuttal_psd.webp"
+  },
+  {
+    "id": "upgrade_snow_boots",
+    "statsId": 2278225876,
+    "category": "vitality",
+    "season": "christmas",
+    "tier": 1,
+    "cost": 800,
+    "defaultSelected": false,
+    "legacyRemoveWarning": false,
+    "activationBadge": "",
+    "shopFilters": [
+      "Defense/Debuff Resistance",
+      "Defense/Regen",
+      "Defense/Slow Resistance",
+      "Mobility/Move Speed"
+    ],
+    "label": "Snow Boots",
+    "description": "These cozy boots also help <span class=\"highlight\">resist enemy knockbacks, knock-ups, and pulls.</span>",
+    "imagePath": "items/seasonal/christmas/snow_boots.png",
+    "iconUrl": "assets/deadlock/panorama/images/items/seasonal/christmas/snow_boots_psd.webp"
   },
   {
     "id": "upgrade_sprint_booster",
@@ -1138,6 +1707,46 @@ export const DEADLOCK_ITEMS = Object.freeze([
     "iconUrl": "assets/deadlock/panorama/images/items/vitality/bullet_lifesteal_psd.webp"
   },
   {
+    "id": "upgrade_christmas_morning",
+    "statsId": 2350313356,
+    "category": "vitality",
+    "season": "christmas",
+    "tier": 2,
+    "cost": 1600,
+    "defaultSelected": false,
+    "legacyRemoveWarning": false,
+    "activationBadge": "",
+    "shopFilters": [
+      "Defense/Healing",
+      "Mobility/Move Speed",
+      "Mobility/Sprint"
+    ],
+    "label": "Christmas Morning",
+    "description": "Crates and statues you break are <span class=\"highlight\">more likely</span> to have something inside. When one does, it {g:citadel_inline_attribute:'Heals'} you and you gain {g:citadel_inline_attribute:'MoveSpeed'} for a short time.",
+    "imagePath": "items/seasonal/christmas/christmas_morning.png",
+    "iconUrl": "assets/deadlock/panorama/images/items/seasonal/christmas/christmas_morning_psd.webp"
+  },
+  {
+    "id": "upgrade_dash_away_all",
+    "statsId": 2414127321,
+    "category": "vitality",
+    "season": "christmas",
+    "tier": 2,
+    "cost": 1600,
+    "defaultSelected": false,
+    "legacyRemoveWarning": false,
+    "activationBadge": "active",
+    "shopFilters": [
+      "Defense/Spirit Resistance",
+      "Misc/Active Items",
+      "Mobility/Move Speed"
+    ],
+    "label": "Dash Away All",
+    "description": "Call on your team to dash away! For a short time, you and nearby allied heroes <span class=\"highlight\">dash faster</span> and <span class=\"highlight\">spend no Stamina</span> on all jumps and dashes.",
+    "imagePath": "items/seasonal/christmas/dash_away_all.png",
+    "iconUrl": "assets/deadlock/panorama/images/items/seasonal/christmas/dash_away_all_psd.webp"
+  },
+  {
     "id": "upgrade_debuff_reducer",
     "statsId": 1047818222,
     "category": "vitality",
@@ -1193,6 +1802,26 @@ export const DEADLOCK_ITEMS = Object.freeze([
     "description": "Reduces the effect of enemy <span class=\"highlight\">Move Speed</span> penalties.",
     "imagePath": "items/vitality/enduring_speed.png",
     "iconUrl": "assets/deadlock/panorama/images/items/vitality/enduring_speed_psd.webp"
+  },
+  {
+    "id": "upgrade_gift_exchange",
+    "statsId": 2970038317,
+    "category": "vitality",
+    "season": "christmas",
+    "tier": 2,
+    "cost": 1600,
+    "defaultSelected": false,
+    "legacyRemoveWarning": false,
+    "activationBadge": "active",
+    "shopFilters": [
+      "Defense/Barrier",
+      "Misc/Active Items",
+      "Mobility/Move Speed"
+    ],
+    "label": "Gift Exchange",
+    "description": "<span class=\"highlight\">Swap places</span> with an allied hero. You each receive a gift of {g:citadel_inline_attribute:'CombatBarrier'} and a brief burst of {g:citadel_inline_attribute:'MoveSpeed'}.",
+    "imagePath": "items/seasonal/christmas/gift_exchange.png",
+    "iconUrl": "assets/deadlock/panorama/images/items/seasonal/christmas/gift_exchange_psd.webp"
   },
   {
     "id": "upgrade_guardian_ward",
@@ -1310,6 +1939,49 @@ export const DEADLOCK_ITEMS = Object.freeze([
     "iconUrl": "assets/deadlock/panorama/images/items/vitality/return_fire_psd.webp"
   },
   {
+    "id": "upgrade_return_to_sender",
+    "statsId": 3850116880,
+    "category": "vitality",
+    "season": "christmas",
+    "tier": 2,
+    "cost": 1600,
+    "defaultSelected": false,
+    "legacyRemoveWarning": false,
+    "activationBadge": "",
+    "shopFilters": [
+      "Defense/HP",
+      "Defense/Regen",
+      "Physical/Additional Physical Damage"
+    ],
+    "label": "Return To Sender",
+    "description": "Enemy bullets are <span class=\"highlight\">reflected back at the shooter</span> while you are using a <span class=\"highlight\">Heavy Melee</span> or <span class=\"highlight\">parrying</span>.<br>Your parry <span class=\"highlight\">can be extended by holding the button</span>, up to a limit.",
+    "imagePath": "items/seasonal/christmas/return_to_sender.png",
+    "iconUrl": "assets/deadlock/panorama/images/items/seasonal/christmas/return_to_sender_psd.webp"
+  },
+  {
+    "id": "upgrade_spiked_eggnog",
+    "statsId": 4278293532,
+    "category": "vitality",
+    "season": "christmas",
+    "tier": 2,
+    "cost": 1600,
+    "defaultSelected": false,
+    "legacyRemoveWarning": false,
+    "activationBadge": "active",
+    "shopFilters": [
+      "Defense/HP",
+      "Defense/Physical Resistance",
+      "Defense/Regen",
+      "Defense/Spirit Resistance",
+      "Misc/Active Items",
+      "Mobility/Move Speed"
+    ],
+    "label": "Spiked Eggnog",
+    "description": "Chug eggnog to gain {g:citadel_inline_attribute:'BulletResist'}, {g:citadel_inline_attribute:'SpiritResist'}, {g:citadel_inline_attribute:'Regen'} and {g:citadel_inline_attribute:'MoveSpeed'}, but your <span class=\"highlight\">weapon accuracy</span> suffers and you will <span class=\"highlight\">stumble</span> at a random moment before it wears off.",
+    "imagePath": "items/seasonal/christmas/spiked_eggnog.png",
+    "iconUrl": "assets/deadlock/panorama/images/items/seasonal/christmas/spiked_eggnog_psd.webp"
+  },
+  {
     "id": "upgrade_health_stealing_magic",
     "statsId": 876563814,
     "category": "vitality",
@@ -1403,6 +2075,24 @@ export const DEADLOCK_ITEMS = Object.freeze([
     "description": "When below <span class=\"highlight\">{s:HealthThreshold}% health</span>, gain additional <span class=\"highlight\">Bullet Resist</span>.",
     "imagePath": "items/vitality/bullet_resilience.png",
     "iconUrl": "assets/deadlock/panorama/images/items/vitality/bullet_resilience_psd.webp"
+  },
+  {
+    "id": "upgrade_christmas_miracle",
+    "statsId": 3254119279,
+    "category": "vitality",
+    "season": "christmas",
+    "tier": 3,
+    "cost": 3200,
+    "defaultSelected": true,
+    "legacyRemoveWarning": false,
+    "activationBadge": "",
+    "shopFilters": [
+      "Defense/Healing"
+    ],
+    "label": "Christmas Miracle",
+    "description": "When you would die, you instead witness a miracle that briefly <span class=\"highlight\">prevents death</span>,  restores <span class=\"highlight\">a portion of your max health</span>, and <span class=\"highlight\">resets</span> one random ability that is on cooldown.",
+    "imagePath": "items/seasonal/christmas/christmas_miracle.png",
+    "iconUrl": "assets/deadlock/panorama/images/items/seasonal/christmas/christmas_miracle_psd.webp"
   },
   {
     "id": "upgrade_counterspell",
@@ -1509,6 +2199,48 @@ export const DEADLOCK_ITEMS = Object.freeze([
     "iconUrl": "assets/deadlock/panorama/images/items/vitality/healing_nova_psd.webp"
   },
   {
+    "id": "upgrade_home_for_christmas",
+    "statsId": 463867210,
+    "category": "vitality",
+    "season": "christmas",
+    "tier": 3,
+    "cost": 3200,
+    "defaultSelected": false,
+    "legacyRemoveWarning": false,
+    "activationBadge": "active",
+    "shopFilters": [
+      "Defense/Debuff Resistance",
+      "Defense/Physical Resistance",
+      "Defense/Spirit Resistance",
+      "Misc/Active Items",
+      "Mobility/Move Speed"
+    ],
+    "label": "Home for Christmas",
+    "description": "There's no place like home for the holidays. Channel to <span class=\"highlight\">teleport back to your base</span>. <br>You <span class=\"highlight\">cannot move</span> while channeling. Damage from enemy heroes <span class=\"highlight\">restarts the channel</span>.<br><br><span class=\"diminish\">Canceling the channel refunds the cooldown.</span>",
+    "imagePath": "items/seasonal/christmas/home_for_christmas.png",
+    "iconUrl": "assets/deadlock/panorama/images/items/seasonal/christmas/home_for_christmas_psd.webp"
+  },
+  {
+    "id": "upgrade_jolly_old_elf",
+    "statsId": 743563447,
+    "category": "vitality",
+    "season": "christmas",
+    "tier": 3,
+    "cost": 3200,
+    "defaultSelected": false,
+    "legacyRemoveWarning": false,
+    "activationBadge": "",
+    "shopFilters": [
+      "Defense/HP",
+      "Defense/Healing",
+      "Defense/Regen"
+    ],
+    "label": "Jolly Old Elf",
+    "description": "Every few seconds, the most injured ally hero nearby receives a {g:citadel_inline_attribute:'Heal'} for a portion of <span class=\"highlight\">your max health</span>.",
+    "imagePath": "items/seasonal/christmas/jolly_old_elf.png",
+    "iconUrl": "assets/deadlock/panorama/images/items/seasonal/christmas/jolly_old_elf_psd.webp"
+  },
+  {
     "id": "upgrade_boxing_glove",
     "statsId": 1252627263,
     "category": "vitality",
@@ -1586,6 +2318,45 @@ export const DEADLOCK_ITEMS = Object.freeze([
     "iconUrl": "assets/deadlock/panorama/images/items/vitality/rescue_beam_psd.webp"
   },
   {
+    "id": "upgrade_santas_sleigh",
+    "statsId": 732324797,
+    "category": "vitality",
+    "season": "christmas",
+    "tier": 3,
+    "cost": 3200,
+    "defaultSelected": false,
+    "legacyRemoveWarning": false,
+    "activationBadge": "active",
+    "shopFilters": [
+      "Defense/Barrier",
+      "Defense/HP",
+      "Misc/Active Items"
+    ],
+    "label": "Santa's Sleigh",
+    "description": "A team of reindeer pulling a sleigh sets off from <span class=\"highlight\">behind you</span> and runs along the ground in the direction you are aiming. You and any <span class=\"highlight\">allied heroes</span> touched by the reindeer or the sleigh are <span class=\"highlight\">picked up and carried along</span> until the sleigh stops, and gain a {g:citadel_inline_attribute:'CombatBarrier'}. Riders can <span class=\"highlight\">dash</span> to hop off early.",
+    "imagePath": "items/seasonal/christmas/santas_sleigh.png",
+    "iconUrl": "assets/deadlock/panorama/images/items/seasonal/christmas/santas_sleigh_psd.webp"
+  },
+  {
+    "id": "upgrade_snow_angel",
+    "statsId": 2397995982,
+    "category": "vitality",
+    "season": "christmas",
+    "tier": 3,
+    "cost": 3200,
+    "defaultSelected": false,
+    "legacyRemoveWarning": false,
+    "activationBadge": "",
+    "shopFilters": [
+      "Defense/Regen",
+      "Defense/Spirit Resistance"
+    ],
+    "label": "Snow Angel",
+    "description": "When you die, you leave a snow angel where you fell. Allied heroes near it gain {g:citadel_inline_attribute:'Regen'}.",
+    "imagePath": "items/seasonal/christmas/snow_angel.png",
+    "iconUrl": "assets/deadlock/panorama/images/items/seasonal/christmas/snow_angel_psd.webp"
+  },
+  {
     "id": "upgrade_tech_purge",
     "statsId": 2163598980,
     "category": "vitality",
@@ -1622,6 +2393,27 @@ export const DEADLOCK_ITEMS = Object.freeze([
     "iconUrl": "assets/deadlock/panorama/images/items/vitality/stamina_mastery_psd.webp"
   },
   {
+    "id": "upgrade_static_sweater",
+    "statsId": 350509971,
+    "category": "vitality",
+    "season": "christmas",
+    "tier": 3,
+    "cost": 3200,
+    "defaultSelected": true,
+    "legacyRemoveWarning": false,
+    "activationBadge": "",
+    "shopFilters": [
+      "Defense/HP",
+      "Defense/Regen",
+      "Physical/Additional Physical Damage",
+      "Spirit/Spirit Damage"
+    ],
+    "label": "Static Sweater",
+    "description": "Taking heavy {g:citadel_inline_attribute:'BulletDamage'} from enemy heroes in a short time frame zaps the shooter, dealing {g:citadel_inline_attribute:'SpiritDamage'} and <span class=\"highlight\">disarming</span> them.",
+    "imagePath": "items/seasonal/christmas/static_sweater.png",
+    "iconUrl": "assets/deadlock/panorama/images/items/seasonal/christmas/static_sweater_psd.webp"
+  },
+  {
     "id": "upgrade_veil_walker",
     "statsId": 865958998,
     "category": "vitality",
@@ -1641,6 +2433,27 @@ export const DEADLOCK_ITEMS = Object.freeze([
     "description": "Walking through a <span class=\"highlight\">cosmic veil</span> grants you <span class=\"highlight\">Stealth</span>, <span class=\"highlight\">Heal</span> and increased <span class=\"highlight\">Move Speed</span>.",
     "imagePath": "items/vitality/veil_walker.png",
     "iconUrl": "assets/deadlock/panorama/images/items/vitality/veil_walker_psd.webp"
+  },
+  {
+    "id": "upgrade_warm_mittens",
+    "statsId": 1162400897,
+    "category": "vitality",
+    "season": "christmas",
+    "tier": 3,
+    "cost": 3200,
+    "defaultSelected": false,
+    "legacyRemoveWarning": false,
+    "activationBadge": "",
+    "shopFilters": [
+      "Defense/Physical Resistance",
+      "Defense/Regen",
+      "Physical/Fire Rate",
+      "Physical/Melee"
+    ],
+    "label": "Warm Mittens",
+    "description": "<span class=\"highlight\">Meleeing an allied hero</span> warms them up, granting them a {g:citadel_inline_attribute:'CombatBarrier'} and bonus {g:citadel_inline_attribute:'FireRate'}. A <span class=\"highlight\">Heavy Melee</span> grants <span class=\"highlight\">more of both</span> and shoves them forward. Warming an ally also thaws them, removing {g:citadel_inline_attribute:'Immobilize'} and {g:citadel_inline_attribute:'Slow'} effects.",
+    "imagePath": "items/seasonal/christmas/warm_mittens.png",
+    "iconUrl": "assets/deadlock/panorama/images/items/seasonal/christmas/warm_mittens_psd.webp"
   },
   {
     "id": "upgrade_warp_stone",
@@ -1680,6 +2493,27 @@ export const DEADLOCK_ITEMS = Object.freeze([
     "description": "",
     "imagePath": "items/vitality/cheat_death.png",
     "iconUrl": "assets/deadlock/panorama/images/items/vitality/cheat_death_psd.webp"
+  },
+  {
+    "id": "upgrade_christmas_truce",
+    "statsId": 4134140617,
+    "category": "vitality",
+    "season": "christmas",
+    "tier": 4,
+    "cost": 6400,
+    "defaultSelected": false,
+    "legacyRemoveWarning": false,
+    "activationBadge": "active",
+    "shopFilters": [
+      "Defense/Debuff Resistance",
+      "Defense/Physical Resistance",
+      "Defense/Spirit Resistance",
+      "Misc/Active Items"
+    ],
+    "label": "Christmas Truce",
+    "description": "Ring in a truce. For a short time, every hero in the match, friend and foe, <span class=\"highlight\">cannot deal or take damage</span> and is <span class=\"highlight\">Unstoppable</span>.<br><br>Until the truce ends, everyone's gun fires harmless <span class=\"highlight\">snowballs</span> instead of bullets.",
+    "imagePath": "items/seasonal/christmas/christmas_truce.png",
+    "iconUrl": "assets/deadlock/panorama/images/items/seasonal/christmas/christmas_truce_psd.webp"
   },
   {
     "id": "upgrade_colossus",
@@ -1745,6 +2579,43 @@ export const DEADLOCK_ITEMS = Object.freeze([
     "description": "Upon casting an <span class=\"highlight\">ultimate ability</span> gain a <span class=\"highlight\">Barrier</span> and temporary <span class=\"highlight\">Spirit Power</span>.",
     "imagePath": "items/vitality/diviners_kevlar.png",
     "iconUrl": "assets/deadlock/panorama/images/items/vitality/diviners_kevlar_psd.webp"
+  },
+  {
+    "id": "upgrade_eight_maids_a_milking",
+    "statsId": 1084122747,
+    "category": "vitality",
+    "season": "christmas",
+    "tier": 4,
+    "cost": 6400,
+    "defaultSelected": false,
+    "legacyRemoveWarning": false,
+    "activationBadge": "",
+    "shopFilters": [
+      "Defense/Lifesteal"
+    ],
+    "label": "Eight Maids a-Milking",
+    "description": "Healing that would take you above <span class=\"highlight\">full {g:citadel_inline_attribute:'Health'}</span> becomes a {g:citadel_inline_attribute:'CombatBarrier'} instead, up to a portion of your {g:citadel_inline_attribute:'MaxHealth'}. The barrier's duration restarts each time you overheal.<br><br><span class=\"diminish\">Passive health regen does not count.</span>",
+    "imagePath": "items/seasonal/christmas/eight_maids_a_milking.png",
+    "iconUrl": "assets/deadlock/panorama/images/items/seasonal/christmas/eight_maids_a_milking_psd.webp"
+  },
+  {
+    "id": "upgrade_ghost_of_christmas_past",
+    "statsId": 4100490041,
+    "category": "vitality",
+    "season": "christmas",
+    "tier": 4,
+    "cost": 6400,
+    "defaultSelected": false,
+    "legacyRemoveWarning": false,
+    "activationBadge": "active",
+    "shopFilters": [
+      "Defense/HP",
+      "Misc/Active Items"
+    ],
+    "label": "Ghost of Christmas Past",
+    "description": "Return to <span class=\"highlight\">where you were a few seconds ago</span> and restore the <span class=\"highlight\">health and stamina you had then</span>. Debuffs you gained since that moment are removed.",
+    "imagePath": "items/seasonal/christmas/ghost_of_christmas_past.png",
+    "iconUrl": "assets/deadlock/panorama/images/items/seasonal/christmas/ghost_of_christmas_past_psd.webp"
   },
   {
     "id": "upgrade_healbuff",
@@ -1873,6 +2744,47 @@ export const DEADLOCK_ITEMS = Object.freeze([
     "iconUrl": "assets/deadlock/panorama/images/items/vitality/leech_psd.webp"
   },
   {
+    "id": "upgrade_long_winters_nap",
+    "statsId": 380694629,
+    "category": "vitality",
+    "season": "christmas",
+    "tier": 4,
+    "cost": 6400,
+    "defaultSelected": false,
+    "legacyRemoveWarning": false,
+    "activationBadge": "active",
+    "shopFilters": [
+      "Defense/HP",
+      "Defense/Healing",
+      "Misc/Active Items"
+    ],
+    "label": "Long Winter's Nap",
+    "description": "<span class=\"highlight\">Fall asleep</span>, taking reduced damage while you rest. When you wake up, {g:citadel_inline_attribute:'Heal'} a portion of your max health and <span class=\"highlight\">replenish your Stamina fully</span>. If an enemy hero is <span class=\"highlight\">nearby</span> when you wake, all of your other <span class=\"highlight\">cooldowns are reduced</span>.<br><br>Press the item again while asleep to <span class=\"highlight\">snooze</span>: you sleep longer and heal more when you wake up. You can snooze once per nap.",
+    "imagePath": "items/seasonal/christmas/long_winters_nap.png",
+    "iconUrl": "assets/deadlock/panorama/images/items/seasonal/christmas/long_winters_nap_psd.webp"
+  },
+  {
+    "id": "upgrade_mistletoe",
+    "statsId": 1234648014,
+    "category": "vitality",
+    "season": "christmas",
+    "tier": 4,
+    "cost": 6400,
+    "defaultSelected": false,
+    "legacyRemoveWarning": false,
+    "activationBadge": "active",
+    "shopFilters": [
+      "Defense/HP",
+      "Defense/Healing",
+      "Defense/Regen",
+      "Misc/Active Items"
+    ],
+    "label": "Mistletoe",
+    "description": "Bind yourself to an allied hero. While the two of you stay close, <span class=\"highlight\">each of you is healed whenever the other gains health</span>.<br><br><span class=\"diminish\">While bound, each of you moves faster toward the other.</span>",
+    "imagePath": "items/seasonal/christmas/mistletoe.png",
+    "iconUrl": "assets/deadlock/panorama/images/items/seasonal/christmas/mistletoe_psd.webp"
+  },
+  {
     "id": "upgrade_phantom_strike",
     "statsId": 1371725689,
     "category": "vitality",
@@ -1914,6 +2826,25 @@ export const DEADLOCK_ITEMS = Object.freeze([
     "iconUrl": "assets/deadlock/panorama/images/items/vitality/plated_armor_psd.webp"
   },
   {
+    "id": "upgrade_santas_suit",
+    "statsId": 2606535388,
+    "category": "vitality",
+    "season": "christmas",
+    "tier": 4,
+    "cost": 6400,
+    "defaultSelected": false,
+    "legacyRemoveWarning": false,
+    "activationBadge": "active",
+    "shopFilters": [
+      "Defense/HP",
+      "Misc/Active Items"
+    ],
+    "label": "Santa's Suit",
+    "description": "Become <span class=\"highlight\">Chimney-proof</span>: you are <span class=\"highlight\">immune to {g:citadel_inline_attribute:'SpiritDamage'}</span> and <span class=\"highlight\">resist enemy knockbacks, knock-ups, and pulls</span>, but the heavy suit <span class=\"highlight\">increases your gravity</span>.",
+    "imagePath": "items/seasonal/christmas/santas_suit.png",
+    "iconUrl": "assets/deadlock/panorama/images/items/seasonal/christmas/santas_suit_psd.webp"
+  },
+  {
     "id": "upgrade_siphon_bullets",
     "statsId": 1282141666,
     "category": "vitality",
@@ -1952,6 +2883,28 @@ export const DEADLOCK_ITEMS = Object.freeze([
     "description": "The next instance of high {g:citadel_inline_attribute:'SpiritDamage'} you take is significantly reduced.",
     "imagePath": "items/vitality/spellbreaker.png",
     "iconUrl": "assets/deadlock/panorama/images/items/vitality/spellbreaker_psd.webp"
+  },
+  {
+    "id": "upgrade_ugly_sweater",
+    "statsId": 4064595550,
+    "category": "vitality",
+    "season": "christmas",
+    "tier": 4,
+    "cost": 6400,
+    "defaultSelected": false,
+    "legacyRemoveWarning": false,
+    "activationBadge": "active",
+    "shopFilters": [
+      "Defense/HP",
+      "Defense/Physical Resistance",
+      "Defense/Spirit Resistance",
+      "Disruption/Slow",
+      "Misc/Active Items"
+    ],
+    "label": "Ugly Sweater",
+    "description": "Flaunt the worst sweater in the Cursed Apple. Enemy heroes in range <span class=\"highlight\">cannot look away</span> from you and are <span class=\"highlight\">forced to shoot</span>. While it lasts you can only <span class=\"highlight\">walk slowly</span> and gain {g:citadel_inline_attribute:'BulletResist'} and {g:citadel_inline_attribute:'SpiritResist'}.",
+    "imagePath": "items/seasonal/christmas/ugly_sweater.png",
+    "iconUrl": "assets/deadlock/panorama/images/items/seasonal/christmas/ugly_sweater_psd.webp"
   },
   {
     "id": "upgrade_unstoppable",
@@ -2015,6 +2968,25 @@ export const DEADLOCK_ITEMS = Object.freeze([
     "iconUrl": "assets/deadlock/panorama/images/items/vitality/witchmail_psd.webp"
   },
   {
+    "id": "upgrade_christmas_cracker",
+    "statsId": 382309054,
+    "category": "weapon",
+    "season": "christmas",
+    "tier": 1,
+    "cost": 800,
+    "defaultSelected": true,
+    "legacyRemoveWarning": false,
+    "activationBadge": "",
+    "shopFilters": [
+      "Physical/Fire Rate",
+      "Spirit/Spirit Damage"
+    ],
+    "label": "Christmas Cracker",
+    "description": "When you and an <span class=\"highlight\">ally</span> both deal {g:citadel_inline_attribute:'BulletDamage'} to the same enemy hero within a short time, the cracker <span class=\"highlight\">pops</span> dealing {g:citadel_inline_attribute:'SpiritDamage'} and granting you and your ally {g:citadel_inline_attribute:'FireRate'} and <span class=\"highlight\">Infinite Ammo</span>.",
+    "imagePath": "items/seasonal/christmas/christmas_cracker.png",
+    "iconUrl": "assets/deadlock/panorama/images/items/seasonal/christmas/christmas_cracker_psd.webp"
+  },
+  {
     "id": "upgrade_close_range",
     "statsId": 1342610602,
     "category": "weapon",
@@ -2052,6 +3024,24 @@ export const DEADLOCK_ITEMS = Object.freeze([
     "iconUrl": "assets/deadlock/panorama/images/items/weapon/basic_magazine_psd.webp"
   },
   {
+    "id": "upgrade_hand_warmers",
+    "statsId": 3600916897,
+    "category": "weapon",
+    "season": "christmas",
+    "tier": 1,
+    "cost": 800,
+    "defaultSelected": false,
+    "legacyRemoveWarning": false,
+    "activationBadge": "",
+    "shopFilters": [
+      "Physical/Fire Rate"
+    ],
+    "label": "Hand Warmers",
+    "description": "Toasty fingers never fumble. You are <span class=\"highlight\">immune to {g:citadel_inline_attribute:'FireRate'} slows</span>.<br><br>Your {g:citadel_inline_attribute:'FireRate'} increases as you continuously shoot.",
+    "imagePath": "items/seasonal/christmas/hand_warmers.png",
+    "iconUrl": "assets/deadlock/panorama/images/items/seasonal/christmas/hand_warmers_psd.webp"
+  },
+  {
     "id": "upgrade_headshot_booster",
     "statsId": 2010028405,
     "category": "weapon",
@@ -2086,6 +3076,49 @@ export const DEADLOCK_ITEMS = Object.freeze([
     "description": "",
     "imagePath": "items/weapon/high_velocity_rounds.png",
     "iconUrl": "assets/deadlock/panorama/images/items/weapon/high_velocity_rounds_psd.webp"
+  },
+  {
+    "id": "upgrade_icicle_rounds",
+    "statsId": 547493558,
+    "category": "weapon",
+    "season": "christmas",
+    "tier": 1,
+    "cost": 800,
+    "defaultSelected": true,
+    "legacyRemoveWarning": false,
+    "activationBadge": "",
+    "shopFilters": [
+      "Disruption/Slow",
+      "Physical/Bullet Velocity",
+      "Physical/Weapon Damage",
+      "Spirit/Spirit Damage"
+    ],
+    "label": "Icicle Rounds",
+    "description": "Your next bullet is an <span class=\"highlight\">Icicle</span> that <span class=\"highlight\">pierces every enemy</span> in its path, dealing bonus {g:citadel_inline_attribute:'SpiritDamage'} and <span class=\"highlight\">Slowing</span> each one it skewers.",
+    "imagePath": "items/seasonal/christmas/icicle_rounds.png",
+    "iconUrl": "assets/deadlock/panorama/images/items/seasonal/christmas/icicle_rounds_psd.webp"
+  },
+  {
+    "id": "upgrade_lump_of_coal",
+    "statsId": 1761002877,
+    "category": "weapon",
+    "season": "christmas",
+    "tier": 1,
+    "cost": 800,
+    "defaultSelected": false,
+    "legacyRemoveWarning": false,
+    "activationBadge": "active",
+    "shopFilters": [
+      "Disruption/Physical Vulnerability",
+      "Misc/Active Items",
+      "Physical/Additional Physical Damage",
+      "Physical/Ammo",
+      "Physical/Weapon Damage"
+    ],
+    "label": "Lump of Coal",
+    "description": "Throw a lump of coal that marks the first enemy hero it hits as naughty.<br>The naughty hero loses {g:citadel_inline_attribute:'BulletResist'}, takes {g:citadel_inline_attribute:'WeaponDamage'} plus a portion of your gun's burst DPS, and <span class=\"highlight\">one random ability and item</span> <span class=\"highlight\">gains {g:citadel_inline_attribute:'AbilityCooldown'}</span>.",
+    "imagePath": "items/seasonal/christmas/lump_of_coal.png",
+    "iconUrl": "assets/deadlock/panorama/images/items/seasonal/christmas/lump_of_coal_psd.webp"
   },
   {
     "id": "upgrade_non_player_bonus",
@@ -2142,6 +3175,26 @@ export const DEADLOCK_ITEMS = Object.freeze([
     "iconUrl": "assets/deadlock/panorama/images/items/weapon/restorative_shot_psd.webp"
   },
   {
+    "id": "upgrade_stocking_stuffer",
+    "statsId": 1941450526,
+    "category": "weapon",
+    "season": "christmas",
+    "tier": 1,
+    "cost": 800,
+    "defaultSelected": false,
+    "legacyRemoveWarning": false,
+    "activationBadge": "",
+    "shopFilters": [
+      "Defense/HP",
+      "Physical/Ammo",
+      "Physical/Weapon Damage"
+    ],
+    "label": "Stocking Stuffer",
+    "description": "Kills <span class=\"highlight\">stuff extra rounds</span> into your <span class=\"highlight\">next reload</span>. <span class=\"highlight\">Hero kills and assists</span> stuff even more ammo.<br><br>Stuffed rounds are fired first, deal bonus {g:citadel_inline_attribute:'WeaponDamage'} and are lost when you reload.",
+    "imagePath": "items/seasonal/christmas/stocking_stuffer.png",
+    "iconUrl": "assets/deadlock/panorama/images/items/seasonal/christmas/stocking_stuffer_psd.webp"
+  },
+  {
     "id": "upgrade_active_reload",
     "statsId": 381961617,
     "category": "weapon",
@@ -2160,6 +3213,24 @@ export const DEADLOCK_ITEMS = Object.freeze([
     "description": "While reloading, pressing {g:citadel_binding:'Reload'} during the highlighted portion will <span class=\"highlight\">instantly finish your reload</span> and grant you <span class=\"highlight\">Fire Rate</span>, <span class=\"highlight\">Bullet Lifesteal</span> and <span class=\"highlight\">Move Speed</span>.",
     "imagePath": "items/weapon/active_reload.png",
     "iconUrl": "assets/deadlock/panorama/images/items/weapon/active_reload_psd.webp"
+  },
+  {
+    "id": "upgrade_boxing_day",
+    "statsId": 3218191344,
+    "category": "weapon",
+    "season": "christmas",
+    "tier": 2,
+    "cost": 1600,
+    "defaultSelected": false,
+    "legacyRemoveWarning": false,
+    "activationBadge": "",
+    "shopFilters": [
+      "Defense/Melee Resistance"
+    ],
+    "label": "Boxing Day",
+    "description": "Landing a <span class=\"highlight\">Heavy Melee</span> on an enemy hero knocks a present out of them and launches them away from you. Breaking open the present drops a pickup that gives the souls stolen from the enemy and a permanent {g:citadel_inline_attribute:'MeleeDamage'} buff.<br><br><span class=\"diminish\">If your Heavy Melee is parried, the present is knocked out of you instead.</span>",
+    "imagePath": "items/seasonal/christmas/boxing_day.png",
+    "iconUrl": "assets/deadlock/panorama/images/items/seasonal/christmas/boxing_day_psd.webp"
   },
   {
     "id": "upgrade_fleetfoot_boots",
@@ -2182,6 +3253,27 @@ export const DEADLOCK_ITEMS = Object.freeze([
     "description": "",
     "imagePath": "items/weapon/fleetfoot.png",
     "iconUrl": "assets/deadlock/panorama/images/items/weapon/fleetfoot_psd.webp"
+  },
+  {
+    "id": "upgrade_gift_of_the_magi",
+    "statsId": 3091091464,
+    "category": "weapon",
+    "season": "christmas",
+    "tier": 2,
+    "cost": 1600,
+    "defaultSelected": false,
+    "legacyRemoveWarning": false,
+    "activationBadge": "",
+    "shopFilters": [
+      "Physical/Additional Physical Damage",
+      "Physical/Ammo",
+      "Physical/Fire Rate",
+      "Physical/Weapon Damage"
+    ],
+    "label": "Gift of the Magi",
+    "description": "<span class=\"highlight\">Light Melee an allied hero</span> to give them a gift: a share of your {g:citadel_inline_attribute:'FireRate'}, {g:citadel_inline_attribute:'WeaponDamage'} and <span class=\"highlight\">Max Ammo</span> moves from you to them for a while. When the gift runs out, they give you a <span class=\"highlight\">permanent bonus</span> for every enemy hero they killed while they had it.<br><br><span class=\"diminish\">An enemy hero who dies within {s:KillCreditWindow}s of the gifted ally damaging them counts as a kill.<br>You can have one gift out at a time.</span>",
+    "imagePath": "items/seasonal/christmas/gift_of_the_magi.png",
+    "iconUrl": "assets/deadlock/panorama/images/items/seasonal/christmas/gift_of_the_magi_psd.webp"
   },
   {
     "id": "upgrade_intensifying_clip",
@@ -2314,6 +3406,27 @@ export const DEADLOCK_ITEMS = Object.freeze([
     "iconUrl": "assets/deadlock/panorama/images/items/weapon/recharging_rounds_psd.webp"
   },
   {
+    "id": "upgrade_sleigh_bell",
+    "statsId": 2579383466,
+    "category": "weapon",
+    "season": "christmas",
+    "tier": 2,
+    "cost": 1600,
+    "defaultSelected": true,
+    "legacyRemoveWarning": false,
+    "activationBadge": "",
+    "shopFilters": [
+      "Defense/Physical Resistance",
+      "Physical/Bullet Velocity",
+      "Physical/Range",
+      "Spirit/Spirit Damage"
+    ],
+    "label": "Sleigh Bell",
+    "description": "Landing <span class=\"highlight\">several headshots</span> on an enemy hero <span class=\"highlight\">in quick succession</span> rings a sleigh bell over them. When the ringing stops they are <span class=\"highlight\">Belled</span>: revealed through walls to your team, and the bell deals {g:citadel_inline_attribute:'SpiritDamage'} for <span class=\"highlight\">every meter they move</span>.",
+    "imagePath": "items/seasonal/christmas/sleigh_bell.png",
+    "iconUrl": "assets/deadlock/panorama/images/items/seasonal/christmas/sleigh_bell_psd.webp"
+  },
+  {
     "id": "upgrade_slowing_bullets",
     "statsId": 393974127,
     "category": "weapon",
@@ -2329,6 +3442,46 @@ export const DEADLOCK_ITEMS = Object.freeze([
     "description": "Your bullets build up a <span class=\"highlight\">Movement Slow</span> on enemies.",
     "imagePath": "items/weapon/slowing_bullets.png",
     "iconUrl": "assets/deadlock/panorama/images/items/weapon/slowing_bullets_psd.webp"
+  },
+  {
+    "id": "upgrade_snow_shovel",
+    "statsId": 2868007498,
+    "category": "weapon",
+    "season": "christmas",
+    "tier": 2,
+    "cost": 1600,
+    "defaultSelected": false,
+    "legacyRemoveWarning": false,
+    "activationBadge": "",
+    "shopFilters": [
+      "Defense/Melee Resistance",
+      "Disruption/Slow",
+      "Physical/Melee"
+    ],
+    "label": "Snow Shovel",
+    "description": "Your <span class=\"highlight\">Heavy Melee</span> also throws a shovel of snow in a cone in front of you. Enemies hit by the snow take a portion of your <span class=\"highlight\">Heavy Melee damage</span> and are <span class=\"highlight\">Slowed</span> for a short time. Enemies struck by the Heavy Melee itself take no damage from the snow, but are still <span class=\"highlight\">Slowed</span>.<br><br><span class=\"diminish\">The snow counts as a Heavy Melee hit. It can be parried, but a parried snow hit does not stun you.</span>",
+    "imagePath": "items/seasonal/christmas/snow_shovel.png",
+    "iconUrl": "assets/deadlock/panorama/images/items/seasonal/christmas/snow_shovel_psd.webp"
+  },
+  {
+    "id": "upgrade_snowblind",
+    "statsId": 1621939436,
+    "category": "weapon",
+    "season": "christmas",
+    "tier": 2,
+    "cost": 1600,
+    "defaultSelected": false,
+    "legacyRemoveWarning": false,
+    "activationBadge": "",
+    "shopFilters": [
+      "Defense/HP",
+      "Disruption/Slow",
+      "Spirit/Spirit Damage"
+    ],
+    "label": "Snowblind",
+    "description": "Your <span class=\"highlight\">headshots</span> on enemy heroes deal bonus {g:citadel_inline_attribute:'SpiritDamage'} and pack their eyes with snow, <span class=\"highlight\">whiting out their screen</span> and <span class=\"highlight\">slowing</span> their movement and dashes.<br><span class=\"diminish\">Melee attacks wipe away some of the snow.<br>A hero cannot be Snowblinded again for a short time.</span>",
+    "imagePath": "items/seasonal/christmas/snowblind.png",
+    "iconUrl": "assets/deadlock/panorama/images/items/seasonal/christmas/snowblind_psd.webp"
   },
   {
     "id": "upgrade_tech_defense_shredders",
@@ -2440,6 +3593,29 @@ export const DEADLOCK_ITEMS = Object.freeze([
     "description": "Landing a <span class=\"highlight\">Headshot</span> reduces their <span class=\"highlight\">Bullet Resist</span>.",
     "imagePath": "items/weapon/weakening_headshot.png",
     "iconUrl": "assets/deadlock/panorama/images/items/weapon/weakening_headshot_psd.webp"
+  },
+  {
+    "id": "upgrade_yule_log",
+    "statsId": 3083953864,
+    "category": "weapon",
+    "season": "christmas",
+    "tier": 2,
+    "cost": 1600,
+    "defaultSelected": false,
+    "legacyRemoveWarning": false,
+    "activationBadge": "active",
+    "shopFilters": [
+      "Defense/Lifesteal",
+      "Defense/Physical Resistance",
+      "Defense/Slow Resistance",
+      "Misc/Active Items",
+      "Physical/Fire Rate",
+      "Physical/Weapon Damage"
+    ],
+    "label": "Yule Log",
+    "description": "Toss a Yule Log onto the ground in front of you. You and allied heroes near it are <span class=\"highlight\">Warmed</span>, gaining {g:citadel_inline_attribute:'FireRate'}, <span class=\"highlight\">Bullet Lifesteal</span> and {g:citadel_inline_attribute:'SlowResistance'} while it burns.",
+    "imagePath": "items/seasonal/christmas/yule_log.png",
+    "iconUrl": "assets/deadlock/panorama/images/items/seasonal/christmas/yule_log_psd.webp"
   },
   {
     "id": "upgrade_thermal_detonator",
@@ -2682,6 +3858,67 @@ export const DEADLOCK_ITEMS = Object.freeze([
     "iconUrl": "assets/deadlock/panorama/images/items/weapon/hunters_aura_psd.webp"
   },
   {
+    "id": "upgrade_naughty_list",
+    "statsId": 323884032,
+    "category": "weapon",
+    "season": "christmas",
+    "tier": 3,
+    "cost": 3200,
+    "defaultSelected": false,
+    "legacyRemoveWarning": false,
+    "activationBadge": "",
+    "shopFilters": [
+      "Defense/HP",
+      "Defense/Lifesteal",
+      "Physical/Weapon Damage"
+    ],
+    "label": "Naughty List",
+    "description": "Enemy heroes who kill you, or kill an ally near you, go on your <span class=\"highlight\">Naughty List</span>.<br>You deal {g:citadel_inline_attribute:'BonusWeaponDamage'} to naughty heroes, gain <span class=\"highlight\">Bullet Lifesteal</span> against them and can see them through walls while they are nearby. When a hero on the list dies, you collect <span class=\"highlight\">bonus Souls</span>.<br><br><span class=\"diminish\">The list timer is paused while you are dead.</span>{s:ability_status}",
+    "imagePath": "items/seasonal/christmas/naughty_list.png",
+    "iconUrl": "assets/deadlock/panorama/images/items/seasonal/christmas/naughty_list_psd.webp"
+  },
+  {
+    "id": "upgrade_new_years_countdown",
+    "statsId": 1248317188,
+    "category": "weapon",
+    "season": "christmas",
+    "tier": 3,
+    "cost": 3200,
+    "defaultSelected": false,
+    "legacyRemoveWarning": false,
+    "activationBadge": "",
+    "shopFilters": [
+      "Defense/HP",
+      "Disruption/Slow",
+      "Physical/Bullet Velocity",
+      "Physical/Weapon Damage",
+      "Spirit/Spirit Damage"
+    ],
+    "label": "New Year's Countdown",
+    "description": "Your <span class=\"highlight\">headshots</span> on an enemy hero start a <span class=\"highlight\">countdown</span> above their head. Shots you or your allies land anywhere on that hero count it down. Each count deals a portion of their max health as {g:citadel_inline_attribute:'SpiritDamage'} and applies a brief {g:citadel_inline_attribute:'Slow'}.<br><br>When it reaches zero, <span class=\"highlight\">fireworks</span> go off, applying a {g:citadel_inline_attribute:'Stun'} to the target and dealing a portion of their max health as {g:citadel_inline_attribute:'SpiritDamage'} to all enemies nearby.<br><br><span class=\"diminish\">The countdown is lost if the target isn't shot for awhile.</span>",
+    "imagePath": "items/seasonal/christmas/new_years_countdown.png",
+    "iconUrl": "assets/deadlock/panorama/images/items/seasonal/christmas/new_years_countdown_psd.webp"
+  },
+  {
+    "id": "upgrade_nutcracker",
+    "statsId": 4163013390,
+    "category": "weapon",
+    "season": "christmas",
+    "tier": 3,
+    "cost": 3200,
+    "defaultSelected": true,
+    "legacyRemoveWarning": false,
+    "activationBadge": "imbue",
+    "shopFilters": [
+      "Misc/Imbue Items",
+      "Physical/Additional Physical Damage"
+    ],
+    "label": "Nutcracker",
+    "description": "Imbue an ability. It scales with your {g:citadel_inline_attribute:'WeaponDamage'} instead of {g:citadel_inline_attribute:'Spirit'}.<br><br><span class=\"highlight\">Each 1% Weapon Damage counts as {s:TechPowerPerWeaponDamage} Spirit Power.</span><br><br>Each enemy hit by the ability is also hit by a shot from your weapon, once per cast. That shot always triggers your bullet procs <span class=\"highlight\">fully filling buildups</span>.",
+    "imagePath": "items/seasonal/christmas/nutcracker.png",
+    "iconUrl": "assets/deadlock/panorama/images/items/seasonal/christmas/nutcracker_psd.webp"
+  },
+  {
     "id": "upgrade_close_quarter_combat",
     "statsId": 2095565695,
     "category": "weapon",
@@ -2701,6 +3938,44 @@ export const DEADLOCK_ITEMS = Object.freeze([
     "description": "When in <span class=\"highlight\">close range</span> to your target, gain <span class=\"highlight\">Weapon Damage</span> and your bullets apply a <span class=\"highlight\">Movement Slow</span>.",
     "imagePath": "items/weapon/point_blank.png",
     "iconUrl": "assets/deadlock/panorama/images/items/weapon/point_blank_psd.webp"
+  },
+  {
+    "id": "upgrade_scrooges_ledger",
+    "statsId": 4279740251,
+    "category": "weapon",
+    "season": "christmas",
+    "tier": 3,
+    "cost": 3200,
+    "defaultSelected": false,
+    "legacyRemoveWarning": false,
+    "activationBadge": "",
+    "shopFilters": [
+      "Defense/Physical Resistance",
+      "Disruption/Physical Vulnerability",
+      "Physical/Ammo"
+    ],
+    "label": "Scrooge's Ledger",
+    "description": "Your bullets very slowly build up a <span class=\"highlight\">Debt</span> on enemy heroes. When it fills, their name goes on your <span class=\"highlight\">Ledger</span> and their {g:citadel_inline_attribute:'BulletResist'} is reduced and you take a share of every <span class=\"highlight\">Soul</span> they earn.<br><br><span class=\"diminish\">A name stays on your Ledger even if you or the enemy dies.</span>{s:ability_status}",
+    "imagePath": "items/seasonal/christmas/scrooges_ledger.png",
+    "iconUrl": "assets/deadlock/panorama/images/items/seasonal/christmas/scrooges_ledger_psd.webp"
+  },
+  {
+    "id": "upgrade_secret_santa",
+    "statsId": 471745408,
+    "category": "weapon",
+    "season": "christmas",
+    "tier": 3,
+    "cost": 3200,
+    "defaultSelected": false,
+    "legacyRemoveWarning": false,
+    "activationBadge": "",
+    "shopFilters": [
+      "Physical/Weapon Damage"
+    ],
+    "label": "Secret Santa",
+    "description": "The enemy hero with the <span class=\"highlight\">highest net worth</span> becomes your Secret Santa. Choose a <span class=\"highlight\">Tier 3 item</span> for them to buy. They are <span class=\"highlight\">never told who it is for</span>. Until they buy it, you deal {g:citadel_inline_attribute:'BonusWeaponDamage'} to them and they <span class=\"highlight\">cannot buy any other item</span>.<br><br>When their gift arrives it replaces this item and they are given a <span class=\"highlight\">random Tier 3 item</span> in return at no cost to you. Until then you cannot buy that item or its upgrades yourself.{s:ability_status}<br><br><span class=\"diminish\">An enemy can only be the Secret Santa of one player at a time.</span>",
+    "imagePath": "items/seasonal/christmas/secret_santa.png",
+    "iconUrl": "assets/deadlock/panorama/images/items/seasonal/christmas/secret_santa_psd.webp"
   },
   {
     "id": "upgrade_cloaking_device_active",
@@ -2800,6 +4075,27 @@ export const DEADLOCK_ITEMS = Object.freeze([
     "iconUrl": "assets/deadlock/panorama/images/items/weapon/toxic_bullets_psd.webp"
   },
   {
+    "id": "upgrade_two_turtle_doves",
+    "statsId": 1395618134,
+    "category": "weapon",
+    "season": "christmas",
+    "tier": 3,
+    "cost": 3200,
+    "defaultSelected": false,
+    "legacyRemoveWarning": false,
+    "activationBadge": "",
+    "shopFilters": [
+      "Disruption/Slow",
+      "Physical/Additional Physical Damage",
+      "Physical/Ammo",
+      "Physical/Range"
+    ],
+    "label": "Two Turtle Doves",
+    "description": "Replaces your <span class=\"highlight\">zoom</span> and <span class=\"highlight\">alt-fire</span>. Your alt-fire shoots your gun at a <span class=\"highlight\">slower rate</span> for <span class=\"highlight\">more damage</span> and releases <span class=\"highlight\">two doves</span> that <span class=\"highlight\">seek out enemies</span> near your crosshair, prioritizing enemies other than the one you shot.<br><br>They peck the first enemy they reach, dealing a portion of your {g:citadel_inline_attribute:'WeaponDamage'} and <span class=\"highlight\">Slowing</span> them.<br><br><span class=\"diminish\">Each use costs additional ammo.</span>",
+    "imagePath": "items/seasonal/christmas/two_turtle_doves.png",
+    "iconUrl": "assets/deadlock/panorama/images/items/seasonal/christmas/two_turtle_doves_psd.webp"
+  },
+  {
     "id": "upgrade_weighted_shots",
     "statsId": 3791587546,
     "category": "weapon",
@@ -2835,6 +4131,26 @@ export const DEADLOCK_ITEMS = Object.freeze([
     "description": "Your Bullets have a chance to become unavoidable, <span class=\"highlight\">piercing through</span> enemies and <span class=\"highlight\">ignoring their Bullet Resistance</span>.",
     "imagePath": "items/weapon/armor_piercing_rounds.png",
     "iconUrl": "assets/deadlock/panorama/images/items/weapon/armor_piercing_rounds_psd.webp"
+  },
+  {
+    "id": "upgrade_candy_cane_hook",
+    "statsId": 2096857420,
+    "category": "weapon",
+    "season": "christmas",
+    "tier": 4,
+    "cost": 6400,
+    "defaultSelected": false,
+    "legacyRemoveWarning": false,
+    "activationBadge": "active",
+    "shopFilters": [
+      "Defense/Physical Resistance",
+      "Misc/Active Items",
+      "Physical/Weapon Damage"
+    ],
+    "label": "Candy Cane Hook",
+    "description": "Throw a hooked candy cane in the direction you are aiming. If it latches onto <span class=\"highlight\">terrain</span> or an <span class=\"highlight\">enemy hero</span>, you are <span class=\"highlight\">pulled to it</span>, dealing <span class=\"highlight\">Heavy Melee Damage</span> to every enemy you pass through. An enemy hero it latches onto is <span class=\"highlight\">Immobilized</span> until the pull ends.<br><br>Press <span class=\"highlight\">Jump</span> during the pull to let go of the cane and <span class=\"highlight\">keep your speed</span>.",
+    "imagePath": "items/seasonal/christmas/candy_cane_hook.png",
+    "iconUrl": "assets/deadlock/panorama/images/items/seasonal/christmas/candy_cane_hook_psd.webp"
   },
   {
     "id": "upgrade_capacitor",
@@ -2897,6 +4213,27 @@ export const DEADLOCK_ITEMS = Object.freeze([
     "iconUrl": "assets/deadlock/panorama/images/items/weapon/crushing_fists_psd.webp"
   },
   {
+    "id": "upgrade_deep_freeze_rounds",
+    "statsId": 3387869212,
+    "category": "weapon",
+    "season": "christmas",
+    "tier": 4,
+    "cost": 6400,
+    "defaultSelected": false,
+    "legacyRemoveWarning": false,
+    "activationBadge": "",
+    "shopFilters": [
+      "Defense/Debuff Resistance",
+      "Disruption/Slow",
+      "Physical/Fire Rate",
+      "Physical/Weapon Damage"
+    ],
+    "label": "Deep Freeze Rounds",
+    "description": "Your bullets build up <span class=\"highlight\">Frost</span> on enemy heroes. When it fills they are <span class=\"highlight\">Frozen</span>, then <span class=\"highlight\">Slowed</span> as they thaw.<br>Enemies under a <span class=\"highlight\">cold effect</span> build up Frost faster.",
+    "imagePath": "items/seasonal/christmas/deep_freeze_rounds.png",
+    "iconUrl": "assets/deadlock/panorama/images/items/seasonal/christmas/deep_freeze_rounds_psd.webp"
+  },
+  {
     "id": "upgrade_fervor",
     "statsId": 339443430,
     "category": "weapon",
@@ -2916,6 +4253,27 @@ export const DEADLOCK_ITEMS = Object.freeze([
     "description": "",
     "imagePath": "items/weapon/frenzy.png",
     "iconUrl": "assets/deadlock/panorama/images/items/weapon/frenzy_psd.webp"
+  },
+  {
+    "id": "upgrade_ghost_of_christmas_yet_to_come",
+    "statsId": 3842681306,
+    "category": "weapon",
+    "season": "christmas",
+    "tier": 4,
+    "cost": 6400,
+    "defaultSelected": false,
+    "legacyRemoveWarning": false,
+    "activationBadge": "active",
+    "shopFilters": [
+      "Defense/HP",
+      "Disruption/Physical Vulnerability",
+      "Misc/Active Items",
+      "Mobility/Sprint"
+    ],
+    "label": "Ghost of Christmas Yet To Come",
+    "description": "Show an enemy hero a vision of their own death. <span class=\"highlight\">Three of the four quarters</span> of the map are marked. If they are standing in a marked quarter <span class=\"highlight\">when the time runs out</span>, <span class=\"highlight\">they die</span>. Until then they have reduced {g:citadel_inline_attribute:'BulletResist'} and <span class=\"highlight\">cannot heal</span> while in a marked quarter. <br><br>The marked quarters pulse on the minimap every {s:PulseInterval}s: red for them, green for you.{s:ability_status}",
+    "imagePath": "items/seasonal/christmas/ghost_of_christmas_yet_to_come.png",
+    "iconUrl": "assets/deadlock/panorama/images/items/seasonal/christmas/ghost_of_christmas_yet_to_come_psd.webp"
   },
   {
     "id": "upgrade_glass_cannon",
@@ -2952,6 +4310,28 @@ export const DEADLOCK_ITEMS = Object.freeze([
     "description": "Your bullets have a chance to be empowered, causing them to deal <span class=\"highlight\">bonus weapon damage</span> on hit.<br><span class=\"diminish\">Bonus damage cannot Crit.</span>",
     "imagePath": "items/weapon/lucky_shot.png",
     "iconUrl": "assets/deadlock/panorama/images/items/weapon/lucky_shot_psd.webp"
+  },
+  {
+    "id": "upgrade_popgun",
+    "statsId": 1941842657,
+    "category": "weapon",
+    "season": "christmas",
+    "tier": 4,
+    "cost": 6400,
+    "defaultSelected": false,
+    "legacyRemoveWarning": false,
+    "activationBadge": "active",
+    "shopFilters": [
+      "Defense/Physical Resistance",
+      "Misc/Active Items",
+      "Mobility/Jump/Dash/Slide",
+      "Mobility/Move Speed",
+      "Physical/Additional Physical Damage"
+    ],
+    "label": "Popgun",
+    "description": "Fire a <span class=\"highlight\">cork blast</span> in a cone. Enemies hit by the blast take {g:citadel_inline_attribute:'WeaponDamage'} and are <span class=\"highlight\">knocked back</span>.<br><span class=\"diminish\">Fire it at your feet to launch yourself into the air. Fire it while airborne to kick yourself back.</span>",
+    "imagePath": "items/seasonal/christmas/popgun.png",
+    "iconUrl": "assets/deadlock/panorama/images/items/seasonal/christmas/popgun_psd.webp"
   },
   {
     "id": "upgrade_ricochet",
@@ -3028,6 +4408,28 @@ export const DEADLOCK_ITEMS = Object.freeze([
     "description": "Gain bonus <span class=\"highlight\">Fire Rate</span>, <span class=\"highlight\">Spirit Power</span> and <span class=\"highlight\">Spirit Lifesteal</span> by <span class=\"highlight\">charging up</span> when shooting heroes.",
     "imagePath": "items/weapon/spiritual_overflow.png",
     "iconUrl": "assets/deadlock/panorama/images/items/weapon/spiritual_overflow_psd.webp"
+  },
+  {
+    "id": "upgrade_to_all_a_good_night",
+    "statsId": 40510815,
+    "category": "weapon",
+    "season": "christmas",
+    "tier": 4,
+    "cost": 6400,
+    "defaultSelected": false,
+    "legacyRemoveWarning": false,
+    "activationBadge": "active",
+    "shopFilters": [
+      "Defense/Physical Resistance",
+      "Defense/Spirit Resistance",
+      "Misc/Active Items",
+      "Mobility/Move Speed",
+      "Physical/Fire Rate"
+    ],
+    "label": "To All A Good Night",
+    "description": "Fill yourself and every nearby hero, friend or foe, with <span class=\"highlight\">Holiday Cheer</span>: they gain {g:citadel_inline_attribute:'FireRate'} and {g:citadel_inline_attribute:'MoveSpeed'}, and each of their abilities has part of its {g:citadel_inline_attribute:'AbilityCooldown'} refunded.",
+    "imagePath": "items/seasonal/christmas/to_all_a_good_night.png",
+    "iconUrl": "assets/deadlock/panorama/images/items/seasonal/christmas/to_all_a_good_night_psd.webp"
   }
 ]);
 

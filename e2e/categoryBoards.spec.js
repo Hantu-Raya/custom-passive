@@ -30,7 +30,7 @@ async function openShop(page, viewport) {
 async function readCategory(page, category, minimumWidth = 0) {
   await page.getByTestId(`tab-${category}`).click();
   await page.mouse.move(0, 0);
-  const items = DEADLOCK_ITEMS.filter((item) => item.category === category);
+  const items = DEADLOCK_ITEMS.filter((item) => item.category === category && !item.season);
   const board = await rectOf(page, '.catalog-board');
   await expect(page.locator('.catalog-board .item-card')).toHaveCount(items.length);
   const cards = await page.locator('.catalog-board .item-card').evaluateAll((elements) => elements.map((element) => {

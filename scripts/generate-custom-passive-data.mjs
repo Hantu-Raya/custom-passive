@@ -44,6 +44,8 @@ const SHOP_LAYOUT_PATHS = Object.freeze([
 const MODS_LOCALIZATION_URL = 'https://raw.githubusercontent.com/SteamTracking/GameTracking-Deadlock/master/game/citadel/resource/localization/citadel_mods/citadel_mods_english.txt';
 const GC_MOD_NAMES_LOCALIZATION = `${CITADEL}/resource/localization/citadel_gc_mod_names/citadel_gc_mod_names_english.txt`;
 const GC_MOD_NAMES_LOCALIZATION_URL = 'https://raw.githubusercontent.com/SteamTracking/GameTracking-Deadlock/master/game/citadel/resource/localization/citadel_gc_mod_names/citadel_gc_mod_names_english.txt';
+// The Christmas Broker's items have a names file of their own.
+const CHRISTMAS_LOCALIZATION = `${CITADEL}/resource/localization/citadel_christmas_items/citadel_christmas_items_english.txt`;
 const SHOP_LOCALIZATION = path.join(path.dirname(PAK01), 'resource/localization/citadel_main/citadel_main_english.txt');
 const INCLUDE_PATTERN = /^\s*_include\s*=\s*\r?\n\s*\[\s*\r?\n(?:\s*resource_name:"[^"]+",?\s*\r?\n)+\s*\]\s*\r?\n/ms;
 const PASSIVE_FLAG_LINE_PATTERN = /\n\s*m_bShowInPassiveItemsArea\s*=\s*(?:"(?:true|false)"|true|false)/g;
@@ -53,6 +55,8 @@ const CATEGORY_BY_SLOT = Object.freeze({
   EItemSlotType_Armor: 'vitality',
   EItemSlotType_Tech: 'spirit'
 });
+// The game calls both White Elephants the same; this one is the copy the other player gets.
+const LABEL_OVERRIDES = Object.freeze({ upgrade_white_elephant_gift: 'White Elephant (Gift)' });
 const REMOVE_FLAG_UPGRADES = Object.freeze([
   'upgrade_spellslinger_headshots',
   'upgrade_regenerating_bullet_shield',
@@ -141,7 +145,13 @@ function imageRawFromBlock(block) {
 }
 
 function isAvailableShopIcon(imagePath) {
-  return /^items\/(?:weapon|vitality|spirit)\/[^/]+\.png$/i.test(imagePath);
+  return /^items\/(?:weapon|vitality|spirit|seasonal\/christmas)\/[^/]+\.png$/i.test(imagePath);
+}
+
+// Items sold only by a seasonal shop, by their icon folder. They get a tab of their own and stay off the stock
+// Weapon, Spirit and Vitality boards, as in the game.
+function seasonOf(imagePath) {
+  return imagePath.match(/^items\/seasonal\/([^/]+)\//i)?.[1] || '';
 }
 
 function isCandidateBlock(name, block) {
@@ -184,20 +194,23 @@ function parseCandidate(span, localization, filterContext) {
   const slot = Object.keys(CATEGORY_BY_SLOT).find((value) => span.block.includes(`m_eItemSlotType = "${value}"`));
   const tier = Number(firstMatch(span.block, /m_iItemTier\s*=\s*"EModTier_([1-4])"/));
   const imageRaw = imageRawFromBlock(span.block);
+  const imagePath = normalizeImagePath(imageRaw);
+  const season = seasonOf(imagePath);
   const token = name.toLowerCase();
   return {
     id: name,
     statsId: murmurHash2(name.toLowerCase()),
     category: CATEGORY_BY_SLOT[slot],
+    ...(season ? { season } : {}),
     tier,
     cost: TIER_COSTS[tier],
     defaultSelected: /m_bShowInPassiveItemsArea\s*=\s*(?:"true"|true)/.test(span.block),
     legacyRemoveWarning: REMOVE_FLAG_UPGRADES.includes(name),
     activationBadge: activationBadge(span.block, name),
     shopFilters: deriveShopFilters(filterContext.records.get(name), filterContext),
-    label: localization.get(token) || titleFromId(name),
+    label: LABEL_OVERRIDES[name] || localization.get(token) || titleFromId(name),
     description: localization.get(`${token}_desc`) || '',
-    imagePath: normalizeImagePath(imageRaw),
+    imagePath,
     iconUrl: ''
   };
 }
@@ -219,6 +232,7 @@ async function readLocalizationSource(localPath, url) {
 async function loadLocalization() {
   const map = new Map();
   parseLocalizationText(await readFile(SHOP_LOCALIZATION, 'utf8'), map);
+  if (existsSync(CHRISTMAS_LOCALIZATION)) parseLocalizationText(await readFile(CHRISTMAS_LOCALIZATION, 'utf8'), map);
   try {
     parseLocalizationText(await readLocalizationSource(null, MODS_LOCALIZATION_URL), map);
   } catch (error) {
@@ -318,6 +332,7 @@ function referencedShopSurfacePaths(filterAssets = new Set()) {
     'panorama/images/shop/catalog/catalog_shop_tab_icon_spirit_psd.png',
     'panorama/images/shop/catalog/catalog_shop_tab_icon_vitality_psd.png',
     'panorama/images/shop/catalog/catalog_shop_tab_icon_weapon_psd.png',
+    'panorama/images/seasonal/2026/xmas_broker_icon_blk_psd.png',
     'panorama/images/shop/catalog/catalog_tooltip_header_spirit_psd.png',
     'panorama/images/shop/catalog/catalog_tooltip_header_vitality_psd.png',
     'panorama/images/shop/catalog/catalog_tooltip_header_weapon_psd.png'
@@ -432,6 +447,7 @@ async function maybeExtractAssets(items, filterAssets) {
   const extractJobs = [
     { label: 'item icons', filter: 'panorama/images/items/' },
     { label: 'shop surfaces', filter: 'panorama/images/shop/', extension: 'vtex_c' },
+    { label: 'Christmas tab icon', filter: 'panorama/images/seasonal/2026/xmas_broker_icon_blk_psd', extension: 'vtex_c' },
     { label: 'filter property icons', filter: 'panorama/images/icons/properties/', extension: 'vsvg_c' }
   ];
   for (const job of extractJobs) {
@@ -554,6 +570,7 @@ function dataManifestSection(assetPaths) {
       loose: [
         ...SHOP_FONT_NAMES.map((name) => ({ path: `panorama/fonts/${name}`, role: 'asset' })),
         { path: citadelRelative(SHOP_LOCALIZATION), role: 'read' },
+        { path: citadelRelative(CHRISTMAS_LOCALIZATION), role: 'read', optional: true },
         { path: citadelRelative(GC_MOD_NAMES_LOCALIZATION), role: 'read', optional: true }
       ],
       external: [{ path: 'Deadlock-mods-collection/abilities/scripts/abilities.vdata', file: ABILITIES_SOURCE, role: 'read' }]

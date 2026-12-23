@@ -37,7 +37,7 @@ test('passive and active preset preselects yes-behavior archive selection withou
   assert.equal(REQUIRED_GAMEBANANA_TEMPLATE.downloadPageUrl, `https://gamebanana.com/mods/download/601444#FileInfo_${REQUIRED_GAMEBANANA_TEMPLATE_SOURCE.fileId}`);
   assert.equal(preset.sourceArchive.archiveMember, 'pak03_dir.vpk');
   assert.deepEqual(preset.supportedItemIds, ALL_ITEM_IDS);
-  assert.equal(preset.presetItemIds.length, 74);
+  assert.equal(preset.presetItemIds.length, 117);
   assert.ok(preset.presetItemIds.includes('upgrade_cold_front'));
   assert.ok(preset.presetItemIds.includes('upgrade_quick_silver'));
   assert.ok(preset.presetItemIds.includes('upgrade_split_shot'));
@@ -52,7 +52,7 @@ test('passive and active no-behavior preset matches pak05 archive', () => {
   assert.equal(preset.templatePath, 'templates/gamebanana/passive-and-active-no-behavior/scripts/abilities.vdata_c.template');
   assert.equal(preset.sourceArchive.archiveMember, 'pak05_dir.vpk');
   assert.deepEqual(preset.supportedItemIds, ALL_ITEM_IDS);
-  assert.equal(preset.presetItemIds.length, 74);
+  assert.equal(preset.presetItemIds.length, 117);
 });
 
 test('passive only preset preselects source archive selection without hiding shop items', () => {
@@ -64,7 +64,7 @@ test('passive only preset preselects source archive selection without hiding sho
   assert.equal(preset.templatePath, 'templates/gamebanana/passive-only/scripts/abilities.vdata_c.template');
   assert.equal(preset.sourceArchive.archiveMember, 'pak04_dir.vpk');
   assert.deepEqual(preset.supportedItemIds, ALL_ITEM_IDS);
-  assert.equal(preset.presetItemIds.length, 33);
+  assert.equal(preset.presetItemIds.length, 45);
   assert.ok(preset.presetItemIds.includes('upgrade_headshot_booster'));
   assert.ok(preset.supportedItemIds.includes('upgrade_cold_front'));
 });

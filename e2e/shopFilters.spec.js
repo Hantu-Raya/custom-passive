@@ -3,6 +3,9 @@ import { readFile } from 'node:fs/promises';
 import { PRESET_TEMPLATE_IDS, REQUIRED_GAMEBANANA_TEMPLATE, getPresetTemplate } from '../src/lib/presetTemplates.js';
 import { requiredTemplateArchive } from './helpers/templateArchive.js';
 import { mockGameStatus } from './helpers/gameStatus.js';
+import { DEADLOCK_ITEMS } from '../src/data/deadlockItems.generated.js';
+
+const SEASONAL_IDS = new Set(DEADLOCK_ITEMS.filter((item) => item.season).map((item) => item.id));
 
 const oracle = JSON.parse(await readFile(new URL('../test/fixtures/shop-filter-oracle.json', import.meta.url), 'utf8'));
 const REQUIRED_TEMPLATE_UPLOAD = requiredTemplateArchive();
@@ -13,7 +16,8 @@ async function renderedIds(page) {
 }
 
 async function expectIds(page, ids) {
-  await expect.poll(() => renderedIds(page)).toEqual([...ids].sort());
+  // The oracle has the stock items only.
+  await expect.poll(async () => (await renderedIds(page)).filter((id) => !SEASONAL_IDS.has(id))).toEqual([...ids].sort());
 }
 
 async function choose(page, id, button = 'left') {
@@ -41,7 +45,7 @@ test.beforeEach(async ({ page }) => {
   await expect(page.getByRole('status')).toContainText(`Verified ${REQUIRED_GAMEBANANA_TEMPLATE.fileName}; ${getPresetTemplate(PRESET_TEMPLATE_IDS.PASSIVE_ONLY).label}`, { timeout: 15000 });
   await expect(page.getByTestId('template-gate')).toHaveCount(0);
   await page.getByTestId('tab-all').click();
-  await expect(page.locator('.catalog-list-board .item-card')).toHaveCount(156);
+  await expect(page.locator('.catalog-list-board .item-card')).toHaveCount(225);
 });
 
 test('single filters replace, right click ORs, breadcrumbs remove and Clear restores the catalog', async ({ page }, testInfo) => {
@@ -76,7 +80,7 @@ test('single filters replace, right click ORs, breadcrumbs remove and Clear rest
   await capture(page, testInfo, 'breadcrumb');
 
   await page.getByTestId('clear-filters').click();
-  await expect(page.locator('.catalog-list-board .item-card')).toHaveCount(156);
+  await expect(page.locator('.catalog-list-board .item-card')).toHaveCount(225);
   await expect(page.getByTestId('active-filters')).toHaveCount(0);
   await capture(page, testInfo, 'clear');
 });
@@ -137,11 +141,11 @@ test('filter groups, search intersection, leaving All Items and bulk selection s
   await page.getByRole('button', { name: 'Select all shown' }).click();
   await expect(page.getByTestId('selected-count')).toHaveText(String(shown.length));
   await page.getByTestId('tab-selected').click();
-  await expectIds(page, shown);
+  await expect.poll(() => renderedIds(page)).toEqual(shown);
   await page.getByTestId('tab-all').click();
   await expect(page.getByTestId('search-input')).toHaveValue('');
   await expect(page.getByTestId('active-filters')).toHaveCount(0);
-  await expect(page.locator('.catalog-list-board .item-card')).toHaveCount(156);
+  await expect(page.locator('.catalog-list-board .item-card')).toHaveCount(225);
 
   await choose(page, 'Physical/Ammo');
   await page.getByTestId('clear-selection').click();
@@ -149,7 +153,7 @@ test('filter groups, search intersection, leaving All Items and bulk selection s
   await page.getByRole('button', { name: 'Select all shown' }).click();
   await expect(page.getByTestId('selected-count')).toHaveText(String(ammo.length));
   await page.getByTestId('tab-selected').click();
-  await expectIds(page, ammo);
+  await expect.poll(() => renderedIds(page)).toEqual(ammo);
 });
 
 test('every category supports focus, arrow navigation and Escape; Ctrl+Enter adds with OR', async ({ page }, testInfo) => {

@@ -141,7 +141,7 @@ test('Popular uses Recommended header and tier spacing, without Filtered label p
 test('All Items and Selected columns align with the full-width reference header', async ({ page }) => {
   await openShop(page);
   await page.getByTestId('tab-all').click();
-  await expect(page.locator('.catalog-list-board .item-card')).toHaveCount(156);
+  await expect(page.locator('.catalog-list-board .item-card')).toHaveCount(225);
   await page.mouse.move(0, 0);
   await expectReferenceColumns(page);
   await expectPriceLabelsVisible(page);
@@ -150,13 +150,13 @@ test('All Items and Selected columns align with the full-width reference header'
   await expectPriceLabelsVisible(page);
 });
 
-test('Selected renders every item in twelve four-across cells with tallest-cell row heights', async ({ page }) => {
+test('Selected renders every stock item in twelve four-across cells with tallest-cell row heights', async ({ page }) => {
   await openShop(page);
   await selectAllItems(page);
   await expect(page.locator('.catalog-list-board-selected .item-card')).toHaveCount(156);
   await expect(page.locator('.tier-board-row')).toHaveCount(4);
   await expect(page.locator('.tier-board-cell')).toHaveCount(12);
-  expect(await renderedIds(page)).toEqual(DEADLOCK_ITEMS.map((item) => item.id).sort());
+  expect(await renderedIds(page)).toEqual(DEADLOCK_ITEMS.filter((item) => !item.season).map((item) => item.id).sort());
   await expectFirstTierSpacing(page);
 
   for (const tier of TIER_BOARD_TIERS) {
@@ -195,7 +195,7 @@ test('empty tiers keep the stock height and opacity, and empty selection disable
   await openShop(page);
   await page.getByTestId('clear-selection').click();
   await page.getByTestId('tab-weapon').click();
-  const item = DEADLOCK_ITEMS.find((candidate) => candidate.category === 'weapon' && candidate.tier === 1);
+  const item = DEADLOCK_ITEMS.find((candidate) => candidate.category === 'weapon' && candidate.tier === 1 && !candidate.season);
   await page.getByTestId(`item-card-${item.id}`).click();
   await page.getByTestId('tab-selected').click();
   await expect(page.locator('.catalog-list-board .item-card')).toHaveCount(1);
@@ -252,7 +252,7 @@ test('the column header remains visible at 6400 and bottom-edge hover stays insi
   expect(Math.abs(metrics.headerTop - metrics.frameTop)).toBeLessThanOrEqual(1);
   expect(metrics.headerBottom).toBeLessThan(metrics.frameBottom);
 
-  const lastItem = DEADLOCK_ITEMS.filter((item) => item.category === 'vitality' && item.tier === 4).at(-1);
+  const lastItem = DEADLOCK_ITEMS.filter((item) => item.category === 'vitality' && item.tier === 4 && !item.season).at(-1);
   const card = page.getByTestId(`item-card-${lastItem.id}`);
   await card.hover();
   await expect.poll(() => card.evaluate((element) => getComputedStyle(element).animationName)).toBe('tooltipCardFloat');

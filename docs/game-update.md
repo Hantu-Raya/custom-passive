@@ -164,6 +164,20 @@ Some cards only do something while a season is on. `SEASONAL` in `src/lib/remova
 - The tests skip their snow-only checks while the snow is dormant, so a season ending does not fail `update:game`.
 - To see what a season ending does without waiting for one: `node scripts/generate-removal-template.mjs --without <pak01 path>` (repeatable) treats those files as absent. Never commit its output.
 
+### Christmas items in the Shop
+
+The Christmas Broker's items (icon folder `items/seasonal/christmas`) are in the catalog with `season: 'christmas'`. They have a Christmas tab, and All Items and its search include them. The Weapon, Spirit and Vitality boards leave them out, as the game does. The tab goes away by itself once the game's data has no such items; then update the counts in `test/christmasItems.test.js` and in the tests that say 225.
+
+**When the catalog gains items**, `generate:presets` and `sync:gamebanana` each expect the other's new output, so `update:game` fails at the presets. Run these once, in this order, then `npm run update:game -- --force`:
+
+```
+npm run generate:data
+node scripts/generate-preset-templates.mjs --skip-source-archive-verification
+npm run sync:gamebanana
+```
+
+The published filter files must already hold the new items. The last command checks the presets against them.
+
 ### Switching a card off
 
 To switch a card off at once, for example when it crashes the game after a patch:

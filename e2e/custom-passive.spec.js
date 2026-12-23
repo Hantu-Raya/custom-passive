@@ -589,7 +589,7 @@ test('places the shop catalog close to the builder panel on desktop', async ({ p
   expect(geometry.tabsLeft).toBeGreaterThan(geometry.panelRight);
   expect(geometry.tabsLeft - geometry.panelRight).toBeGreaterThan(40);
   expect(geometry.tabsLeft - geometry.panelRight).toBeLessThan(58);
-  expect(geometry.cardCount).toBe(DEADLOCK_ITEMS.filter((item) => item.category === 'vitality').length);
+  expect(geometry.cardCount).toBe(DEADLOCK_ITEMS.filter((item) => item.category === 'vitality' && !item.season).length);
   expect(geometry.outsideIds).toEqual([]);
   expect(geometry.boardRight).toBeLessThanOrEqual(geometry.viewportWidth);
 });
@@ -604,7 +604,7 @@ test('keeps the game shop board usable on compact desktop viewports', async ({ p
   expect(geometry.boardWidth).toBeGreaterThanOrEqual(620);
   expect(geometry.tabsLeft - geometry.panelRight).toBeGreaterThanOrEqual(28);
   expect(geometry.tabsLeft - geometry.panelRight).toBeLessThanOrEqual(32);
-  expect(geometry.cardCount).toBe(DEADLOCK_ITEMS.filter((item) => item.category === 'vitality').length);
+  expect(geometry.cardCount).toBe(DEADLOCK_ITEMS.filter((item) => item.category === 'vitality' && !item.season).length);
   expect(geometry.outsideIds).toEqual([]);
   expect(geometry.minimumCardWidth).toBeGreaterThanOrEqual(40);
   expect(geometry.boardRight).toBeLessThanOrEqual(geometry.viewportWidth);

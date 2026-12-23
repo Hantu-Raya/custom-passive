@@ -4,6 +4,9 @@ import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import { DEADLOCK_ITEMS } from '../src/data/deadlockItems.generated.js';
 
+// Captured from the stock shop, which keeps the Christmas items on a tab of their own.
+const STOCK_ITEMS = DEADLOCK_ITEMS.filter((item) => !item.season);
+
 const FIXTURES = new URL('../e2e/fixtures/', import.meta.url);
 const anchors = JSON.parse(readFileSync(new URL('shop-reference-anchors.json', FIXTURES), 'utf8'));
 const CAPTURE_NAMES = [
@@ -62,7 +65,7 @@ test('reference anchors cover exactly the 18 copied client-6763 captures', () =>
 for (const category of ['weapon', 'spirit', 'vitality']) {
   test(`${category} reference contains every category card and four measured tiers`, () => {
     const capture = anchors.captures[`tab_${category}`];
-    const expectedIds = DEADLOCK_ITEMS.filter((item) => item.category === category).map((item) => item.id).sort();
+    const expectedIds = STOCK_ITEMS.filter((item) => item.category === category).map((item) => item.id).sort();
     assert.deepEqual(capture.cards.map((card) => card.id).sort(), expectedIds);
     assert.deepEqual(Object.keys(capture.tiers).sort(), ['1', '2', '3', '4']);
     for (const tier of [1, 2, 3, 4]) {
@@ -84,10 +87,10 @@ for (const category of ['weapon', 'spirit', 'vitality']) {
   });
 }
 
-test('four All Items snaps together cover all 156 catalog ids', () => {
-  assert.equal(DEADLOCK_ITEMS.length, 156);
+test('four All Items snaps together cover all 156 stock catalog ids', () => {
+  assert.equal(STOCK_ITEMS.length, 156);
   const ids = new Set(['00', '01', '02', '03'].flatMap((snap) => anchors.captures[`all_items_${snap}`].cards.map((card) => card.id)));
-  assert.deepEqual([...ids].sort(), DEADLOCK_ITEMS.map((item) => item.id).sort());
+  assert.deepEqual([...ids].sort(), STOCK_ITEMS.map((item) => item.id).sort());
 });
 
 for (const hero of ['silver', 'abrams']) {

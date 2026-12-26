@@ -1,0 +1,34 @@
+{
+  "format": 1,
+  "checkedAt": "2026-12-26T21:57:14.268Z",
+  "gt": {
+    "commit": "7710b45d095368535a94595755d14ae212893aba",
+    "time": "2026-12-25T21:13:24Z",
+    "build": 6965
+  },
+  "builtFor": {
+    "data": 6965,
+    "presets": 6965,
+    "removal": 6965
+  },
+  "state": "current",
+  "staleCards": [],
+  "shop": {
+    "state": "current",
+    "upstream": false
+  },
+  "changes": [],
+  "seasonal": [],
+  "disabledCards": [],
+  "steam": {
+    "changeNumber": 42682991,
+    "movedAt": "2026-12-26T00:07:22.379Z",
+    "gtBehind": true
+  },
+  "notes": [
+    "GameTracking may be behind: Steam reports a change to the app and GameTracking has had no commit for six hours."
+  ],
+  "gamebanana": {
+    "mdate": 1798261697
+  }
+}

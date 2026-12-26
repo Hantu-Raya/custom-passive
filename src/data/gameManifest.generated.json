@@ -2,12 +2,12 @@
   "format": 1,
   "sections": {
     "data": {
-      "clientVersion": 6947,
+      "clientVersion": 6965,
       "inputs": [
         {
           "kind": "external",
           "path": "Deadlock-mods-collection/abilities/scripts/abilities.vdata",
-          "sha256": "c13fcfcb55c4bd286a9aa5daf0058f27d176480fc31422af3ebdffbaef0cb7b6",
+          "sha256": "e0f292e228900c731ffc6456ba0937fcc16992c1974cbbe46f2a808e0c0c5e89",
           "role": "read"
         },
         {
@@ -49,7 +49,7 @@
         {
           "kind": "loose",
           "path": "resource/localization/citadel_christmas_items/citadel_christmas_items_english.txt",
-          "sha256": "78c938cba358079f6d9e20441c90a156bbe01a197bc78004c41686026aed5ac0",
+          "sha256": "d4fc81ef3f37babe0c54d93aee9279803560e9d0292a8a2d7f775b36f130e330",
           "role": "read"
         },
         {
@@ -61,7 +61,7 @@
         {
           "kind": "loose",
           "path": "resource/localization/citadel_main/citadel_main_english.txt",
-          "sha256": "19b245cafc2dedd6e734440ffb828a0a823c95a6fbb299b148101e4ee6fdd823",
+          "sha256": "dc517480aee79dc2e3fd099f581859eb7b1b5fe3e390a9c172c606635e9c0b86",
           "role": "read"
         },
         {
@@ -2335,18 +2335,18 @@
       ]
     },
     "presets": {
-      "clientVersion": 6947,
+      "clientVersion": 6965,
       "inputs": [
         {
           "kind": "external",
           "path": "Deadlock-mods-collection/abilities/scripts/abilities.vdata",
-          "sha256": "c13fcfcb55c4bd286a9aa5daf0058f27d176480fc31422af3ebdffbaef0cb7b6",
+          "sha256": "e0f292e228900c731ffc6456ba0937fcc16992c1974cbbe46f2a808e0c0c5e89",
           "role": "read"
         },
         {
           "kind": "external",
           "path": "Deadlock-mods-collection/abilities/scripts/abilities2.vdata",
-          "sha256": "c13fcfcb55c4bd286a9aa5daf0058f27d176480fc31422af3ebdffbaef0cb7b6",
+          "sha256": "e0f292e228900c731ffc6456ba0937fcc16992c1974cbbe46f2a808e0c0c5e89",
           "role": "read"
         },
         {
@@ -2370,14 +2370,14 @@
         {
           "kind": "pak",
           "path": "scripts/abilities.vdata_c",
-          "crc": "00a20c7655",
-          "size": 610193,
+          "crc": "0011e1babf",
+          "size": 610276,
           "role": "read"
         }
       ]
     },
     "removal": {
-      "clientVersion": 6947,
+      "clientVersion": 6965,
       "inputs": [
         {
           "kind": "loose",

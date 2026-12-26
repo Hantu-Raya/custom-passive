@@ -84,7 +84,7 @@ export const GAMEBANANA_PRESET_SOURCES = Object.freeze({
     sha256: "95b7908743af31a2458b88f30e7f7905cac71f71ddb85ee5d22333bf454d08f5",
     size: 453178,
     templatePath: "templates/gamebanana/passive-only/scripts/abilities.vdata_c.template",
-    templateSha256: "82b5ed6ac472e3ae4b2fbc144e541bbe0534725b2417257c64156973ed31ccc3"
+    templateSha256: "c0e28d0f116730cc892bbca94d176c5af70e7d611408c3516e4ca0177a84047e"
   }),
   passiveAndActive: Object.freeze({
     archiveMember: "pak03_dir.vpk",
@@ -220,7 +220,7 @@ export const GAMEBANANA_PRESET_SOURCES = Object.freeze({
     sha256: "f60ccb91d0eb0a3a19179aae33ce068534fa48698c0fa3ceb3d20fe98adc4d35",
     size: 453592,
     templatePath: "templates/gamebanana/passive-and-active/scripts/abilities.vdata_c.template",
-    templateSha256: "1704abf06039fa9197fb159851e0d75448fd9b792de79aa5c5d052e82b436d09"
+    templateSha256: "0292b4daa6f64bb7da5f325961b1905a788094a87259eaaae7835d63bec91507"
   }),
   passiveAndActiveNoBehavior: Object.freeze({
     archiveMember: "pak05_dir.vpk",
@@ -356,6 +356,6 @@ export const GAMEBANANA_PRESET_SOURCES = Object.freeze({
     sha256: "8264518e441a03ba1b8ce51d09efd71658e9c792ad57d99d5371ae3781776bd4",
     size: 453396,
     templatePath: "templates/gamebanana/passive-and-active-no-behavior/scripts/abilities.vdata_c.template",
-    templateSha256: "94bbf6656268a0c86d565928550aa85ac5705809872d223d4127a024a4ec98b0"
+    templateSha256: "475b5305592677337620564112fee62d07fc03f847da767c781757e61a332f1d"
   })
 });

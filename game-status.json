@@ -1,0 +1,32 @@
+{
+  "format": 1,
+  "checkedAt": "2027-01-02T06:33:51.021Z",
+  "gt": {
+    "commit": "41a82eacb86456bc13bcf39defbbd427739dabd3",
+    "time": "2027-01-01T23:32:49Z",
+    "build": 6969
+  },
+  "builtFor": {
+    "data": 6965,
+    "presets": 6965,
+    "removal": 6965
+  },
+  "state": "current",
+  "staleCards": [],
+  "shop": {
+    "state": "current",
+    "upstream": false
+  },
+  "changes": [],
+  "seasonal": [],
+  "disabledCards": [],
+  "steam": {
+    "changeNumber": 42682991,
+    "movedAt": "2026-12-26T00:07:22.379Z",
+    "gtBehind": false
+  },
+  "notes": [],
+  "gamebanana": {
+    "mdate": 1798261697
+  }
+}
